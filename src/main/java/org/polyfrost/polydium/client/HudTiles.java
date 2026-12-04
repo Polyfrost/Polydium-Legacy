@@ -15,6 +15,9 @@ import org.lwjgl.opengl.GL20;
 import org.lwjgl.opengl.GLContext;
 
 final class HudTiles {
+    static final int BELOW = 0;
+    static final int ABOVE = 1;
+
     private static final int FIRST_STEP = 8;
     private static final int SECOND_STEP = 4;
     private static final int TILE = FIRST_STEP * SECOND_STEP;
@@ -44,7 +47,7 @@ final class HudTiles {
     private static int compositeTiles;
     private static int compositeScale;
     private static RenderTarget partial;
-    private static RenderTarget mask;
+    private static final RenderTarget[] masks = new RenderTarget[2];
     private static int grid;
     private static int columns;
     private static int rows;
@@ -54,7 +57,7 @@ final class HudTiles {
     private HudTiles() {
     }
 
-    static boolean update(RenderTarget hud) {
+    static boolean update(RenderTarget hud, int layer) {
         if (failed || !init()) return false;
         GlStateManager.activeTexture(GL13.GL_TEXTURE0);
         boolean blend = GlStateManager.BLEND.state.enabled;
@@ -66,7 +69,7 @@ final class HudTiles {
             GlStateManager.disableBlend();
             GlStateManager.disableAlphaTest();
             reduce(hud, partial, firstProgram, firstTexel);
-            reduce(partial, mask, secondProgram, secondTexel);
+            reduce(partial, masks[layer], secondProgram, secondTexel);
             return true;
         } catch (RuntimeException e) {
             LogManager.getLogger("Polydium").error("Could not update tiled HUD mask, compositing the full screen", e);
@@ -98,9 +101,9 @@ final class HudTiles {
         GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_MAG_FILTER, GL11.GL_NEAREST);
     }
 
-    static void draw(RenderTarget hud) {
+    static void draw(RenderTarget hud, int layer) {
         GlStateManager.activeTexture(GL13.GL_TEXTURE2);
-        GlStateManager.bindTexture(mask.colorTextureId);
+        GlStateManager.bindTexture(masks[layer].colorTextureId);
         GlStateManager.activeTexture(GL13.GL_TEXTURE0);
         GlStateManager.bindTexture(hud.colorTextureId);
         GL20.glUseProgram(compositeProgram);
@@ -193,12 +196,17 @@ final class HudTiles {
         rows = (height + TILE - 1) / TILE;
         int partialWidth = (width + FIRST_STEP - 1) / FIRST_STEP;
         int partialHeight = (height + FIRST_STEP - 1) / FIRST_STEP;
-        if (mask == null) {
+        if (partial == null) {
             partial = new RenderTarget(partialWidth, partialHeight, false);
-            mask = new RenderTarget(columns, rows, false);
         } else {
             partial.resize(partialWidth, partialHeight);
-            mask.resize(columns, rows);
+        }
+        for (int i = 0; i < masks.length; i++) {
+            if (masks[i] == null) {
+                masks[i] = new RenderTarget(columns, rows, false);
+            } else {
+                masks[i].resize(columns, rows);
+            }
         }
 
         FloatBuffer vertices = BufferUtils.createFloatBuffer(columns * rows * 16);
