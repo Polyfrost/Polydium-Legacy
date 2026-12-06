@@ -7,7 +7,6 @@ import com.google.gson.JsonObject;
 import com.google.gson.JsonParseException;
 import com.google.gson.JsonParser;
 import java.io.IOException;
-import java.io.Reader;
 import java.io.Writer;
 import java.lang.reflect.Field;
 import java.lang.reflect.Modifier;
@@ -45,9 +44,10 @@ public final class PolydiumConfig {
         PolydiumConfig config = null;
         boolean failed = false;
         if (Files.isRegularFile(PATH)) {
-            try (Reader reader = Files.newBufferedReader(PATH)) {
-                JsonElement json = new JsonParser().parse(reader);
-                config = GSON.fromJson(json, PolydiumConfig.class);
+            try {
+                String text = Files.readString(PATH);
+                config = GSON.fromJson(text, PolydiumConfig.class);
+                JsonElement json = new JsonParser().parse(text);
                 if (config != null && json.isJsonObject()) {
                     config.unknownKeys = unknownKeys(json.getAsJsonObject());
                 }
