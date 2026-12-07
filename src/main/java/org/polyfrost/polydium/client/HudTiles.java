@@ -60,14 +60,20 @@ final class HudTiles {
     static boolean update(RenderTarget hud, int layer) {
         if (failed || !init()) return false;
         GlStateManager.activeTexture(GL13.GL_TEXTURE0);
+        GL13.glActiveTexture(GL13.GL_TEXTURE0);
         boolean blend = GlStateManager.BLEND.state.enabled;
         boolean alphaTest = GlStateManager.ALPHA_TEST.state.enabled;
+        boolean cull = GlStateManager.CULL.state.enabled;
+        boolean scissor = GL11.glIsEnabled(GL11.GL_SCISSOR_TEST);
         try {
             if (hud.width != width || hud.height != height) {
                 resize(hud.width, hud.height);
             }
             GlStateManager.disableBlend();
             GlStateManager.disableAlphaTest();
+            GlStateManager.disableCull();
+            GlStateManager.colorMask(true, true, true, true);
+            if (scissor) GL11.glDisable(GL11.GL_SCISSOR_TEST);
             reduce(hud, partial, firstProgram, firstTexel);
             reduce(partial, masks[layer], secondProgram, secondTexel);
             return true;
@@ -79,12 +85,15 @@ final class HudTiles {
             GL20.glUseProgram(0);
             if (blend) GlStateManager.enableBlend();
             if (alphaTest) GlStateManager.enableAlphaTest();
+            if (cull) GlStateManager.enableCull();
+            if (scissor) GL11.glEnable(GL11.GL_SCISSOR_TEST);
         }
     }
 
     private static void reduce(RenderTarget source, RenderTarget destination, int program, int texel) {
         destination.bindWrite(true);
         GlStateManager.bindTexture(source.colorTextureId);
+        GL11.glBindTexture(GL11.GL_TEXTURE_2D, source.colorTextureId);
         GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_MIN_FILTER, GL11.GL_LINEAR);
         GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_MAG_FILTER, GL11.GL_LINEAR);
         GL20.glUseProgram(program);
@@ -104,8 +113,10 @@ final class HudTiles {
     static void draw(RenderTarget hud, int layer) {
         GlStateManager.activeTexture(GL13.GL_TEXTURE2);
         GlStateManager.bindTexture(masks[layer].colorTextureId);
+        GL11.glBindTexture(GL11.GL_TEXTURE_2D, masks[layer].colorTextureId);
         GlStateManager.activeTexture(GL13.GL_TEXTURE0);
         GlStateManager.bindTexture(hud.colorTextureId);
+        GL11.glBindTexture(GL11.GL_TEXTURE_2D, hud.colorTextureId);
         GL20.glUseProgram(compositeProgram);
         GL20.glUniform2f(compositeTiles, columns, rows);
         GL20.glUniform2f(compositeScale, (float) TILE / width, (float) TILE / height);
