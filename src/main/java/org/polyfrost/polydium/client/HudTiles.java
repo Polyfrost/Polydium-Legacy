@@ -59,6 +59,7 @@ final class HudTiles {
 
     static boolean update(RenderTarget hud, int layer) {
         if (failed || !init()) return false;
+        int program = GL11.glGetInteger(GL20.GL_CURRENT_PROGRAM);
         GlStateManager.activeTexture(GL13.GL_TEXTURE0);
         GL13.glActiveTexture(GL13.GL_TEXTURE0);
         boolean blend = GlStateManager.BLEND.state.enabled;
@@ -82,7 +83,7 @@ final class HudTiles {
             failed = true;
             return false;
         } finally {
-            GL20.glUseProgram(0);
+            GL20.glUseProgram(program);
             if (blend) GlStateManager.enableBlend();
             if (alphaTest) GlStateManager.enableAlphaTest();
             if (cull) GlStateManager.enableCull();
@@ -111,7 +112,10 @@ final class HudTiles {
     }
 
     static void draw(RenderTarget hud, int layer) {
+        int program = GL11.glGetInteger(GL20.GL_CURRENT_PROGRAM);
         GlStateManager.activeTexture(GL13.GL_TEXTURE2);
+        GL13.glActiveTexture(GL13.GL_TEXTURE2);
+        int previousMask = GL11.glGetInteger(GL11.GL_TEXTURE_BINDING_2D);
         GlStateManager.bindTexture(masks[layer].colorTextureId);
         GL11.glBindTexture(GL11.GL_TEXTURE_2D, masks[layer].colorTextureId);
         GlStateManager.activeTexture(GL13.GL_TEXTURE0);
@@ -126,15 +130,23 @@ final class HudTiles {
         GL11.glDrawArrays(GL11.GL_QUADS, 0, columns * rows * 4);
         GL11.glDisableClientState(GL11.GL_VERTEX_ARRAY);
         GL15.glBindBuffer(GL15.GL_ARRAY_BUFFER, 0);
-        GL20.glUseProgram(0);
+        GL20.glUseProgram(program);
+        GlStateManager.activeTexture(GL13.GL_TEXTURE2);
+        GL13.glActiveTexture(GL13.GL_TEXTURE2);
+        GlStateManager.bindTexture(previousMask);
+        GL11.glBindTexture(GL11.GL_TEXTURE_2D, previousMask);
+        GlStateManager.activeTexture(GL13.GL_TEXTURE0);
+        GL13.glActiveTexture(GL13.GL_TEXTURE0);
     }
 
     private static boolean init() {
         if (firstProgram != 0) return true;
+        int previous = -1;
         try {
             if (!GLContext.getCapabilities().OpenGL21 || GL11.glGetInteger(GL20.GL_MAX_VERTEX_TEXTURE_IMAGE_UNITS) <= 0) {
                 throw new IllegalStateException("vertex texture fetch is not supported");
             }
+            previous = GL11.glGetInteger(GL20.GL_CURRENT_PROGRAM);
             firstProgram = link(REDUCE_VERTEX, reduceFragment(FIRST_STEP));
             firstTexel = GL20.glGetUniformLocation(firstProgram, "texel");
             secondProgram = link(REDUCE_VERTEX, reduceFragment(SECOND_STEP));
@@ -145,11 +157,11 @@ final class HudTiles {
             GL20.glUniform1i(GL20.glGetUniformLocation(compositeProgram, "mask"), 2);
             compositeTiles = GL20.glGetUniformLocation(compositeProgram, "tiles");
             compositeScale = GL20.glGetUniformLocation(compositeProgram, "scale");
-            GL20.glUseProgram(0);
+            GL20.glUseProgram(previous);
             grid = GL15.glGenBuffers();
             return true;
         } catch (RuntimeException e) {
-            if (GLContext.getCapabilities().OpenGL20) GL20.glUseProgram(0);
+            if (previous >= 0) GL20.glUseProgram(previous);
             LogManager.getLogger("Polydium").error("Could not set up tiled HUD compositing, compositing the full screen", e);
             failed = true;
             return false;

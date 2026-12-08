@@ -8,6 +8,7 @@ final class AutoDisable {
     static final int BLIT = 1;
     static final int HUD = 2;
     static final int DRAW = 3;
+    static final int LIVE = 4;
 
     private static final Logger LOGGER = LogManager.getLogger("Polydium");
     private static final long WINDOW_NANOS = 1_000_000_000L;
@@ -27,11 +28,11 @@ final class AutoDisable {
     private static int head;
     private static int tail;
 
-    private static final long[] spanStart = new long[4];
-    private static final int[] spanSlot = new int[4];
-    private static final boolean[] spanActive = new boolean[4];
+    private static final long[] spanStart = new long[5];
+    private static final int[] spanSlot = new int[5];
+    private static final boolean[] spanActive = new boolean[5];
 
-    private static final long[] cost = new long[4];
+    private static final long[] cost = new long[5];
     private static int epoch;
     private static long windowStart = -1;
     private static long windowEnd = -1;
@@ -67,7 +68,7 @@ final class AutoDisable {
     }
 
     static boolean begin(int kind) {
-        if (windowStart < 0 || windowEnd >= 0 || suppressed != (kind == HUD)) {
+        if (windowStart < 0 || windowEnd >= 0 || (kind == LIVE ? suppressed && !spanActive[HUD] : suppressed != (kind == HUD))) {
             return false;
         }
         abandon(kind);
@@ -237,7 +238,7 @@ final class AutoDisable {
         cycles = 0;
         windowDirty = false;
         invalidGpu = false;
-        cost[PASS] = cost[BLIT] = cost[HUD] = cost[DRAW] = 0;
+        cost[PASS] = cost[BLIT] = cost[HUD] = cost[DRAW] = cost[LIVE] = 0;
     }
 
     private static void evaluate(long elapsedNanos, int hudFps) {
@@ -263,7 +264,7 @@ final class AutoDisable {
                 switchMode(true);
             }
         } else if (GpuTimer.supported()) {
-            double hud = cost[HUD] / (double) frames;
+            double hud = Math.max(0, (cost[HUD] - cost[LIVE]) / (double) frames);
             double cycleRatio = Math.min(1.0, hudFps * (elapsedNanos / 1e9) / frames);
             double cached = (hud + overhead) * cycleRatio + blitCost;
             if (vote(hud - cached > MARGIN_NANOS)) {

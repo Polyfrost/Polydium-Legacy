@@ -166,6 +166,7 @@ public final class HudCache {
 
         minecraft.gameRenderer.setupGuiState();
         GlStateManager.enableBlend();
+        AutoDisable.begin(AutoDisable.LIVE);
         if (vignette) {
             ((Gui) gui).polydium$renderVignette(minecraft.player.getBrightness(tickDelta), window);
         }
@@ -182,16 +183,29 @@ public final class HudCache {
         if (crosshair != null) {
             renderCrosshair(minecraft, window);
         }
+        AutoDisable.end(AutoDisable.LIVE);
         AutoDisable.begin(AutoDisable.BLIT);
         composite(window, target);
         AutoDisable.end(AutoDisable.BLIT);
         if (debugOverlay != null && minecraft.options.debugEnabled) {
+            AutoDisable.begin(AutoDisable.LIVE);
             renderDebugOverlay(window);
+            AutoDisable.end(AutoDisable.LIVE);
         }
         if (layered) {
+            AutoDisable.begin(AutoDisable.BLIT);
             composite(window, above);
+            AutoDisable.end(AutoDisable.BLIT);
         }
         return true;
+    }
+
+    public static void beginLive() {
+        if (AutoDisable.suppressed()) AutoDisable.begin(AutoDisable.LIVE);
+    }
+
+    public static void endLive() {
+        AutoDisable.end(AutoDisable.LIVE);
     }
 
     public static void invalidate() {
