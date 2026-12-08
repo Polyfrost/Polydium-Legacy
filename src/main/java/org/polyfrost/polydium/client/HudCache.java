@@ -288,6 +288,7 @@ public final class HudCache {
     }
 
     private static void crosshairState(Minecraft minecraft) {
+        GlStateManager.disableDepthTest();
         GlStateManager.color4f(1.0F, 1.0F, 1.0F, 1.0F);
         GlStateManager.enableTexture();
         minecraft.getTextureManager().bind(GuiElement.ICONS_LOCATION);
