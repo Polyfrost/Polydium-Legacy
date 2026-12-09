@@ -41,6 +41,10 @@ public final class HudCache {
     private static DeferredCall<Boolean> crosshair;
     private static DebugOverlay debugOverlay;
     private static DeferredCall<Void> debug;
+    private static GameGui baseGui;
+    private static float baseTickDelta;
+    private static Window baseWindow;
+    private static boolean baseDrawn;
 
     private HudCache() {
     }
@@ -119,6 +123,10 @@ public final class HudCache {
             debugOverlay = null;
             debug = null;
             layered = false;
+            baseGui = gui;
+            baseTickDelta = tickDelta;
+            baseWindow = window;
+            baseDrawn = false;
             syncState();
             try {
                 draw.run();
@@ -131,6 +139,24 @@ public final class HudCache {
         }
 
         minecraft.gameRenderer.setupGuiState();
+        if (baseDrawn) {
+            baseDrawn = false;
+            GlStateManager.enableTexture();
+            GlStateManager.enableBlend();
+            restoreGuiState();
+        } else {
+            drawBase(minecraft, gui, tickDelta, window);
+        }
+        if (debugOverlay != null && minecraft.options.debugEnabled) {
+            renderDebugOverlay(window);
+        }
+        if (layered) {
+            composite(window, above);
+        }
+        return true;
+    }
+
+    private static void drawBase(Minecraft minecraft, GameGui gui, float tickDelta, Window window) {
         GlStateManager.enableBlend();
         if (vignette) {
             ((Gui) gui).polydium$renderVignette(minecraft.player.getBrightness(tickDelta), window);
@@ -149,13 +175,42 @@ public final class HudCache {
             renderCrosshair(minecraft, window);
         }
         composite(window, target);
-        if (debugOverlay != null && minecraft.options.debugEnabled) {
-            renderDebugOverlay(window);
+    }
+
+    private static void drawBaseEarly(Minecraft minecraft) {
+        GlStateManager.Blend blend = GlStateManager.BLEND;
+        GlStateManager.Alpha alpha = GlStateManager.ALPHA_TEST;
+        GlStateManager.Depth depth = GlStateManager.DEPTH;
+        GlStateManager.Texture texture = GlStateManager.TEXTURES[GlStateManager.texture];
+        GlStateManager.Color color = GlStateManager.COLOR;
+        boolean blendOn = blend.state.enabled, alphaOn = alpha.state.enabled, depthOn = depth.state.enabled;
+        boolean depthMask = depth.mask, textureOn = texture.state.enabled, lighting = GlStateManager.LIGHTING.enabled;
+        int srcRgb = blend.sfactorRGB, dstRgb = blend.dfactorRGB, srcAlpha = blend.sfactorAlpha, dstAlpha = blend.dfactorAlpha;
+        int alphaFunc = alpha.func, boundTexture = texture.texture;
+        float alphaRef = alpha.ref, r = color.r, g = color.g, b = color.b, a = color.a;
+
+        capturing = false;
+        syncState();
+        minecraft.getRenderTarget().bindWrite(true);
+        GlStateManager.colorMask(true, true, true, !minecraft.options.anaglyph);
+        try {
+            drawBase(minecraft, baseGui, baseTickDelta, baseWindow);
+        } finally {
+            GlStateManager.colorMask(true, true, true, true);
+            GlStateManager.blendFuncSeparate(srcRgb, dstRgb, srcAlpha, dstAlpha);
+            if (blendOn) GlStateManager.enableBlend(); else GlStateManager.disableBlend();
+            GlStateManager.alphaFunc(alphaFunc, alphaRef);
+            if (alphaOn) GlStateManager.enableAlphaTest(); else GlStateManager.disableAlphaTest();
+            GlStateManager.depthMask(depthMask);
+            if (depthOn) GlStateManager.enableDepthTest(); else GlStateManager.disableDepthTest();
+            if (lighting) GlStateManager.enableLighting(); else GlStateManager.disableLighting();
+            if (textureOn) GlStateManager.enableTexture(); else GlStateManager.disableTexture();
+            GlStateManager.bindTexture(boundTexture);
+            if (r >= 0.0F) GlStateManager.color4f(r, g, b, a);
+            capturing = true;
+            syncState();
         }
-        if (layered) {
-            composite(window, above);
-        }
-        return true;
+        baseDrawn = true;
     }
 
     public static void invalidate() {
@@ -194,6 +249,7 @@ public final class HudCache {
             target.bindWrite(true);
             return;
         }
+        drawBaseEarly(minecraft);
         layered = true;
         above.bindWrite(true);
         GlStateManager.clearColor(0.0F, 0.0F, 0.0F, 0.0F);
@@ -232,6 +288,7 @@ public final class HudCache {
     }
 
     private static void crosshairState(Minecraft minecraft) {
+        GlStateManager.disableDepthTest();
         GlStateManager.color4f(1.0F, 1.0F, 1.0F, 1.0F);
         GlStateManager.enableTexture();
         minecraft.getTextureManager().bind(GuiElement.ICONS_LOCATION);
@@ -295,6 +352,10 @@ public final class HudCache {
         tesselator.end();
 
         layer.unbindRead();
+        restoreGuiState();
+    }
+
+    private static void restoreGuiState() {
         GlStateManager.depthMask(true);
         GlStateManager.enableDepthTest();
         GlStateManager.blendFuncSeparate(GL11.GL_SRC_ALPHA, GL11.GL_ONE_MINUS_SRC_ALPHA, GL11.GL_ONE, GL11.GL_ZERO);
