@@ -37,6 +37,8 @@ final class AutoDisable {
     private static long windowStart = -1;
     private static long windowEnd = -1;
     private static long lastTick;
+    private static long measuredNanos;
+    private static boolean paused;
     private static int frames;
     private static int cycles;
     private static int votes;
@@ -68,7 +70,7 @@ final class AutoDisable {
     }
 
     static boolean begin(int kind) {
-        if (windowStart < 0 || windowEnd >= 0 || (kind == LIVE ? suppressed && !spanActive[HUD] : suppressed != (kind == HUD))) {
+        if (paused || windowStart < 0 || windowEnd >= 0 || (kind == LIVE ? suppressed && !spanActive[HUD] : suppressed != (kind == HUD))) {
             return false;
         }
         abandon(kind);
@@ -110,7 +112,7 @@ final class AutoDisable {
     }
 
     static void onCycle() {
-        if (windowEnd < 0) {
+        if (!paused && windowEnd < 0) {
             cycles++;
         }
     }
@@ -124,22 +126,25 @@ final class AutoDisable {
             votes = 0;
             return;
         }
-        if (!measurable) {
-            windowStart = -1;
-            votes = 0;
-            return;
-        }
         long now = System.nanoTime();
         long gap = now - lastTick;
         lastTick = now;
+        paused = !measurable;
         if (windowStart < 0) {
+            if (paused) {
+                return;
+            }
             startWindow(now);
             epoch++;
             warmingUp = true;
             return;
         }
         if (windowEnd < 0) {
+            if (paused) {
+                return;
+            }
             frames++;
+            measuredNanos += gap;
             if (gap > MAX_FRAME_GAP_NANOS) {
                 windowDirty = true;
             }
@@ -166,7 +171,7 @@ final class AutoDisable {
             tail = head;
             switchMode(false);
         } else {
-            evaluate(windowEnd - windowStart, hudFps);
+            evaluate(measuredNanos, hudFps);
         }
         startWindow(now);
     }
@@ -235,6 +240,7 @@ final class AutoDisable {
         windowStart = now;
         windowEnd = -1;
         frames = 0;
+        measuredNanos = 0;
         cycles = 0;
         windowDirty = false;
         invalidGpu = false;
