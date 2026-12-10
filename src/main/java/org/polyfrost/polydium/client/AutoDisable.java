@@ -129,6 +129,7 @@ final class AutoDisable {
         long now = System.nanoTime();
         long gap = now - lastTick;
         lastTick = now;
+        boolean lastFrameMeasured = !paused;
         paused = !measurable;
         if (windowStart < 0) {
             if (paused) {
@@ -140,15 +141,14 @@ final class AutoDisable {
             return;
         }
         if (windowEnd < 0) {
-            if (paused) {
-                return;
+            if (lastFrameMeasured) {
+                frames++;
+                measuredNanos += gap;
+                if (gap > MAX_FRAME_GAP_NANOS) {
+                    windowDirty = true;
+                }
             }
-            frames++;
-            measuredNanos += gap;
-            if (gap > MAX_FRAME_GAP_NANOS) {
-                windowDirty = true;
-            }
-            if (now - windowStart < Math.max(WINDOW_NANOS, MIN_CYCLES * 1_000_000_000L / hudFps)) {
+            if (paused || measuredNanos < Math.max(WINDOW_NANOS, MIN_CYCLES * 1_000_000_000L / hudFps)) {
                 return;
             }
             windowEnd = now;
