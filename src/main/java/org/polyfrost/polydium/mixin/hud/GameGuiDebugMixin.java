@@ -26,6 +26,9 @@ public abstract class GameGuiDebugMixin {
 
     @WrapOperation(method = "render", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/gui/overlay/DebugOverlay;render(Lnet/minecraft/client/render/Window;)V"))
     private void polydium$deferDebugOverlay(DebugOverlay overlay, Window window, Operation<Void> original) {
-        if (!HudCache.capturing || !HudCache.deferDebugOverlay(original)) original.call(overlay, window);
+        if (HudCache.capturing && HudCache.deferDebugOverlay(original)) return;
+        HudCache.beginLive();
+        original.call(overlay, window);
+        HudCache.endLive();
     }
 }

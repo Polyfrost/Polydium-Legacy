@@ -47,18 +47,30 @@ public abstract class GameGuiMixin implements HudCache.Gui {
             GlStateManager.blendFuncSeparate(GL11.GL_SRC_ALPHA, GL11.GL_ONE_MINUS_SRC_ALPHA, GL11.GL_ONE, GL11.GL_ZERO);
             return;
         }
+        HudCache.beginLive();
         original.call(gui, brightness, window);
+        HudCache.endLive();
     }
 
     @WrapOperation(method = "render", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/gui/GameGui;renderPumpkinOverlay(Lnet/minecraft/client/render/Window;)V"))
     private void polydium$skipCachedPumpkin(GameGui gui, Window window, Operation<Void> original) {
-        if (HudCache.capturing) HudCache.pumpkin = true;
-        else original.call(gui, window);
+        if (HudCache.capturing) {
+            HudCache.pumpkin = true;
+            return;
+        }
+        HudCache.beginLive();
+        original.call(gui, window);
+        HudCache.endLive();
     }
 
     @WrapOperation(method = "render", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/gui/GameGui;renderNauseaOverlay(FLnet/minecraft/client/render/Window;)V"))
     private void polydium$skipCachedPortal(GameGui gui, float portalTime, Window window, Operation<Void> original) {
-        if (HudCache.capturing) HudCache.portal = true;
-        else original.call(gui, portalTime, window);
+        if (HudCache.capturing) {
+            HudCache.portal = true;
+            return;
+        }
+        HudCache.beginLive();
+        original.call(gui, portalTime, window);
+        HudCache.endLive();
     }
 }
