@@ -21,7 +21,7 @@ public abstract class ArgentumWorldRendererMixin {
     }
 
     @WrapOperation(method = "renderEntities", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/render/entity/EntityRenderDispatcher;render(Lnet/minecraft/entity/Entity;F)Z", remap = true))
-    private boolean polydium$markRendered(EntityRenderDispatcher dispatcher, Entity entity, float tickDelta, Operation<Boolean> original) {
+    private boolean polydium$inline$markRendered(EntityRenderDispatcher dispatcher, Entity entity, float tickDelta, Operation<Boolean> original) {
         if (!((ArgentumWorldRenderer) (Object) this).getEntityInstancing().isShadowPass()) {
             ((TickCulling.Rendered) entity).polydium$markRendered();
         }

@@ -12,7 +12,7 @@ import org.spongepowered.asm.mixin.injection.At;
 @Mixin(Camera.class)
 public abstract class CameraMixin {
     @WrapOperation(method = "setup", at = @At(value = "INVOKE", target = "Lorg/lwjgl/opengl/GL11;glGetInteger(ILjava/nio/IntBuffer;)V", remap = false))
-    private static void polydium$mirroredViewport(int parameter, IntBuffer out, Operation<Void> original) {
+    private static void polydium$inline$mirroredViewport(int parameter, IntBuffer out, Operation<Void> original) {
         if (parameter != GL11.GL_VIEWPORT || !GlStateMirror.readViewport(out)) original.call(parameter, out);
     }
 }

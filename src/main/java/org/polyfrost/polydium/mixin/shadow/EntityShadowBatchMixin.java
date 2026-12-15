@@ -44,14 +44,14 @@ public abstract class EntityShadowBatchMixin {
     }
 
     @WrapOperation(method = "beginFrame", at = @At(value = "INVOKE", target = "Lit/unimi/dsi/fastutil/longs/Long2ReferenceOpenHashMap;clear()V"))
-    private void polydium$keepBlocks(Long2ReferenceOpenHashMap<?> blocks, Operation<Void> original) {
+    private void polydium$inline$keepBlocks(Long2ReferenceOpenHashMap<?> blocks, Operation<Void> original) {
         if (!this.polydium$reuse) {
             original.call(blocks);
         }
     }
 
     @WrapOperation(method = "beginFrame", at = @At(value = "INVOKE", target = "Lit/unimi/dsi/fastutil/longs/Long2LongOpenHashMap;clear()V"))
-    private void polydium$keepLight(Long2LongOpenHashMap light, Operation<Void> original) {
+    private void polydium$inline$keepLight(Long2LongOpenHashMap light, Operation<Void> original) {
         if (!this.polydium$reuse) {
             original.call(light);
         }
