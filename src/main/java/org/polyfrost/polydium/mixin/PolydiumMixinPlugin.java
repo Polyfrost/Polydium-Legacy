@@ -1,10 +1,12 @@
 package org.polyfrost.polydium.mixin;
 
+import com.llamalad7.mixinextras.utils.MixinInternals;
 import java.io.IOException;
 import java.util.List;
 import java.util.Set;
 import org.objectweb.asm.tree.ClassNode;
 import org.polyfrost.polydium.PolydiumConfig;
+import org.polyfrost.polydium.early.OperationInliner;
 import org.spongepowered.asm.mixin.extensibility.IMixinConfigPlugin;
 import org.spongepowered.asm.mixin.extensibility.IMixinInfo;
 import org.spongepowered.asm.service.MixinService;
@@ -54,6 +56,7 @@ public class PolydiumMixinPlugin implements IMixinConfigPlugin {
 
     @Override
     public void onLoad(String mixinPackage) {
+        MixinInternals.registerExtension(new OperationInliner("inline"));
     }
 
     @Override
