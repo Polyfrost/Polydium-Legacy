@@ -24,6 +24,7 @@
     "hud.GLXMixin",
     "limiter.MinecraftMixin",
     "particle.ParticleMixin",
+    "scoreboard.ScoreboardMixin",
     "shadow.EntityShadowBatchMixin",
     "srv.ConnectScreenMixin",
     "srv.ServerAddressMixin",

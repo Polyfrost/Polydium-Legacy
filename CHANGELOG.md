@@ -1,2 +1,2 @@
-## 1.4.30
-- Fixed the F3 screen flickering over the pause menu when the HUD cache is on
+## Unreleased changes
+- Reduced memory allocations when ticking and rendering entities and the HUD

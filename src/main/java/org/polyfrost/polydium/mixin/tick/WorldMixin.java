@@ -27,7 +27,7 @@ public abstract class WorldMixin {
     public boolean isClient;
 
     @WrapOperation(method = "tickEntity(Lnet/minecraft/entity/Entity;Z)V", at = @At(value = "INVOKE", target = "Lnet/minecraft/entity/Entity;tick()V"))
-    private void polydium$skipCulledTick(Entity entity, Operation<Void> original) {
+    private void polydium$inline$skipCulledTick(Entity entity, Operation<Void> original) {
         if (this.isClient && entity instanceof LivingEntity living && polydium$canSkip(living)) {
             polydium$culledTick(living);
         } else {
