@@ -2,12 +2,17 @@ package org.polyfrost.polydium;
 
 import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
+import com.google.gson.JsonElement;
+import com.google.gson.JsonObject;
 import com.google.gson.JsonParseException;
+import com.google.gson.JsonParser;
 import java.io.IOException;
-import java.io.Reader;
 import java.io.Writer;
+import java.lang.reflect.Field;
+import java.lang.reflect.Modifier;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.Map;
 import net.fabricmc.loader.api.FabricLoader;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
@@ -33,12 +38,19 @@ public final class PolydiumConfig {
     public Boolean directRenderingAutoValue = null;
     public boolean directRenderingUserSet = false;
 
+    private transient JsonObject unknownKeys = new JsonObject();
+
     private static PolydiumConfig load() {
         PolydiumConfig config = null;
         boolean failed = false;
         if (Files.isRegularFile(PATH)) {
-            try (Reader reader = Files.newBufferedReader(PATH)) {
-                config = GSON.fromJson(reader, PolydiumConfig.class);
+            try {
+                String text = Files.readString(PATH);
+                config = GSON.fromJson(text, PolydiumConfig.class);
+                JsonElement json = new JsonParser().parse(text);
+                if (config != null && json.isJsonObject()) {
+                    config.unknownKeys = unknownKeys(json.getAsJsonObject());
+                }
             } catch (IOException | JsonParseException exception) {
                 LOGGER.warn("Could not read Polydium config, using defaults without saving", exception);
                 failed = true;
@@ -57,10 +69,34 @@ public final class PolydiumConfig {
         try {
             Files.createDirectories(PATH.getParent());
             try (Writer writer = Files.newBufferedWriter(PATH)) {
-                GSON.toJson(this, writer);
+                GSON.toJson(toJson(), writer);
             }
         } catch (IOException exception) {
             LOGGER.warn("Could not save Polydium config", exception);
         }
+    }
+
+    private JsonObject toJson() {
+        JsonObject json = GSON.toJsonTree(this).getAsJsonObject();
+        for (Map.Entry<String, JsonElement> entry : unknownKeys.entrySet()) {
+            if (!json.has(entry.getKey())) json.add(entry.getKey(), entry.getValue());
+        }
+        return json;
+    }
+
+    private static JsonObject unknownKeys(JsonObject json) {
+        JsonObject unknown = new JsonObject();
+        for (Map.Entry<String, JsonElement> entry : json.entrySet()) {
+            if (!isOwnKey(entry.getKey())) unknown.add(entry.getKey(), entry.getValue());
+        }
+        return unknown;
+    }
+
+    private static boolean isOwnKey(String key) {
+        for (Field field : PolydiumConfig.class.getDeclaredFields()) {
+            int modifiers = field.getModifiers();
+            if (!Modifier.isStatic(modifiers) && !Modifier.isTransient(modifiers) && field.getName().equals(key)) return true;
+        }
+        return false;
     }
 }
