@@ -13,7 +13,6 @@ import java.util.Set;
 final class DeferredCall<T> {
     private static final String REF_PACKAGE = "com.llamalad7.mixinextras.sugar.ref.";
     private static final byte LIVE = 0;
-    private static final byte DISPOSED = 2;
     private static final ClassValue<Field> STATE = new ClassValue<>() {
         @Override
         protected Field computeValue(Class<?> type) {
@@ -48,18 +47,28 @@ final class DeferredCall<T> {
     }
 
     T call(Object... args) {
-        setState(LIVE);
+        byte[] previous = new byte[refs.size()];
+        try {
+            for (int i = 0; i < previous.length; i++) {
+                Object ref = refs.get(i);
+                previous[i] = STATE.get(ref.getClass()).getByte(ref);
+            }
+        } catch (IllegalAccessException e) {
+            throw new IllegalStateException(e);
+        }
+        setStates(null);
         try {
             return operation.call(args);
         } finally {
-            setState(DISPOSED);
+            setStates(previous);
         }
     }
 
-    private void setState(byte state) {
+    private void setStates(byte[] states) {
         try {
-            for (Object ref : refs) {
-                STATE.get(ref.getClass()).setByte(ref, state);
+            for (int i = 0; i < refs.size(); i++) {
+                Object ref = refs.get(i);
+                STATE.get(ref.getClass()).setByte(ref, states == null ? LIVE : states[i]);
             }
         } catch (IllegalAccessException e) {
             throw new IllegalStateException(e);
