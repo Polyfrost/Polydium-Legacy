@@ -2,9 +2,7 @@ package org.polyfrost.polydium.mixin.directrendering;
 
 import dev.rdh.argentum.impl.Argentum;
 import net.minecraft.client.Minecraft;
-import org.lwjgl.opengl.GL11;
 import org.polyfrost.polydium.PolydiumConfig;
-import org.polyfrost.polydium.client.DirectRenderingDefault;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
@@ -22,7 +20,7 @@ public abstract class MinecraftMixin {
             config.save();
             return;
         }
-        boolean enable = DirectRenderingDefault.shouldEnable(GL11.glGetString(GL11.GL_RENDERER));
+        boolean enable = !System.getProperty("os.name").startsWith("Mac");
         if (Argentum.CONFIG.directRendering != enable) {
             Argentum.CONFIG.directRendering = enable;
             Argentum.CONFIG_STORAGE.save();
