@@ -45,7 +45,7 @@ public abstract class ScoreboardMixin {
             return original.call(objective);
         }
         List<ScoreboardScore> list = new ArrayList<>();
-        for (Iterator<Map.Entry<String, ScoreboardScore>> it = indexed.entrySet().iterator(); it.hasNext(); ) {
+        for (Iterator<Map.Entry<String, ScoreboardScore>> it = indexed.entrySet().iterator(); it.hasNext();) {
             Map.Entry<String, ScoreboardScore> entry = it.next();
             Map<Objective, ScoreboardScore> owned = scores.get(entry.getKey());
             if (owned != null && owned.get(objective) == entry.getValue()) {

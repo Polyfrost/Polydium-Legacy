@@ -18,8 +18,12 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 @Mixin(value = EndPortalRenderer.class, remap = false)
 public abstract class EndPortalRendererMixin {
-    @Shadow @Final private Matrix4f nextModelView;
-    @Shadow @Final private Matrix4f nextProjection;
+    @Shadow
+    @Final
+    private Matrix4f nextModelView;
+    @Shadow
+    @Final
+    private Matrix4f nextProjection;
 
     @Inject(method = "capture", at = @At(value = "INVOKE", target = "Ldev/rdh/argentum/impl/render/environment/EndPortalRenderer;readProjection()Z"))
     private void polydium$mirroredMatrices(CallbackInfoReturnable<Boolean> cir) {
