@@ -234,13 +234,18 @@ public final class HudCache {
         } finally {
             GlStateManager.colorMask(true, true, true, true);
             GlStateManager.blendFuncSeparate(srcRgb, dstRgb, srcAlpha, dstAlpha);
-            if (blendOn) GlStateManager.enableBlend(); else GlStateManager.disableBlend();
+            if (blendOn) GlStateManager.enableBlend();
+            else GlStateManager.disableBlend();
             GlStateManager.alphaFunc(alphaFunc, alphaRef);
-            if (alphaOn) GlStateManager.enableAlphaTest(); else GlStateManager.disableAlphaTest();
+            if (alphaOn) GlStateManager.enableAlphaTest();
+            else GlStateManager.disableAlphaTest();
             GlStateManager.depthMask(depthMask);
-            if (depthOn) GlStateManager.enableDepthTest(); else GlStateManager.disableDepthTest();
-            if (lighting) GlStateManager.enableLighting(); else GlStateManager.disableLighting();
-            if (textureOn) GlStateManager.enableTexture(); else GlStateManager.disableTexture();
+            if (depthOn) GlStateManager.enableDepthTest();
+            else GlStateManager.disableDepthTest();
+            if (lighting) GlStateManager.enableLighting();
+            else GlStateManager.disableLighting();
+            if (textureOn) GlStateManager.enableTexture();
+            else GlStateManager.disableTexture();
             GlStateManager.bindTexture(boundTexture);
             if (r >= 0.0F) GlStateManager.color4f(r, g, b, a);
             capturing = true;
