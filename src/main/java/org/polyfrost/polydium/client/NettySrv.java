@@ -46,15 +46,17 @@ final class NettySrv {
             String target = host;
             int port = DEFAULT_PORT;
             long ttl = NEGATIVE_TTL_SECONDS;
+            boolean decoded = false;
             try {
                 if (future.isSuccess()) {
                     for (DnsRecord record : future.getNow()) {
                         try {
-                            if (target == host && record instanceof DnsRawRecord raw) {
+                            if (!decoded && record instanceof DnsRawRecord raw) {
                                 ByteBuf data = raw.content().duplicate().skipBytes(4);
                                 port = data.readUnsignedShort();
                                 target = DefaultDnsRecordDecoder.decodeName(data);
                                 ttl = record.timeToLive();
+                                decoded = true;
                             }
                         } catch (RuntimeException ignored) {
                             target = host;

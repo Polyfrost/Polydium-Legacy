@@ -1,7 +1,9 @@
 package org.polyfrost.polydium.mixin.glmirror;
 
+import com.llamalad7.mixinextras.injector.wrapmethod.WrapMethod;
+import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import java.nio.FloatBuffer;
-import net.minecraft.client.render.platform.GlStateManager;
+import com.mojang.blaze3d.platform.GlStateManager;
 import org.apache.logging.log4j.LogManager;
 import org.lwjgl.BufferUtils;
 import org.lwjgl.opengl.GL11;
@@ -73,9 +75,12 @@ public abstract class GlStateManagerMixin {
         GlStateMirror.viewport(x, y, width, height);
     }
 
-    @Inject(method = "getFloat", at = @At("HEAD"), cancellable = true)
-    private static void polydium$getFloat(int parameter, FloatBuffer out, CallbackInfo ci) {
-        if (!GlStateMirror.readMatrix(parameter, out)) return;
+    @WrapMethod(method = "getFloat")
+    private static void polydium$inline$getFloat(int parameter, FloatBuffer out, Operation<Void> original) {
+        if (!GlStateMirror.readMatrix(parameter, out)) {
+            original.call(parameter, out);
+            return;
+        }
         if (GlStateMirror.VERIFY) {
             FloatBuffer actual = BufferUtils.createFloatBuffer(16);
             GL11.glGetFloat(parameter, actual);
@@ -87,6 +92,5 @@ public abstract class GlStateManagerMixin {
                 }
             }
         }
-        ci.cancel();
     }
 }

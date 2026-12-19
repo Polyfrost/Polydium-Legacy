@@ -7,8 +7,12 @@ public final class TickCulling {
     }
 
     public interface Rendered {
-        boolean polydium$wasRendered();
+        default boolean polydium$wasRendered() {
+            throw new UnsupportedOperationException();
+        }
 
-        void polydium$markRendered();
+        default void polydium$markRendered() {
+            throw new UnsupportedOperationException();
+        }
     }
 }

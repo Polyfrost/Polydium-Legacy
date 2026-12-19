@@ -1,9 +1,9 @@
 package org.polyfrost.polydium.client;
 
 import java.nio.FloatBuffer;
-import net.minecraft.client.render.pipeline.RenderTarget;
-import net.minecraft.client.render.platform.GlStateManager;
-import net.minecraft.client.render.vertex.BufferBuilder;
+import com.mojang.blaze3d.pipeline.RenderTarget;
+import com.mojang.blaze3d.platform.GlStateManager;
+import com.mojang.blaze3d.vertex.BufferBuilder;
 import net.minecraft.client.render.vertex.DefaultVertexFormat;
 import net.minecraft.client.render.vertex.Tesselator;
 import org.apache.logging.log4j.LogManager;
@@ -22,21 +22,27 @@ final class HudTiles {
     private static final int SECOND_STEP = 4;
     private static final int TILE = FIRST_STEP * SECOND_STEP;
 
-    private static final String REDUCE_VERTEX = "#version 120\n"
-            + "void main() { gl_Position = gl_Vertex; }\n";
-    private static final String COMPOSITE_VERTEX = "#version 120\n"
-            + "uniform sampler2D mask;\n"
-            + "uniform vec2 tiles;\n"
-            + "uniform vec2 scale;\n"
-            + "void main() {\n"
-            + "    vec2 uv = min(gl_Vertex.xy * scale, 1.0);\n"
-            + "    gl_TexCoord[0] = vec4(uv, 0.0, 1.0);\n"
-            + "    bool used = texture2DLod(mask, (gl_Vertex.zw + 0.5) / tiles, 0.0).a > 0.0;\n"
-            + "    gl_Position = used ? vec4(uv * 2.0 - 1.0, 0.0, 1.0) : vec4(-2.0, -2.0, 0.0, 1.0);\n"
-            + "}\n";
-    private static final String COMPOSITE_FRAGMENT = "#version 120\n"
-            + "uniform sampler2D hud;\n"
-            + "void main() { gl_FragColor = texture2D(hud, gl_TexCoord[0].xy); }\n";
+    private static final String REDUCE_VERTEX = """
+            #version 120
+            void main() { gl_Position = gl_Vertex; }
+            """;
+    private static final String COMPOSITE_VERTEX = """
+            #version 120
+            uniform sampler2D mask;
+            uniform vec2 tiles;
+            uniform vec2 scale;
+            void main() {
+                vec2 uv = min(gl_Vertex.xy * scale, 1.0);
+                gl_TexCoord[0] = vec4(uv, 0.0, 1.0);
+                bool used = texture2DLod(mask, (gl_Vertex.zw + 0.5) / tiles, 0.0).a > 0.0;
+                gl_Position = used ? vec4(uv * 2.0 - 1.0, 0.0, 1.0) : vec4(-2.0, -2.0, 0.0, 1.0);
+            }
+            """;
+    private static final String COMPOSITE_FRAGMENT = """
+            #version 120
+            uniform sampler2D hud;
+            void main() { gl_FragColor = texture2D(hud, gl_TexCoord[0].xy); }
+            """;
 
     private static boolean failed;
     private static int firstProgram;

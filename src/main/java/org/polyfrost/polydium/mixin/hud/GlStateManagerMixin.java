@@ -1,6 +1,8 @@
 package org.polyfrost.polydium.mixin.hud;
 
-import net.minecraft.client.render.platform.GlStateManager;
+import com.llamalad7.mixinextras.injector.wrapmethod.WrapMethod;
+import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
+import com.mojang.blaze3d.platform.GlStateManager;
 import org.lwjgl.opengl.GL11;
 import org.polyfrost.polydium.client.HudCache;
 import org.spongepowered.asm.mixin.Mixin;
@@ -11,20 +13,22 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 @Mixin(GlStateManager.class)
 public abstract class GlStateManagerMixin {
-    @Inject(method = "blendFunc", at = @At("HEAD"), cancellable = true)
-    private static void polydium$accumulateAlpha(int source, int destination, CallbackInfo ci) {
+    @WrapMethod(method = "blendFunc")
+    private static void polydium$inline$accumulateAlpha(int source, int destination, Operation<Void> original) {
         if (HudCache.capturing && destination == GL11.GL_ONE_MINUS_SRC_ALPHA) {
             GlStateManager.blendFuncSeparate(source, destination, GL11.GL_ONE, GL11.GL_ONE_MINUS_SRC_ALPHA);
-            ci.cancel();
+        } else {
+            original.call(source, destination);
         }
     }
 
-    @Inject(method = "blendFuncSeparate", at = @At("HEAD"), cancellable = true)
-    private static void polydium$accumulateAlphaSeparate(int sourceRgb, int destinationRgb, int sourceAlpha, int destinationAlpha, CallbackInfo ci) {
+    @WrapMethod(method = "blendFuncSeparate")
+    private static void polydium$inline$accumulateAlphaSeparate(int sourceRgb, int destinationRgb, int sourceAlpha, int destinationAlpha, Operation<Void> original) {
         if (HudCache.capturing && destinationRgb == GL11.GL_ONE_MINUS_SRC_ALPHA
                 && (sourceAlpha != GL11.GL_ONE || destinationAlpha != GL11.GL_ONE_MINUS_SRC_ALPHA)) {
             GlStateManager.blendFuncSeparate(sourceRgb, destinationRgb, GL11.GL_ONE, GL11.GL_ONE_MINUS_SRC_ALPHA);
-            ci.cancel();
+        } else {
+            original.call(sourceRgb, destinationRgb, sourceAlpha, destinationAlpha);
         }
     }
 

@@ -3,7 +3,7 @@ package org.polyfrost.polydium.mixin.glmirror;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import java.nio.IntBuffer;
-import net.minecraft.client.render.Camera;
+import net.minecraft.client.Camera;
 import org.lwjgl.opengl.GL11;
 import org.polyfrost.polydium.client.GlStateMirror;
 import org.spongepowered.asm.mixin.Mixin;

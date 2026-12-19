@@ -3,14 +3,14 @@ package org.polyfrost.polydium.mixin.entity;
 import com.llamalad7.mixinextras.injector.wrapmethod.WrapMethod;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
-import net.minecraft.block.Blocks;
+import net.minecraft.world.level.block.Blocks;
 import net.minecraft.block.material.Material;
-import net.minecraft.client.entity.living.player.LocalClientPlayerEntity;
-import net.minecraft.entity.Entity;
-import net.minecraft.entity.living.player.PlayerEntity;
-import net.minecraft.util.math.BlockPos;
-import net.minecraft.util.math.Box;
-import net.minecraft.world.World;
+import net.minecraft.client.player.LocalPlayer;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.core.BlockPos;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.level.Level;
 import org.polyfrost.polydium.client.BlockStamps;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
@@ -23,7 +23,7 @@ public abstract class EntityMixin {
     private static final int LAVA = 1, WALL = 2, FIRE = 4, SUBMERGED = 8, NO_WATER = 16, NO_CONTACT = 32;
 
     @Shadow
-    public World world;
+    public Level world;
 
     @Shadow
     public boolean noClip;
@@ -32,7 +32,7 @@ public abstract class EntityMixin {
     protected boolean inWater;
 
     @Shadow
-    public abstract Box getShape();
+    public abstract AABB getBoundingBox();
 
     @Unique
     private double polydium$minX = Double.NaN, polydium$minY, polydium$minZ, polydium$maxX, polydium$maxY, polydium$maxZ;
@@ -45,7 +45,7 @@ public abstract class EntityMixin {
 
     @Unique
     private boolean polydium$cacheable() {
-        return this.world != null && this.world.isClient && !((Object) this instanceof LocalClientPlayerEntity);
+        return this.world != null && this.world.isClient && !((Object) this instanceof LocalPlayer);
     }
 
     @Unique
@@ -53,7 +53,7 @@ public abstract class EntityMixin {
         if (!this.polydium$cacheable()) {
             return false;
         }
-        Box box = this.getShape();
+        AABB box = this.getBoundingBox();
         long stamp = BlockStamps.stamp(this.world, box);
         if (box.minX != this.polydium$minX || box.minY != this.polydium$minY || box.minZ != this.polydium$minZ
                 || box.maxX != this.polydium$maxX || box.maxY != this.polydium$maxY || box.maxZ != this.polydium$maxZ
@@ -98,18 +98,20 @@ public abstract class EntityMixin {
 
     @WrapMethod(method = "isInWall")
     private boolean polydium$inline$cacheInWall(Operation<Boolean> original) {
-        int bit = this.noClip || (Object) this instanceof PlayerEntity ? 0 : WALL;
+        int bit = this.noClip || (Object) this instanceof Player ? 0 : WALL;
         return this.polydium$hit(bit) ? this.polydium$value(bit) : this.polydium$store(bit, original.call());
     }
 
+    // materials are singletons
+    @SuppressWarnings("ReferenceEquality")
     @WrapMethod(method = "isSubmergedIn")
     private boolean polydium$inline$cacheSubmerged(Material liquid, Operation<Boolean> original) {
-        int bit = liquid != Material.WATER || (Object) this instanceof PlayerEntity ? 0 : SUBMERGED;
+        int bit = liquid != Material.WATER || (Object) this instanceof Player ? 0 : SUBMERGED;
         return this.polydium$hit(bit) ? this.polydium$value(bit) : this.polydium$store(bit, original.call(liquid));
     }
 
-    @WrapOperation(method = "move", at = @At(value = "INVOKE", target = "Lnet/minecraft/world/World;containsFireSource(Lnet/minecraft/util/math/Box;)Z"))
-    private boolean polydium$inline$cacheFire(World world, Box bounds, Operation<Boolean> original) {
+    @WrapOperation(method = "move", at = @At(value = "INVOKE", target = "Lnet/minecraft/world/level/Level;containsFireSource(Lnet/minecraft/world/phys/AABB;)Z"))
+    private boolean polydium$inline$cacheFire(Level world, AABB bounds, Operation<Boolean> original) {
         return this.polydium$hit(FIRE) ? this.polydium$value(FIRE) : this.polydium$store(FIRE, original.call(world, bounds));
     }
 
@@ -137,9 +139,11 @@ public abstract class EntityMixin {
         }
     }
 
+    // blocks are singletons
+    @SuppressWarnings("ReferenceEquality")
     @Unique
     private boolean polydium$touchesOnlyAir() {
-        Box box = this.getShape();
+        AABB box = this.getBoundingBox();
         BlockPos min = new BlockPos(box.minX + 0.001, box.minY + 0.001, box.minZ + 0.001);
         BlockPos max = new BlockPos(box.maxX - 0.001, box.maxY - 0.001, box.maxZ - 0.001);
         if (!this.world.isAreaLoaded(min, max)) {
