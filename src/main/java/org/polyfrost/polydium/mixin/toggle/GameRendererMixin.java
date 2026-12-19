@@ -3,14 +3,14 @@ package org.polyfrost.polydium.mixin.toggle;
 import com.llamalad7.mixinextras.injector.v2.WrapWithCondition;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
-import net.minecraft.client.gui.GameGui;
-import net.minecraft.client.render.GameRenderer;
-import net.minecraft.client.render.vertex.BufferBuilder;
+import net.minecraft.client.gui.Gui;
+import net.minecraft.client.renderer.GameRenderer;
+import com.mojang.blaze3d.vertex.BufferBuilder;
 import net.minecraft.client.render.vertex.Tesselator;
-import net.minecraft.client.render.world.WorldRenderer;
-import net.minecraft.entity.Entity;
-import net.minecraft.entity.living.player.PlayerEntity;
-import net.minecraft.world.HitResult;
+import net.minecraft.client.renderer.LevelRenderer;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.phys.HitResult;
 import org.polyfrost.polydium.PolydiumConfig;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
@@ -22,8 +22,8 @@ public abstract class GameRendererMixin {
     @Shadow
     public abstract void setupGuiState();
 
-    @WrapOperation(method = "render(FJ)V", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/gui/GameGui;render(F)V"))
-    private void polydium$hideHud(GameGui gui, float tickDelta, Operation<Void> original) {
+    @WrapOperation(method = "render(FJ)V", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/gui/Gui;render(F)V"))
+    private void polydium$hideHud(Gui gui, float tickDelta, Operation<Void> original) {
         if (PolydiumConfig.INSTANCE.renderHud) {
             original.call(gui, tickDelta);
         } else {
@@ -32,23 +32,23 @@ public abstract class GameRendererMixin {
         }
     }
 
-    @WrapWithCondition(method = "render(IFJ)V", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/render/world/WorldRenderer;renderBlockOutline(Lnet/minecraft/entity/living/player/PlayerEntity;Lnet/minecraft/world/HitResult;IF)V"), require = 2)
-    private boolean polydium$hideBlockOutline(WorldRenderer renderer, PlayerEntity player, HitResult target, int mode, float tickDelta) {
+    @WrapWithCondition(method = "render(IFJ)V", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/renderer/LevelRenderer;renderBlockOutline(Lnet/minecraft/world/entity/player/Player;Lnet/minecraft/world/phys/HitResult;IF)V"), require = 2)
+    private boolean polydium$hideBlockOutline(LevelRenderer renderer, Player player, HitResult target, int mode, float tickDelta) {
         return PolydiumConfig.INSTANCE.renderBlockOutline;
     }
 
-    @WrapWithCondition(method = "render(IFJ)V", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/render/world/WorldRenderer;renderMiningProgress(Lnet/minecraft/client/render/vertex/Tesselator;Lnet/minecraft/client/render/vertex/BufferBuilder;Lnet/minecraft/entity/Entity;F)V"))
-    private boolean polydium$hideBlockBreaking(WorldRenderer renderer, Tesselator tesselator, BufferBuilder buffer, Entity camera, float tickDelta) {
+    @WrapWithCondition(method = "render(IFJ)V", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/renderer/LevelRenderer;renderMiningProgress(Lnet/minecraft/client/render/vertex/Tesselator;Lcom/mojang/blaze3d/vertex/BufferBuilder;Lnet/minecraft/world/entity/Entity;F)V"))
+    private boolean polydium$hideBlockBreaking(LevelRenderer renderer, Tesselator tesselator, BufferBuilder buffer, Entity camera, float tickDelta) {
         return PolydiumConfig.INSTANCE.renderBlockBreaking;
     }
 
-    @WrapWithCondition(method = "render(IFJ)V", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/render/GameRenderer;renderAxisIndicators(F)V"))
+    @WrapWithCondition(method = "render(IFJ)V", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/renderer/GameRenderer;renderAxisIndicators(F)V"))
     private boolean polydium$hideAxisIndicators(GameRenderer renderer, float tickDelta) {
         return PolydiumConfig.INSTANCE.renderHud;
     }
 
-    @WrapWithCondition(method = "render(IFJ)V", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/render/world/WorldRenderer;renderWorldBorder(Lnet/minecraft/entity/Entity;F)V"))
-    private boolean polydium$hideWorldBorder(WorldRenderer renderer, Entity camera, float tickDelta) {
+    @WrapWithCondition(method = "render(IFJ)V", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/renderer/LevelRenderer;renderWorldBorder(Lnet/minecraft/world/entity/Entity;F)V"))
+    private boolean polydium$hideWorldBorder(LevelRenderer renderer, Entity camera, float tickDelta) {
         return PolydiumConfig.INSTANCE.renderWorldBorder;
     }
 }

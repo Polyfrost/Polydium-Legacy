@@ -2,18 +2,18 @@ package org.polyfrost.polydium.client;
 
 import java.util.ArrayList;
 import java.util.List;
-import net.minecraft.block.Block;
-import net.minecraft.block.Blocks;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Blocks;
 import net.minecraft.block.FenceBlock;
 import net.minecraft.block.FenceGateBlock;
 import net.minecraft.block.MovingBlock;
 import net.minecraft.block.WallBlock;
 import net.minecraft.block.state.BlockState;
-import net.minecraft.entity.Entity;
-import net.minecraft.util.math.BlockPos;
-import net.minecraft.util.math.Box;
-import net.minecraft.util.math.MathHelper;
-import net.minecraft.world.World;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.core.BlockPos;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.util.Mth;
+import net.minecraft.world.level.Level;
 import net.minecraft.world.border.WorldBorder;
 import net.minecraft.world.chunk.WorldChunk;
 import net.minecraft.world.chunk.WorldChunkSection;
@@ -22,13 +22,15 @@ public final class ParticleCollisions {
     private ParticleCollisions() {
     }
 
-    public static List<Box> collect(World world, Entity entity, Box swept, Memo memo) {
-        int minX = MathHelper.floor(swept.minX);
-        int maxX = MathHelper.floor(swept.maxX + 1.0);
-        int minY = MathHelper.floor(swept.minY) - 1;
-        int maxY = MathHelper.floor(swept.maxY + 1.0);
-        int minZ = MathHelper.floor(swept.minZ);
-        int maxZ = MathHelper.floor(swept.maxZ + 1.0);
+    // blocks are singletons
+    @SuppressWarnings("ReferenceEquality")
+    public static List<AABB> collect(Level world, Entity entity, AABB swept, Memo memo) {
+        int minX = Mth.floor(swept.minX);
+        int maxX = Mth.floor(swept.maxX + 1.0);
+        int minY = Mth.floor(swept.minY) - 1;
+        int maxY = Mth.floor(swept.maxY + 1.0);
+        int minZ = Mth.floor(swept.minZ);
+        int maxZ = Mth.floor(swept.maxZ + 1.0);
 
         WorldBorder border = world.getWorldBorder();
         boolean inside = world.isWithinBorder(border, entity);
@@ -46,7 +48,7 @@ public final class ParticleCollisions {
         }
 
         boolean candidates = false;
-        List<Box> boxes = null;
+        List<AABB> boxes = null;
         BlockPos.Mutable pos = new BlockPos.Mutable();
         int fromY = Math.max(minY, 0);
         int toY = Math.min(maxY - 1, 255);
@@ -67,7 +69,7 @@ public final class ParticleCollisions {
                             for (int x = x0; x <= x1; x++) {
                                 BlockState state = section.getBlockState(x & 15, y & 15, z & 15);
                                 Block block = state.getBlock();
-                                if (block == Blocks.AIR || y == minY && !reachesUp(block)) continue;
+                                if (block == Blocks.AIR || (y == minY && !reachesUp(block))) continue;
                                 candidates = true;
                                 if (boxes == null) boxes = new ArrayList<>(4);
                                 block.addCollisions(world, pos.set(x, y, z), state, swept, boxes, entity);
@@ -110,8 +112,8 @@ public final class ParticleCollisions {
         }
     }
 
-    private static List<Box> slow(World world, Entity entity, Box swept, int minX, int minY, int minZ, int maxX, int maxY, int maxZ, WorldBorder border) {
-        List<Box> boxes = new ArrayList<>();
+    private static List<AABB> slow(Level world, Entity entity, AABB swept, int minX, int minY, int minZ, int maxX, int maxY, int maxZ, WorldBorder border) {
+        List<AABB> boxes = new ArrayList<>();
         BlockState stone = Blocks.STONE.defaultState();
         BlockPos.Mutable pos = new BlockPos.Mutable();
         for (int x = minX; x < maxX; x++) {

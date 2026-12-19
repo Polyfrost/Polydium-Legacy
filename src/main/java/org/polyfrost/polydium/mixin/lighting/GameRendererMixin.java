@@ -1,7 +1,7 @@
 package org.polyfrost.polydium.mixin.lighting;
 
 import com.llamalad7.mixinextras.injector.v2.WrapWithCondition;
-import net.minecraft.client.render.GameRenderer;
+import net.minecraft.client.renderer.GameRenderer;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
@@ -15,7 +15,7 @@ public abstract class GameRendererMixin {
     @Unique
     private boolean polydium$lightMapUploaded = true;
 
-    @Inject(method = "updateLightMap", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/render/texture/DynamicTexture;upload()V"))
+    @Inject(method = "updateLightMap", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/renderer/texture/DynamicTexture;upload()V"))
     private void polydium$lightMapUploaded(float tickDelta, CallbackInfo ci) {
         this.polydium$lightMapUploaded = true;
     }

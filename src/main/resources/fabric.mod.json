@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "id": "polydium",
-  "version": "${version}",
+  "version": "${mod_version}",
   "name": "Polydium",
   "description": "Miscellaneous client-side optimizations for Minecraft 1.8.9",
   "authors": [
@@ -14,13 +14,13 @@
       "org.polyfrost.polydium.client.PolydiumOptions"
     ]
   },
-  "accessWidener": "polydium.accesswidener",
+  "accessWidener": "polydium.ct",
   "mixins": [
     "polydium.mixins.json"
   ],
   "depends": {
     "argentum": "*",
-    "fabricloader": ">=0.19.4",
+    "fabricloader": ">=${loader_version}",
     "java": ">=25",
     "minecraft": "1.8.9"
   }

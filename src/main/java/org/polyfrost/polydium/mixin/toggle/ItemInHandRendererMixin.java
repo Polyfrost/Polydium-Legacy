@@ -1,17 +1,16 @@
 package org.polyfrost.polydium.mixin.toggle;
 
+import com.llamalad7.mixinextras.injector.wrapmethod.WrapMethod;
+import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import net.minecraft.client.render.ItemInHandRenderer;
 import org.polyfrost.polydium.PolydiumConfig;
 import org.spongepowered.asm.mixin.Mixin;
-import org.spongepowered.asm.mixin.injection.At;
-import org.spongepowered.asm.mixin.injection.Inject;
-import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 // Shader pipelines call this directly; the fire, water and suffocation overlays are a separate method.
 @Mixin(ItemInHandRenderer.class)
 public abstract class ItemInHandRendererMixin {
-    @Inject(method = "renderInFirstPerson", at = @At("HEAD"), cancellable = true)
-    private void polydium$hideHand(float tickDelta, CallbackInfo ci) {
-        if (!PolydiumConfig.INSTANCE.renderHand) ci.cancel();
+    @WrapMethod(method = "renderInFirstPerson")
+    private void polydium$inline$hideHand(float tickDelta, Operation<Void> original) {
+        if (PolydiumConfig.INSTANCE.renderHand) original.call(tickDelta);
     }
 }

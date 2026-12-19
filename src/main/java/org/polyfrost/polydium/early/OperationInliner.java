@@ -43,6 +43,8 @@ public final class OperationInliner extends LateExtension {
                     inline(target, method);
     }
 
+    // ASM instructions are compared by identity
+    @SuppressWarnings("ReferenceEquality")
     private static void inline(ClassNode owner, MethodNode handler) {
         Type[] params = Type.getArgumentTypes(handler.desc);
         boolean isStatic = (handler.access & Opcodes.ACC_STATIC) != 0;
@@ -83,7 +85,7 @@ public final class OperationInliner extends LateExtension {
             return;
         Type[] captured = Type.getArgumentTypes(indy.desc);
         boolean capturesThis = captured.length == 1 && captured[0].getInternalName().equals(owner.name);
-        if (captured.length > 1 || captured.length == 1 && (!capturesThis || isStatic) || (siteMethod.access & Opcodes.ACC_STATIC) != 0 && capturesThis)
+        if (captured.length > 1 || (captured.length == 1 && (!capturesThis || isStatic)) || ((siteMethod.access & Opcodes.ACC_STATIC) != 0 && capturesThis))
             return;
 
         MethodInsnNode original = bridgeTarget(owner, bridgeHandle);

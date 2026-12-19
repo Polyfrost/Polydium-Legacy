@@ -5,8 +5,8 @@ import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import java.util.Collection;
 import java.util.List;
-import net.minecraft.client.gui.overlay.PlayerTabOverlay;
-import net.minecraft.client.network.PlayerInfo;
+import net.minecraft.client.gui.components.PlayerTabOverlay;
+import net.minecraft.client.multiplayer.PlayerInfo;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
@@ -27,11 +27,13 @@ public abstract class PlayerTabOverlayMixin {
     @Unique
     private long polydium$lastSort;
 
+    // the player collection is compared by instance
+    @SuppressWarnings("ReferenceEquality")
     @WrapOperation(method = "render", at = @At(value = "INVOKE", target = "Lcom/google/common/collect/Ordering;sortedCopy(Ljava/lang/Iterable;)Ljava/util/List;", remap = false))
     private List<PlayerInfo> polydium$reuseSortedPlayers(Ordering<PlayerInfo> ordering, Iterable<PlayerInfo> players, Operation<List<PlayerInfo>> original) {
         long now = System.nanoTime();
         if (players != this.polydium$players || now - this.polydium$lastSort >= SORT_INTERVAL_NANOS
-                || players instanceof Collection<?> collection && collection.size() != this.polydium$sorted.size()) {
+                || (players instanceof Collection<?> collection && collection.size() != this.polydium$sorted.size())) {
             this.polydium$sorted = original.call(ordering, players);
             this.polydium$players = players;
             this.polydium$lastSort = now;

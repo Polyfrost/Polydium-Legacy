@@ -9,10 +9,10 @@ import java.util.regex.Pattern;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.render.Effect;
 import net.minecraft.client.render.PostPass;
-import net.minecraft.client.render.pipeline.RenderTarget;
-import net.minecraft.client.render.platform.GlStateManager;
+import com.mojang.blaze3d.pipeline.RenderTarget;
+import com.mojang.blaze3d.platform.GlStateManager;
 import net.minecraft.client.resource.manager.ResourceManager;
-import net.minecraft.resource.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import org.apache.commons.io.IOUtils;
 import org.lwjgl.util.vector.Matrix4f;
 import org.spongepowered.asm.mixin.Final;
@@ -63,24 +63,26 @@ public abstract class PostPassMixin {
 
     @Unique
     private static String polydium$source(ResourceManager resources, String file) throws IOException {
-        try (InputStream stream = resources.getResource(new Identifier("shaders/program/" + file)).asStream()) {
+        try (InputStream stream = resources.getResource(new ResourceLocation("shaders/program/" + file)).asStream()) {
             return IOUtils.toString(stream, StandardCharsets.UTF_8);
         }
     }
 
     // The output target is bound before anything draws.
-    @WrapWithCondition(method = "process", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/render/pipeline/RenderTarget;unbindWrite()V", ordinal = 0))
+    @WrapWithCondition(method = "process", at = @At(value = "INVOKE", target = "Lcom/mojang/blaze3d/pipeline/RenderTarget;unbindWrite()V", ordinal = 0))
     private boolean polydium$skipFirstUnbind(RenderTarget target) {
         return false;
     }
 
     // Runs after the effect set its blend state. Tile-based Mac GPUs load the old contents when there is no clear, which can cost more.
-    @WrapWithCondition(method = "process", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/render/pipeline/RenderTarget;clear()V"))
+    // The targets are compared by identity.
+    @SuppressWarnings("ReferenceEquality")
+    @WrapWithCondition(method = "process", at = @At(value = "INVOKE", target = "Lcom/mojang/blaze3d/pipeline/RenderTarget;clear()V"))
     private boolean polydium$clearIfVisible(RenderTarget target) {
         return Minecraft.IS_MAC
                 || !this.polydium$writesWholeQuad
                 || GlStateManager.BLEND.state.enabled
-                || target == Minecraft.getInstance().getRenderTarget()
+                || target == Minecraft.getInstance().getMainRenderTarget()
                 || target == this.inTarget
                 || this.auxAssets.contains(target)
                 || !polydium$fills(this.shaderOrthoMatrix, target);

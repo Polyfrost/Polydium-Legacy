@@ -3,8 +3,8 @@ package org.polyfrost.polydium.mixin.rates;
 import com.llamalad7.mixinextras.injector.ModifyExpressionValue;
 import com.llamalad7.mixinextras.injector.wrapmethod.WrapMethod;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
-import net.minecraft.client.render.GameRenderer;
-import net.minecraft.client.render.platform.GlStateManager;
+import net.minecraft.client.renderer.GameRenderer;
+import com.mojang.blaze3d.platform.GlStateManager;
 import org.objectweb.asm.Opcodes;
 import org.polyfrost.polydium.PolydiumConfig;
 import org.polyfrost.polydium.client.RateLimit;
@@ -31,7 +31,7 @@ public abstract class GameRendererMixin {
     @Unique
     private final RateLimit polydium$fogColorLimit = new RateLimit();
 
-    @ModifyExpressionValue(method = "updateLightMap", at = @At(value = "FIELD", target = "Lnet/minecraft/client/render/GameRenderer;lightMapDirty:Z", opcode = Opcodes.GETFIELD))
+    @ModifyExpressionValue(method = "updateLightMap", at = @At(value = "FIELD", target = "Lnet/minecraft/client/renderer/GameRenderer;lightMapDirty:Z", opcode = Opcodes.GETFIELD))
     private boolean polydium$limitLightMap(boolean dirty) {
         // Vanilla rebuilds it once per tick, so 20/s already matches vanilla.
         return dirty && this.polydium$lightMapLimit.due(PolydiumConfig.INSTANCE.lightmapRate, 20);
