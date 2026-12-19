@@ -1,24 +1,67 @@
-## Unreleased changes
+# Changelog
+
+All notable changes to this project are documented in this file.
+
+The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
+and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+
+## [Unreleased]
+
+### Added
+
+- New `postPassSavings`, `endSkyBatching`, `skipEmptyVignette`, `soundReloadBackoff` and `nameStripFastPath` options in polydium.json, all on by default
+
+### Changed
+
 - The world border costs much less when it is too far away to see
 - Post effects such as blur do less redundant work
 - The End sky is drawn in one go when no shader pack is on, and the vignette is skipped while it is invisible
 - SoundFix waits 5 seconds before it tries a broken audio device again, instead of retrying every tick
 - Less work for each mob name check
-- Fix item physics (O-ItemPhysicLite) slowly using more memory with every dropped item
-- New `postPassSavings`, `endSkyBatching`, `skipEmptyVignette`, `soundReloadBackoff` and `nameStripFastPath` options in polydium.json, all on by default
 
-## 1.4.47
-- Lower input delay with an FPS limit: mouse and keyboard are read again right before each frame starts
-- Less work per frame for sound position updates, the player wall check, the unused Twitch overlay, GUI scale, item and entity lighting, the tab list and empty particle passes
+### Fixed
+
+- Fixed item physics (O-ItemPhysicLite) slowly using more memory with every dropped item
+
+## [1.4.47] - 2026-12-21
+
+### Added
+
 - New Polydium page in video settings to hide entities, block entities, the hand, the block outline, block breaking, the world border or the HUD
 - New sliders on that page to update the lightmap, the fog color and the window size less often. They default to vanilla
-- Fix no terrain drawing when another mod (like Rescale) sets the camera projection itself
 - New `mainLoopSavings`, `lightingStateCache`, `tabListCaching`, `skipEmptyParticles` and `guiScaleCaching` options in polydium.json, all on by default
 
-## 1.4.46
+### Changed
+
+- Lower input delay with an FPS limit: mouse and keyboard are read again right before each frame starts
+- Less work per frame for sound position updates, the player wall check, the unused Twitch overlay, GUI scale, item and entity lighting, the tab list and empty particle passes
+
+### Fixed
+
+- Fixed no terrain drawing when another mod (like Rescale) sets the camera projection itself
+
+## [1.4.46] - 2026-12-17
+
+### Changed
+
 - HUD cache now only redraws the parts of the screen that have HUD on them, and turns itself off when it measures slower than drawing the HUD normally
-- Glass HUD elements now show the HUD under them while F3 is open
 - Argentum direct rendering is now on by default, except on macOS
 - Faster sidebar scoreboard rendering
 - Reduced memory allocations when ticking and rendering entities and the HUD
+
+### Fixed
+
+- Glass HUD elements now show the HUD under them while F3 is open
 - Unknown keys in polydium.json are no longer removed on save
+
+## [1.4.30] - 2026-12-05
+
+### Fixed
+
+- Fixed the F3 screen flickering over the pause menu when the HUD cache is on
+
+## [1.4.23] - 2026-11-25
+
+### Added
+
+- Initial release
