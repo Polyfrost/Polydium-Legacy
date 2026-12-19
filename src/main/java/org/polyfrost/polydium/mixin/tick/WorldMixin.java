@@ -58,7 +58,7 @@ public abstract class WorldMixin {
         entity.lastWalkAnimationSpeed = entity.walkAnimationSpeed;
         entity.lastTotalWalkDistance = entity.totalWalkDistance;
         entity.lastBodyYaw = entity.bodyYaw;
-        entity.lastHeadYaw = entity.headYaw;
+        entity.yHeadRotO = entity.headYaw;
         if (entity.hurtTime > 0) {
             entity.hurtTime--;
         }
@@ -69,7 +69,7 @@ public abstract class WorldMixin {
             entity.yRot = (float) (entity.yRot + Mth.wrapDegrees(entity.lerpYaw - entity.yRot) / entity.lerpSteps) % 360.0F;
             entity.xRot = (float) (entity.xRot + (entity.lerpPitch - entity.xRot) / entity.lerpSteps) % 360.0F;
             entity.lerpSteps--;
-            entity.setPosition(x, y, z);
+            entity.setPos(x, y, z);
         }
     }
 }

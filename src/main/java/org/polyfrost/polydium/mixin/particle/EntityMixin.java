@@ -90,7 +90,7 @@ public abstract class EntityMixin {
         BlockPos pos = new BlockPos(Mth.floor(self.x), Mth.floor(self.y - 0.2F), Mth.floor(self.z));
         Block block = self.world.getBlockState(pos).getBlock();
         if (block.getMaterial() == Material.AIR) {
-            Block below = self.world.getBlockState(pos.down()).getBlock();
+            Block below = self.world.getBlockState(pos.below()).getBlock();
             if (below instanceof FenceBlock || below instanceof WallBlock || below instanceof FenceGateBlock) {
                 return below;
             }

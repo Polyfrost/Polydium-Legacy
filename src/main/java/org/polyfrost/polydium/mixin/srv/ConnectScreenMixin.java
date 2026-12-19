@@ -6,7 +6,7 @@ import com.llamalad7.mixinextras.sugar.Share;
 import com.llamalad7.mixinextras.sugar.ref.LocalRef;
 import java.net.IDN;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.screen.menu.multiplayer.ConnectScreen;
+import net.minecraft.client.gui.screens.ConnectScreen;
 import net.minecraft.client.network.ServerAddress;
 import org.polyfrost.polydium.client.SrvLookup;
 import org.spongepowered.asm.mixin.Mixin;
@@ -42,7 +42,7 @@ public abstract class ConnectScreenMixin {
 
     @WrapOperation(
             method = "<init>(Lnet/minecraft/client/gui/screens/Screen;Lnet/minecraft/client/Minecraft;Lnet/minecraft/client/multiplayer/ServerData;)V",
-            at = @At(value = "INVOKE", target = "Lnet/minecraft/client/gui/screen/menu/multiplayer/ConnectScreen;connect(Ljava/lang/String;I)V")
+            at = @At(value = "INVOKE", target = "Lnet/minecraft/client/gui/screens/ConnectScreen;connect(Ljava/lang/String;I)V")
     )
     private void polydium$connectAfterSrv(ConnectScreen screen, String address, int port, Operation<Void> original, @Share("srvHost") LocalRef<String> srvHost) {
         String host = srvHost.get();

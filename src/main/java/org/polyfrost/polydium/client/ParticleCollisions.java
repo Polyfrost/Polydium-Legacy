@@ -8,15 +8,15 @@ import net.minecraft.block.FenceBlock;
 import net.minecraft.block.FenceGateBlock;
 import net.minecraft.block.MovingBlock;
 import net.minecraft.block.WallBlock;
-import net.minecraft.block.state.BlockState;
+import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.util.Mth;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.border.WorldBorder;
-import net.minecraft.world.chunk.WorldChunk;
-import net.minecraft.world.chunk.WorldChunkSection;
+import net.minecraft.world.level.chunk.LevelChunk;
+import net.minecraft.world.level.chunk.LevelChunkSection;
 
 public final class ParticleCollisions {
     private ParticleCollisions() {
@@ -49,19 +49,19 @@ public final class ParticleCollisions {
 
         boolean candidates = false;
         List<AABB> boxes = null;
-        BlockPos.Mutable pos = new BlockPos.Mutable();
+        BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
         int fromY = Math.max(minY, 0);
         int toY = Math.min(maxY - 1, 255);
         for (int cx = minChunkX; cx <= maxChunkX; cx++) {
             for (int cz = minChunkZ; cz <= maxChunkZ; cz++) {
                 if (!world.isChunkLoaded(pos.set(cx << 4, 64, cz << 4))) continue;
-                WorldChunk chunk = world.getChunkAt(cx, cz);
+                LevelChunk chunk = world.getChunkAt(cx, cz);
                 if (chunk.isEmpty()) continue;
-                WorldChunkSection[] sections = chunk.getSections();
+                LevelChunkSection[] sections = chunk.getSections();
                 int x0 = Math.max(minX, cx << 4), x1 = Math.min(maxX - 1, (cx << 4) + 15);
                 int z0 = Math.max(minZ, cz << 4), z1 = Math.min(maxZ - 1, (cz << 4) + 15);
                 for (int sy = fromY >> 4; sy <= toY >> 4; sy++) {
-                    WorldChunkSection section = sections[sy];
+                    LevelChunkSection section = sections[sy];
                     if (section == null || section.isEmpty()) continue;
                     int y0 = Math.max(fromY, sy << 4), y1 = Math.min(toY, (sy << 4) + 15);
                     for (int y = y0; y <= y1; y++) {
@@ -115,7 +115,7 @@ public final class ParticleCollisions {
     private static List<AABB> slow(Level world, Entity entity, AABB swept, int minX, int minY, int minZ, int maxX, int maxY, int maxZ, WorldBorder border) {
         List<AABB> boxes = new ArrayList<>();
         BlockState stone = Blocks.STONE.defaultState();
-        BlockPos.Mutable pos = new BlockPos.Mutable();
+        BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
         for (int x = minX; x < maxX; x++) {
             for (int z = minZ; z < maxZ; z++) {
                 if (!world.isChunkLoaded(pos.set(x, 64, z))) continue;

@@ -28,4 +28,4 @@ accessible method net/minecraft/client/gui/Gui renderVignette (FLnet/minecraft/c
 accessible method net/minecraft/client/gui/Gui renderPumpkinOverlay (Lnet/minecraft/client/render/Window;)V
 accessible method net/minecraft/client/gui/Gui renderNauseaOverlay (FLnet/minecraft/client/render/Window;)V
 inject-interface net/minecraft/world/entity/Entity org/polyfrost/polydium/client/TickCulling$Rendered
-inject-interface net/minecraft/world/chunk/WorldChunk org/polyfrost/polydium/client/BlockStamps$Stamped
+inject-interface net/minecraft/world/level/chunk/LevelChunk org/polyfrost/polydium/client/BlockStamps$Stamped
