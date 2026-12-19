@@ -5,7 +5,6 @@ import com.google.gson.GsonBuilder;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParseException;
-import com.google.gson.JsonParser;
 import java.io.IOException;
 import java.io.Writer;
 import java.lang.reflect.Field;
@@ -47,8 +46,8 @@ public final class PolydiumConfig {
         if (Files.isRegularFile(PATH)) {
             try {
                 String text = Files.readString(PATH);
-                config = GSON.fromJson(text, PolydiumConfig.class);
-                JsonElement json = new JsonParser().parse(text);
+                JsonElement json = GSON.fromJson(text, JsonElement.class);
+                config = GSON.fromJson(json, PolydiumConfig.class);
                 if (config != null && json.isJsonObject()) {
                     config.unknownKeys = unknownKeys(json.getAsJsonObject());
                 }

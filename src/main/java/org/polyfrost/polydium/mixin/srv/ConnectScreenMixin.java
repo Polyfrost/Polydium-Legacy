@@ -23,7 +23,7 @@ public abstract class ConnectScreenMixin {
     }
 
     @WrapOperation(
-            method = "<init>(Lnet/minecraft/client/gui/screen/Screen;Lnet/minecraft/client/Minecraft;Lnet/minecraft/client/options/ServerListEntry;)V",
+            method = "<init>(Lnet/minecraft/client/gui/screens/Screen;Lnet/minecraft/client/Minecraft;Lnet/minecraft/client/multiplayer/ServerData;)V",
             at = @At(value = "INVOKE", target = "Lnet/minecraft/client/network/ServerAddress;parse(Ljava/lang/String;)Lnet/minecraft/client/network/ServerAddress;")
     )
     private ServerAddress polydium$deferSrv(String ip, Operation<ServerAddress> original, @Share("srvHost") LocalRef<String> srvHost) {
@@ -41,7 +41,7 @@ public abstract class ConnectScreenMixin {
     }
 
     @WrapOperation(
-            method = "<init>(Lnet/minecraft/client/gui/screen/Screen;Lnet/minecraft/client/Minecraft;Lnet/minecraft/client/options/ServerListEntry;)V",
+            method = "<init>(Lnet/minecraft/client/gui/screens/Screen;Lnet/minecraft/client/Minecraft;Lnet/minecraft/client/multiplayer/ServerData;)V",
             at = @At(value = "INVOKE", target = "Lnet/minecraft/client/gui/screen/menu/multiplayer/ConnectScreen;connect(Ljava/lang/String;I)V")
     )
     private void polydium$connectAfterSrv(ConnectScreen screen, String address, int port, Operation<Void> original, @Share("srvHost") LocalRef<String> srvHost) {
@@ -57,10 +57,12 @@ public abstract class ConnectScreenMixin {
             original.call(screen, address, port);
             return;
         }
-        SrvLookup.resolve(asciiHost, (target, targetPort) -> Minecraft.getInstance().executeTask(() -> {
-            if (!this.aborted) {
-                this.connect(target, targetPort);
-            }
-        }));
+        SrvLookup.resolve(asciiHost, (target, targetPort) -> {
+            var _ = Minecraft.getInstance().submit(() -> {
+                if (!this.aborted) {
+                    this.connect(target, targetPort);
+                }
+            });
+        });
     }
 }

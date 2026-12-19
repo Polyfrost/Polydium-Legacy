@@ -1,0 +1,5 @@
+mod.id = "polydium"
+mod.name = "Polydium"
+mod.version = "1.4.46"
+
+publish.modrinth = "hbSfT032"

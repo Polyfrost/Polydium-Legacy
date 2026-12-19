@@ -1,0 +1,30 @@
+classTweaker v1 named
+accessible class com/mojang/blaze3d/platform/GlStateManager$Alpha
+accessible class com/mojang/blaze3d/platform/GlStateManager$Blend
+accessible class com/mojang/blaze3d/platform/GlStateManager$GlState
+accessible class com/mojang/blaze3d/platform/GlStateManager$Color
+accessible class com/mojang/blaze3d/platform/GlStateManager$Cull
+accessible class com/mojang/blaze3d/platform/GlStateManager$Depth
+accessible class com/mojang/blaze3d/platform/GlStateManager$Texture
+accessible field com/mojang/blaze3d/platform/GlStateManager ALPHA_TEST Lcom/mojang/blaze3d/platform/GlStateManager$Alpha;
+accessible field com/mojang/blaze3d/platform/GlStateManager BLEND Lcom/mojang/blaze3d/platform/GlStateManager$Blend;
+accessible field com/mojang/blaze3d/platform/GlStateManager COLOR Lcom/mojang/blaze3d/platform/GlStateManager$Color;
+accessible field com/mojang/blaze3d/platform/GlStateManager CULL Lcom/mojang/blaze3d/platform/GlStateManager$Cull;
+accessible field com/mojang/blaze3d/platform/GlStateManager DEPTH Lcom/mojang/blaze3d/platform/GlStateManager$Depth;
+accessible field com/mojang/blaze3d/platform/GlStateManager LIGHTING Lcom/mojang/blaze3d/platform/GlStateManager$GlState;
+accessible field com/mojang/blaze3d/platform/GlStateManager TEXTURES [Lcom/mojang/blaze3d/platform/GlStateManager$Texture;
+accessible field com/mojang/blaze3d/platform/GlStateManager texture I
+accessible field com/mojang/blaze3d/platform/GlStateManager$GlState enabled Z
+accessible field net/minecraft/world/entity/LivingEntity lerpSteps I
+accessible field net/minecraft/world/entity/LivingEntity lerpX D
+accessible field net/minecraft/world/entity/LivingEntity lerpY D
+accessible field net/minecraft/world/entity/LivingEntity lerpZ D
+accessible field net/minecraft/world/entity/LivingEntity lerpYaw D
+accessible field net/minecraft/world/entity/LivingEntity lerpPitch D
+accessible field net/minecraft/world/entity/LivingEntity totalWalkDistance F
+accessible field net/minecraft/world/entity/LivingEntity lastTotalWalkDistance F
+accessible method net/minecraft/client/gui/Gui renderVignette (FLnet/minecraft/client/render/Window;)V
+accessible method net/minecraft/client/gui/Gui renderPumpkinOverlay (Lnet/minecraft/client/render/Window;)V
+accessible method net/minecraft/client/gui/Gui renderNauseaOverlay (FLnet/minecraft/client/render/Window;)V
+inject-interface net/minecraft/world/entity/Entity org/polyfrost/polydium/client/TickCulling$Rendered
+inject-interface net/minecraft/world/chunk/WorldChunk org/polyfrost/polydium/client/BlockStamps$Stamped

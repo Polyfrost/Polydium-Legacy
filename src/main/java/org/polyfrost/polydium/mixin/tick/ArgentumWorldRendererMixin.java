@@ -4,7 +4,7 @@ import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import dev.rdh.argentum.impl.render.terrain.ArgentumWorldRenderer;
 import net.minecraft.client.render.entity.EntityRenderDispatcher;
-import net.minecraft.entity.Entity;
+import net.minecraft.world.entity.Entity;
 import org.polyfrost.polydium.client.TickCulling;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
@@ -20,10 +20,10 @@ public abstract class ArgentumWorldRendererMixin {
         }
     }
 
-    @WrapOperation(method = "renderEntities", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/render/entity/EntityRenderDispatcher;render(Lnet/minecraft/entity/Entity;F)Z", remap = true))
+    @WrapOperation(method = "renderEntities", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/render/entity/EntityRenderDispatcher;render(Lnet/minecraft/world/entity/Entity;F)Z", remap = true))
     private boolean polydium$inline$markRendered(EntityRenderDispatcher dispatcher, Entity entity, float tickDelta, Operation<Boolean> original) {
         if (!((ArgentumWorldRenderer) (Object) this).getEntityInstancing().isShadowPass()) {
-            ((TickCulling.Rendered) entity).polydium$markRendered();
+            entity.polydium$markRendered();
         }
         return original.call(dispatcher, entity, tickDelta);
     }

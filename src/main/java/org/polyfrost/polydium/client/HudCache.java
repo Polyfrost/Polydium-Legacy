@@ -2,15 +2,15 @@ package org.polyfrost.polydium.client;
 
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.GameGui;
+import net.minecraft.client.gui.Gui;
 import net.minecraft.client.gui.GuiElement;
-import net.minecraft.client.gui.overlay.DebugOverlay;
-import net.minecraft.client.gui.screen.Screen;
+import net.minecraft.client.gui.components.DebugScreenOverlay;
+import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.render.Window;
-import net.minecraft.client.render.pipeline.RenderTarget;
+import com.mojang.blaze3d.pipeline.RenderTarget;
 import net.minecraft.client.render.platform.GLX;
-import net.minecraft.client.render.platform.GlStateManager;
-import net.minecraft.client.render.vertex.BufferBuilder;
+import com.mojang.blaze3d.platform.GlStateManager;
+import com.mojang.blaze3d.vertex.BufferBuilder;
 import net.minecraft.client.render.vertex.DefaultVertexFormat;
 import net.minecraft.client.render.vertex.Tesselator;
 import org.apache.logging.log4j.LogManager;
@@ -19,7 +19,7 @@ import org.polyfrost.polydium.PolydiumConfig;
 
 public final class HudCache {
     public static boolean capturing;
-    // Set by GameGui.render's own overlay checks during capture, so mods that change those conditions
+    // Set by Gui.render's own overlay checks during capture, so mods that change those conditions
     // (e.g. Vignette Tweaks forcing the vignette on Fast graphics) also apply to cached frames.
     public static boolean vignette;
     public static boolean pumpkin;
@@ -42,11 +42,11 @@ public final class HudCache {
     private static int lastWidth;
     private static int lastHeight;
     private static int lastFps;
-    private static GameGui crosshairGui;
+    private static Gui crosshairGui;
     private static DeferredCall<Boolean> crosshair;
-    private static DebugOverlay debugOverlay;
+    private static DebugScreenOverlay debugOverlay;
     private static DeferredCall<Void> debug;
-    private static GameGui baseGui;
+    private static Gui baseGui;
     private static float baseTickDelta;
     private static Window baseWindow;
     private static boolean baseDrawn;
@@ -54,15 +54,9 @@ public final class HudCache {
     private HudCache() {
     }
 
-    public interface Gui {
-        void polydium$renderVignette(float brightness, Window window);
-
-        void polydium$renderPumpkinOverlay(Window window);
-
-        void polydium$renderNauseaOverlay(float portalTime, Window window);
-    }
-
-    public static boolean render(GameGui gui, float tickDelta, Runnable draw) {
+    // screens are compared by instance to notice a screen change
+    @SuppressWarnings("ReferenceEquality")
+    public static boolean render(Gui gui, float tickDelta, Runnable draw) {
         Minecraft minecraft = Minecraft.getInstance();
         PolydiumConfig config = PolydiumConfig.INSTANCE;
         int fps = config.hudFps;
@@ -111,7 +105,7 @@ public final class HudCache {
         } catch (RuntimeException e) {
             LogManager.getLogger("Polydium").error("Could not create HUD framebuffer, HUD caching disabled", e);
             failed = true;
-            minecraft.getRenderTarget().bindWrite(true);
+            minecraft.getMainRenderTarget().bindWrite(true);
             return false;
         }
         if (window.getScale() != lastScale) {
@@ -167,7 +161,7 @@ public final class HudCache {
                 if (captured) {
                     AutoDisable.onCycle();
                 }
-                minecraft.getRenderTarget().bindWrite(true);
+                minecraft.getMainRenderTarget().bindWrite(true);
                 GlStateManager.colorMask(true, true, true, !minecraft.options.anaglyph);
             }
         }
@@ -194,20 +188,20 @@ public final class HudCache {
         return true;
     }
 
-    private static void drawBase(Minecraft minecraft, GameGui gui, float tickDelta, Window window) {
+    private static void drawBase(Minecraft minecraft, Gui gui, float tickDelta, Window window) {
         GlStateManager.enableBlend();
         AutoDisable.begin(AutoDisable.LIVE);
         if (vignette) {
-            ((Gui) gui).polydium$renderVignette(minecraft.player.getBrightness(tickDelta), window);
+            gui.renderVignette(minecraft.player.getBrightness(tickDelta), window);
         }
         GlStateManager.blendFuncSeparate(GL11.GL_SRC_ALPHA, GL11.GL_ONE_MINUS_SRC_ALPHA, GL11.GL_ONE, GL11.GL_ZERO);
         if (pumpkin) {
-            ((Gui) gui).polydium$renderPumpkinOverlay(window);
+            gui.renderPumpkinOverlay(window);
         }
         if (portal) {
             float portalTime = minecraft.player.lastPortalTime + (minecraft.player.portalTime - minecraft.player.lastPortalTime) * tickDelta;
             if (portalTime > 0.0F) {
-                ((Gui) gui).polydium$renderNauseaOverlay(portalTime, window);
+                gui.renderNauseaOverlay(portalTime, window);
             }
         }
         if (crosshair != null) {
@@ -233,7 +227,7 @@ public final class HudCache {
 
         capturing = false;
         syncState();
-        minecraft.getRenderTarget().bindWrite(true);
+        minecraft.getMainRenderTarget().bindWrite(true);
         GlStateManager.colorMask(true, true, true, !minecraft.options.anaglyph);
         try {
             drawBase(minecraft, baseGui, baseTickDelta, baseWindow);
@@ -271,7 +265,7 @@ public final class HudCache {
         return screen != null && screen.getClass().getName().startsWith("org.polyfrost.oneconfig.");
     }
 
-    public static boolean deferCrosshair(GameGui gui, Operation<Boolean> hasCrosshair) {
+    public static boolean deferCrosshair(Gui gui, Operation<Boolean> hasCrosshair) {
         try {
             crosshair = new DeferredCall<>(hasCrosshair);
         } catch (ReflectiveOperationException | RuntimeException e) {
@@ -283,7 +277,7 @@ public final class HudCache {
         return true;
     }
 
-    public static void debugOverlayReached(DebugOverlay overlay) {
+    public static void debugOverlayReached(DebugScreenOverlay overlay) {
         debugOverlay = overlay;
         Minecraft minecraft = Minecraft.getInstance();
         try {
@@ -380,6 +374,8 @@ public final class HudCache {
         return layered ? above.frameBufferId : target.frameBufferId;
     }
 
+    // layer is one of the two cached render targets
+    @SuppressWarnings("ReferenceEquality")
     private static void composite(Window window, RenderTarget layer) {
         GlStateManager.disableAlphaTest();
         GlStateManager.disableDepthTest();
