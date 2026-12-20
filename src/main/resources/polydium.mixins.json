@@ -8,7 +8,6 @@
     "directrendering.MinecraftMixin",
     "glmirror.CameraMixin",
     "glmirror.EndPortalRendererMixin",
-    "glmirror.GLUMixin",
     "glmirror.GlStateManagerMixin",
     "glmirror.ProjectMixin",
     "world.ClientChunkCacheMixin",

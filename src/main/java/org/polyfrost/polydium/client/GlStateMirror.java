@@ -88,11 +88,6 @@ public final class GlStateMirror {
         if (m != null) m.perspective((float) Math.toRadians(fovDegrees), aspect, near, far);
     }
 
-    public static void lookAt(float eyeX, float eyeY, float eyeZ, float centerX, float centerY, float centerZ, float upX, float upY, float upZ) {
-        Matrix4f m = top();
-        if (m != null) m.lookAt(eyeX, eyeY, eyeZ, centerX, centerY, centerZ, upX, upY, upZ);
-    }
-
     public static void multiply(FloatBuffer matrix) {
         Matrix4f m = top();
         if (m != null) m.mul(SCRATCH.set(matrix));
