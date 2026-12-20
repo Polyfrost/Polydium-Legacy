@@ -8,10 +8,6 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
-/**
- * These methods multiply the current matrix through GL11 directly. Their early returns leave it unchanged, so only
- * the last return is hooked.
- */
 @Mixin(value = Project.class, remap = false)
 public abstract class ProjectMixin {
     @Inject(method = "gluPerspective", at = @At("TAIL"))
