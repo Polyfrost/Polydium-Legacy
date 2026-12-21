@@ -10,6 +10,8 @@ import net.minecraft.client.network.PlayerInfo;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
+import org.spongepowered.asm.mixin.injection.Inject;
+import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 @Mixin(PlayerTabOverlay.class)
 public abstract class PlayerTabOverlayMixin {
@@ -35,5 +37,11 @@ public abstract class PlayerTabOverlayMixin {
             this.polydium$lastSort = now;
         }
         return this.polydium$sorted;
+    }
+
+    @Inject(method = "reset", at = @At("HEAD"))
+    private void polydium$forgetPlayers(CallbackInfo ci) {
+        this.polydium$players = null;
+        this.polydium$sorted = null;
     }
 }
