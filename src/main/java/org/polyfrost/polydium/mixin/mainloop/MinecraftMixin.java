@@ -12,6 +12,8 @@ import net.minecraft.entity.living.player.PlayerEntity;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
+import org.spongepowered.asm.mixin.injection.Inject;
+import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 @Mixin(Minecraft.class)
 public abstract class MinecraftMixin {
@@ -54,6 +56,12 @@ public abstract class MinecraftMixin {
             this.polydium$wallZ = player.z;
         }
         return this.polydium$inWall;
+    }
+
+    // The cached player holds the old world, so drop it when the world goes away.
+    @Inject(method = "setWorld(Lnet/minecraft/client/world/ClientWorld;Ljava/lang/String;)V", at = @At("HEAD"))
+    private void polydium$forgetWallPlayer(CallbackInfo ci) {
+        this.polydium$wallPlayer = null;
     }
 
     // The Twitch integration no longer works, but its overlay still pays for a GUI setup and a depth clear.

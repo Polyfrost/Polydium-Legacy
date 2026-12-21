@@ -23,7 +23,6 @@
     "hologram.LivingEntityRendererMixin",
     "hud.GLXMixin",
     "clock.GameGuiMixin",
-    "clock.GameRendererMixin",
     "clock.ItemRendererMixin",
     "clock.MinecraftMixin",
     "emptyparticles.GameRendererMixin",
