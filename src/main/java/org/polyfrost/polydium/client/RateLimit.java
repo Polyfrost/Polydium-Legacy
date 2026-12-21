@@ -6,8 +6,11 @@ public final class RateLimit {
     public boolean due(int rate, int max) {
         if (rate >= max) return true;
         long now = System.nanoTime();
-        if (now - last < 1_000_000_000L / Math.max(1, rate)) return false;
-        last = now;
+        long interval = 1_000_000_000L / Math.max(1, rate);
+        long elapsed = now - last;
+        if (elapsed < interval) return false;
+        // Keeping the leftover time stops rates between tick multiples from rounding down to every other tick.
+        last = elapsed < 2 * interval ? last + interval : now;
         return true;
     }
 }

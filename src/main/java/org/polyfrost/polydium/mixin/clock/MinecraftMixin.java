@@ -14,17 +14,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 public abstract class MinecraftMixin {
     @Inject(method = "runGame", at = @At("HEAD"))
     private void polydium$readClock(CallbackInfo ci) {
-        FrameClock.nanos = System.nanoTime();
         FrameClock.millis = Minecraft.getTime();
-    }
-
-    // The calls in between measure how long ticks and rendering take for the profiler chart, so they need the real time.
-    @WrapOperation(method = "runGame", at = {
-            @At(value = "INVOKE", target = "Ljava/lang/System;nanoTime()J", ordinal = 0, remap = false),
-            @At(value = "INVOKE", target = "Ljava/lang/System;nanoTime()J", ordinal = 4, remap = false)
-    }, require = 2)
-    private long polydium$shareNanos(Operation<Long> original) {
-        return FrameClock.nanos;
     }
 
     @WrapOperation(method = "runGame", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/Minecraft;getTime()J"))

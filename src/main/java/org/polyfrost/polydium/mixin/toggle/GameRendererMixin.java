@@ -42,6 +42,11 @@ public abstract class GameRendererMixin {
         return PolydiumConfig.INSTANCE.renderBlockBreaking;
     }
 
+    @WrapWithCondition(method = "render(IFJ)V", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/render/GameRenderer;renderAxisIndicators(F)V"))
+    private boolean polydium$hideAxisIndicators(GameRenderer renderer, float tickDelta) {
+        return PolydiumConfig.INSTANCE.renderHud;
+    }
+
     @WrapWithCondition(method = "render(IFJ)V", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/render/world/WorldRenderer;renderWorldBorder(Lnet/minecraft/entity/Entity;F)V"))
     private boolean polydium$hideWorldBorder(WorldRenderer renderer, Entity camera, float tickDelta) {
         return PolydiumConfig.INSTANCE.renderWorldBorder;
