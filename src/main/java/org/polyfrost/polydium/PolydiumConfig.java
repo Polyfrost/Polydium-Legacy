@@ -41,7 +41,6 @@ public final class PolydiumConfig {
     public boolean lightingStateCache = true;
     public boolean tabListCaching = true;
     public boolean skipEmptyParticles = true;
-    public boolean shareClock = true;
     public boolean guiScaleCaching = true;
     public int lightmapRate = 20;
     public static final int FOG_COLOR_RATE_MAX = 240;
