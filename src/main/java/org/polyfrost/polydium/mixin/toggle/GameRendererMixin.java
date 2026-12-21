@@ -5,7 +5,6 @@ import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import net.minecraft.client.gui.GameGui;
 import net.minecraft.client.render.GameRenderer;
-import net.minecraft.client.render.ItemInHandRenderer;
 import net.minecraft.client.render.vertex.BufferBuilder;
 import net.minecraft.client.render.vertex.Tesselator;
 import net.minecraft.client.render.world.WorldRenderer;
@@ -31,12 +30,6 @@ public abstract class GameRendererMixin {
             // An open screen draws with the projection the HUD sets up.
             this.setupGuiState();
         }
-    }
-
-    // Hooked below renderItemInHand so the fire, water and suffocation overlays stay.
-    @WrapWithCondition(method = "renderItemInHand(FI)V", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/render/ItemInHandRenderer;renderInFirstPerson(F)V"))
-    private boolean polydium$hideHand(ItemInHandRenderer renderer, float tickDelta) {
-        return PolydiumConfig.INSTANCE.renderHand;
     }
 
     @WrapWithCondition(method = "render(IFJ)V", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/render/world/WorldRenderer;renderBlockOutline(Lnet/minecraft/entity/living/player/PlayerEntity;Lnet/minecraft/world/HitResult;IF)V"), require = 2)

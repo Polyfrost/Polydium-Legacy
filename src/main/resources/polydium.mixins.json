@@ -45,6 +45,8 @@
     "toggle.BlockEntityRenderDispatcherMixin",
     "toggle.EntityRenderDispatcherMixin",
     "toggle.GameRendererMixin",
+    "toggle.ItemInHandRendererMixin",
+    "toggle.MinecraftMixin",
     "tick.EntityMixin",
     "tick.ArgentumWorldRendererMixin",
     "tick.WorldMixin"

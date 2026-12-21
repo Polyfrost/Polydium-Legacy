@@ -28,9 +28,9 @@ public final class PolydiumOptions implements ClientModInitializer, OptionStorag
     private static OptionPage page() {
         return new OptionPage(OptionIdentifier.create("polydium", "options"), TextComponent.literal("Polydium"), List.of(
                 group("input",
-                        toggle("late_input_polling", "Late Input Polling", "Reads mouse and keyboard again right before each frame when an FPS limit is making the game wait. Needs the precise frame limiter.", c -> c.lateInputPolling, (c, v) -> c.lateInputPolling = v)),
+                        toggle("late_input_polling", "Late Input Polling", "Reads mouse and keyboard again right before each frame when an FPS limit is making the game wait. Needs the precise frame limiter. Does nothing with Legacy LWJGL3.", c -> c.lateInputPolling, (c, v) -> c.lateInputPolling = v)),
                 group("world",
-                        toggle("render_entities", "Entities", "Mobs, players, items and other entities in the world.", c -> c.renderEntities, (c, v) -> c.renderEntities = v),
+                        toggle("render_entities", "Entities", "Mobs, players, items and other entities in the world. Item frames Argentum bakes into terrain always draw.", c -> c.renderEntities, (c, v) -> c.renderEntities = v),
                         toggle("render_block_entities", "Block Entities", "Signs, banners, skulls and other block entities. Ones Argentum bakes into terrain always draw.", c -> c.renderBlockEntities, (c, v) -> c.renderBlockEntities = v),
                         toggle("render_world_border", "World Border", "The world border wall.", c -> c.renderWorldBorder, (c, v) -> c.renderWorldBorder = v)),
                 group("rates",
@@ -41,7 +41,7 @@ public final class PolydiumOptions implements ClientModInitializer, OptionStorag
                         toggle("render_hand", "Hand", "Your hand and held item in first person.", c -> c.renderHand, (c, v) -> c.renderHand = v),
                         toggle("render_block_outline", "Block Outline", "The outline around the block you're looking at.", c -> c.renderBlockOutline, (c, v) -> c.renderBlockOutline = v),
                         toggle("render_block_breaking", "Block Breaking", "The cracks on blocks being mined.", c -> c.renderBlockBreaking, (c, v) -> c.renderBlockBreaking = v),
-                        toggle("render_hud", "HUD", "Hotbar, health, chat, crosshair and the rest of the in-game overlay. Screens like the inventory still draw.", c -> c.renderHud, (c, v) -> c.renderHud = v))));
+                        toggle("render_hud", "HUD", "Hotbar, health, chat, crosshair, the F3 screen and the rest of the in-game overlay. Screens like the inventory still draw.", c -> c.renderHud, (c, v) -> c.renderHud = v))));
     }
 
     private static OptionGroup group(String path, Option<?>... options) {
