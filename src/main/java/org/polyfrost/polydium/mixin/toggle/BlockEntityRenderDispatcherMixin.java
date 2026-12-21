@@ -12,6 +12,8 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 public abstract class BlockEntityRenderDispatcherMixin {
     @Inject(method = "render(Lnet/minecraft/block/entity/BlockEntity;FI)V", at = @At("HEAD"), cancellable = true)
     private void polydium$hideBlockEntities(BlockEntity blockEntity, float tickDelta, int blockMiningProgress, CallbackInfo ci) {
-        if (!PolydiumConfig.INSTANCE.renderBlockEntities) ci.cancel();
+        PolydiumConfig config = PolydiumConfig.INSTANCE;
+        // A nonnegative mining progress is the crack overlay pass for chests.
+        if (!config.renderBlockEntities || blockMiningProgress >= 0 && !config.renderBlockBreaking) ci.cancel();
     }
 }

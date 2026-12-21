@@ -35,7 +35,6 @@ public class PolydiumMixinPlugin implements IMixinConfigPlugin {
             case "tablist" -> config.tabListCaching;
             case "emptyparticles" -> config.skipEmptyParticles;
             case "clock" -> config.shareClock;
-            case "gldedupe" -> config.glCallDedupe;
             case "guiscale" -> config.guiScaleCaching;
             case "directrendering" -> argentumHasPrimitiveDirectRendering();
             default -> true;
