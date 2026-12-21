@@ -1,0 +1,47 @@
+package org.polyfrost.polydium.mixin.tablist;
+
+import com.google.common.collect.Ordering;
+import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
+import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
+import java.util.Collection;
+import java.util.List;
+import net.minecraft.client.gui.overlay.PlayerTabOverlay;
+import net.minecraft.client.network.PlayerInfo;
+import org.spongepowered.asm.mixin.Mixin;
+import org.spongepowered.asm.mixin.Unique;
+import org.spongepowered.asm.mixin.injection.At;
+import org.spongepowered.asm.mixin.injection.Inject;
+import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
+
+@Mixin(PlayerTabOverlay.class)
+public abstract class PlayerTabOverlayMixin {
+    @Unique
+    private static final long SORT_INTERVAL_NANOS = 250_000_000L;
+
+    @Unique
+    private Iterable<PlayerInfo> polydium$players;
+
+    @Unique
+    private List<PlayerInfo> polydium$sorted;
+
+    @Unique
+    private long polydium$lastSort;
+
+    @WrapOperation(method = "render", at = @At(value = "INVOKE", target = "Lcom/google/common/collect/Ordering;sortedCopy(Ljava/lang/Iterable;)Ljava/util/List;", remap = false))
+    private List<PlayerInfo> polydium$reuseSortedPlayers(Ordering<PlayerInfo> ordering, Iterable<PlayerInfo> players, Operation<List<PlayerInfo>> original) {
+        long now = System.nanoTime();
+        if (players != this.polydium$players || now - this.polydium$lastSort >= SORT_INTERVAL_NANOS
+                || players instanceof Collection<?> collection && collection.size() != this.polydium$sorted.size()) {
+            this.polydium$sorted = original.call(ordering, players);
+            this.polydium$players = players;
+            this.polydium$lastSort = now;
+        }
+        return this.polydium$sorted;
+    }
+
+    @Inject(method = "reset", at = @At("HEAD"))
+    private void polydium$forgetPlayers(CallbackInfo ci) {
+        this.polydium$players = null;
+        this.polydium$sorted = null;
+    }
+}

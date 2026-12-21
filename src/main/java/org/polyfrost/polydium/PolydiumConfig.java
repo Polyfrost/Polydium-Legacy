@@ -36,6 +36,26 @@ public final class PolydiumConfig {
     public boolean hologramFastPath = true;
     public boolean entityShadowCache = true;
     public boolean glStateMirror = true;
+    public boolean lateInputPolling = true;
+    public boolean mainLoopSavings = true;
+    public boolean lightingStateCache = true;
+    public boolean tabListCaching = true;
+    public boolean skipEmptyParticles = true;
+    public boolean guiScaleCaching = true;
+    public int lightmapRate = 20;
+    public static final int FOG_COLOR_RATE_MAX = 240;
+    public static final int WINDOW_CHECK_RATE_MAX = 60;
+
+    // The max values mean every frame, like vanilla.
+    public int fogColorRate = FOG_COLOR_RATE_MAX;
+    public int windowCheckRate = WINDOW_CHECK_RATE_MAX;
+    public boolean renderEntities = true;
+    public boolean renderBlockEntities = true;
+    public boolean renderHand = true;
+    public boolean renderBlockOutline = true;
+    public boolean renderBlockBreaking = true;
+    public boolean renderWorldBorder = true;
+    public boolean renderHud = true;
     public Boolean directRenderingAutoValue = null;
     public boolean directRenderingUserSet = false;
 

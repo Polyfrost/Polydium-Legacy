@@ -9,11 +9,13 @@ public final class PreciseFrameLimiter {
     private PreciseFrameLimiter() {
     }
 
-    public static void limit(int fps) {
-        if (fps <= 0) return;
+    public static boolean limit(int fps) {
+        if (fps <= 0) return false;
         long due = due(lastFrame, System.nanoTime(), 1_000_000_000L / fps);
         long remaining;
+        boolean waited = false;
         while ((remaining = due - System.nanoTime()) > 0L) {
+            waited = true;
             if (remaining > SPIN_NANOS) {
                 LockSupport.parkNanos(remaining - SPIN_NANOS);
             } else {
@@ -21,6 +23,7 @@ public final class PreciseFrameLimiter {
             }
         }
         lastFrame = due;
+        return waited;
     }
 
     static long due(long last, long now, long interval) {

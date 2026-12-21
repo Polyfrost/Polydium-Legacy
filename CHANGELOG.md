@@ -1,3 +1,10 @@
+## Unreleased
+- Lower input delay with an FPS limit: mouse and keyboard are read again right before each frame starts
+- Less work per frame for sound position updates, the player wall check, the unused Twitch overlay, GUI scale, item and entity lighting, the tab list and empty particle passes
+- New Polydium page in video settings to hide entities, block entities, the hand, the block outline, block breaking, the world border or the HUD
+- New sliders on that page to update the lightmap, the fog color and the window size less often. They default to vanilla
+- New `mainLoopSavings`, `lightingStateCache`, `tabListCaching`, `skipEmptyParticles` and `guiScaleCaching` options in polydium.json, all on by default
+
 ## 1.4.46
 - HUD cache now only redraws the parts of the screen that have HUD on them, and turns itself off when it measures slower than drawing the HUD normally
 - Glass HUD elements now show the HUD under them while F3 is open

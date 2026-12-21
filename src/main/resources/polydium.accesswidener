@@ -15,6 +15,7 @@ accessible field net/minecraft/client/render/platform/GlStateManager LIGHTING Ln
 accessible field net/minecraft/client/render/platform/GlStateManager TEXTURES [Lnet/minecraft/client/render/platform/GlStateManager$Texture;
 accessible field net/minecraft/client/render/platform/GlStateManager texture I
 accessible field net/minecraft/client/render/platform/GlStateManager$GlState enabled Z
+accessible field net/minecraft/client/ParticleManager particles [[Ljava/util/List;
 accessible field net/minecraft/entity/living/LivingEntity lerpSteps I
 accessible field net/minecraft/entity/living/LivingEntity lerpX D
 accessible field net/minecraft/entity/living/LivingEntity lerpY D
