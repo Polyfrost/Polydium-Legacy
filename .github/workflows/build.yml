@@ -29,3 +29,35 @@ jobs:
           name: Polydium
           path: build/libs/*.jar
           if-no-files-found: error
+
+  renderer:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: 25
+      - uses: gradle/actions/setup-gradle@v6
+      - name: Install a software Vulkan driver
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends mesa-vulkan-drivers libvulkan1 vulkan-validationlayers xvfb
+      - name: Use the software Vulkan driver that ships with Chrome
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $icd = Get-ChildItem "$env:ProgramFiles\Google\Chrome\Application" -Recurse -Filter vk_swiftshader_icd.json | Select-Object -First 1
+          $loader = Join-Path $icd.DirectoryName vulkan-1.dll
+          "VK_DRIVER_FILES=$($icd.FullName)" >> $env:GITHUB_ENV
+          "JAVA_TOOL_OPTIONS=-Dorg.lwjgl.vulkan.libname=`"$loader`"" >> $env:GITHUB_ENV
+      - if: runner.os == 'Linux'
+        run: xvfb-run -a ./gradlew vulkanTest --continue
+      - if: runner.os != 'Linux'
+        run: ./gradlew vulkanTest --continue

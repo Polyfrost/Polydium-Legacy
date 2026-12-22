@@ -46,7 +46,7 @@ repositories {
 }
 
 // Pylon brings LWJGL 3 under the same class names.
-listOf("compileClasspath", "runtimeClasspath").forEach { name ->
+listOf("compileClasspath", "runtimeClasspath", "testCompileClasspath", "testRuntimeClasspath").forEach { name ->
     configurations.named(name) { exclude(group = "org.lwjgl.lwjgl") }
 }
 
@@ -83,6 +83,35 @@ tasks.processResources {
     filesMatching("fabric.mod.json") {
         expand("version" to v)
     }
+}
+
+// The renderer suites are main classes that need a Vulkan driver, so `build` only compiles them.
+tasks.test {
+    enabled = false
+}
+
+val vulkanTest = tasks.register("vulkanTest") {
+    group = "verification"
+    description = "Runs the renderer suites on this machine's Vulkan driver."
+}
+
+mapOf(
+    "Scenes" to listOf("test.RedirectedMain", "org.polyfrost.polydium.vulkan.test.GlScenes"),
+    "Fixed" to listOf("test.FixedMain", "draw"),
+    "Textures" to listOf("test.textures.Main", "untimed"),
+    "Window" to listOf("test.RedirectedMain", "org.polyfrost.polydium.vulkan.bridge.WindowTest"),
+).forEach { (suite, command) ->
+    val run = tasks.register<JavaExec>("vulkanTest$suite") {
+        classpath = sourceSets.test.get().runtimeClasspath
+        mainClass = "org.polyfrost.polydium.vulkan.${command.first()}"
+        args(command.drop(1))
+        javaLauncher = javaToolchains.launcherFor(java.toolchain)
+        jvmArgs("--enable-native-access=ALL-UNNAMED")
+        systemProperty("polydium.vulkan.validation", true)
+        systemProperty("polydium.vulkan.software", true)
+        workingDir = temporaryDir
+    }
+    vulkanTest.configure { dependsOn(run) }
 }
 
 publishMods {
