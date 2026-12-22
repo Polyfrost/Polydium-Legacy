@@ -12,13 +12,6 @@ polyfrost {
     }
 }
 
-repositories {
-    exclusiveContent {
-        forRepository { maven("https://maven.taumc.org/releases") { name = "TauMCCeleritas" } }
-        filter { includeGroup("org.embeddedt.celeritas") }
-    }
-}
-
 dependencies {
     val argentum = "dev.rdh:argentum:1.0.2+3609b11"
     modCompileOnly(argentum) { isTransitive = false }
