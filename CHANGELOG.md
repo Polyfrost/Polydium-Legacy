@@ -3,9 +3,9 @@
 - Post effects such as blur do less redundant work
 - The End sky is drawn in one go, and the vignette is skipped while it is invisible
 - SoundFix waits 5 seconds before it tries a broken audio device again, instead of retrying every tick
-- Less work for each mob name check and each check for spectator mode
+- Less work for each mob name check
 - Fix item physics (O-ItemPhysicLite) slowly using more memory with every dropped item
-- New `postPassSavings`, `endSkyBatching`, `skipEmptyVignette`, `soundReloadBackoff`, `nameStripFastPath` and `playerInfoCaching` options in polydium.json, all on by default
+- New `postPassSavings`, `endSkyBatching`, `skipEmptyVignette`, `soundReloadBackoff` and `nameStripFastPath` options in polydium.json, all on by default
 
 ## 1.4.47
 - Lower input delay with an FPS limit: mouse and keyboard are read again right before each frame starts

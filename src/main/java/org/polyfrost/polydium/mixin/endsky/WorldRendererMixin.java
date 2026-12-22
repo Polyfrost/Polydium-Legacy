@@ -8,10 +8,12 @@ import net.minecraft.client.render.vertex.BufferBuilder;
 import net.minecraft.client.render.vertex.Tesselator;
 import net.minecraft.client.render.vertex.VertexFormat;
 import net.minecraft.client.render.world.WorldRenderer;
+import org.polyfrost.polydium.client.ShaderPacks;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 
 // Draws all six faces at once by rotating the vertices here instead of through the matrix stack.
+// Shader packs can read the unrotated position, so they get the vanilla draws.
 @Mixin(WorldRenderer.class)
 public abstract class WorldRendererMixin {
     @WrapWithCondition(method = "renderEndSky", at = {
@@ -19,21 +21,22 @@ public abstract class WorldRendererMixin {
             @At(value = "INVOKE", target = "Lnet/minecraft/client/render/platform/GlStateManager;popMatrix()V")
     }, require = 2)
     private boolean polydium$skipFaceMatrix() {
-        return false;
+        return ShaderPacks.active();
     }
 
     @WrapWithCondition(method = "renderEndSky", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/render/platform/GlStateManager;rotatef(FFFF)V"), require = 5)
     private boolean polydium$skipFaceRotation(float angle, float x, float y, float z) {
-        return false;
+        return ShaderPacks.active();
     }
 
     @WrapWithCondition(method = "renderEndSky", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/render/vertex/BufferBuilder;begin(ILnet/minecraft/client/render/vertex/VertexFormat;)V"))
     private boolean polydium$beginOnce(BufferBuilder buffer, int mode, VertexFormat format, @Local(ordinal = 0) int face) {
-        return face == 0;
+        return face == 0 || ShaderPacks.active();
     }
 
     @WrapOperation(method = "renderEndSky", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/render/vertex/BufferBuilder;vertex(DDD)Lnet/minecraft/client/render/vertex/BufferBuilder;"), require = 4)
     private BufferBuilder polydium$rotateVertex(BufferBuilder buffer, double x, double y, double z, Operation<BufferBuilder> original, @Local(ordinal = 0) int face) {
+        if (ShaderPacks.active()) return original.call(buffer, x, y, z);
         return switch (face) {
             case 1 -> original.call(buffer, x, -z, y);
             case 2 -> original.call(buffer, x, z, -y);
@@ -46,6 +49,6 @@ public abstract class WorldRendererMixin {
 
     @WrapWithCondition(method = "renderEndSky", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/render/vertex/Tesselator;end()V"))
     private boolean polydium$drawOnce(Tesselator tesselator, @Local(ordinal = 0) int face) {
-        return face == 5;
+        return face == 5 || ShaderPacks.active();
     }
 }

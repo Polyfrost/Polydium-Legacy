@@ -36,8 +36,6 @@
     "rates.MinecraftMixin",
     "namestrip.FormattingMixin",
     "particle.ParticleMixin",
-    "playerinfo.ClientPlayNetworkHandlerMixin",
-    "playerinfo.ClientPlayerEntityMixin",
     "postpass.PostPassMixin",
     "scoreboard.ScoreboardMixin",
     "shadow.EntityShadowBatchMixin",
