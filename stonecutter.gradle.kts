@@ -3,7 +3,3 @@ plugins {
 }
 
 stonecutter active "1.8.9-ornithe"
-
-polyfrost {
-    format { ratchetFrom = "origin/main" }
-}
