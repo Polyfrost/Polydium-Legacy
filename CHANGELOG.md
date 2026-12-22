@@ -1,7 +1,7 @@
 ## Unreleased changes
 - The world border costs much less when it is too far away to see
 - Post effects such as blur do less redundant work
-- The End sky is drawn in one go, and the vignette is skipped while it is invisible
+- The End sky is drawn in one go when no shader pack is on, and the vignette is skipped while it is invisible
 - SoundFix waits 5 seconds before it tries a broken audio device again, instead of retrying every tick
 - Less work for each mob name check
 - Fix item physics (O-ItemPhysicLite) slowly using more memory with every dropped item
