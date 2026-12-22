@@ -26,6 +26,7 @@
     "endsky.WorldRendererMixin",
     "guiscale.GameGuiMixin",
     "guiscale.GameRendererMixin",
+    "itemphysic.ItemEntityRendererMixin",
     "lighting.GameRendererMixin",
     "lighting.LightingMixin",
     "lighting.MinecraftMixin",

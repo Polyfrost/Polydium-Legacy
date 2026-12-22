@@ -4,6 +4,7 @@
 - The End sky is drawn in one go, and the vignette is skipped while it is invisible
 - SoundFix waits 5 seconds before it tries a broken audio device again, instead of retrying every tick
 - Less work for each mob name check and each check for spectator mode
+- Fix item physics (O-ItemPhysicLite) slowly using more memory with every dropped item
 - New `postPassSavings`, `endSkyBatching`, `skipEmptyVignette`, `soundReloadBackoff`, `nameStripFastPath` and `playerInfoCaching` options in polydium.json, all on by default
 
 ## 1.4.47
