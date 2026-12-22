@@ -11,6 +11,7 @@ import org.taumc.celeritas.api.options.OptionIdentifier;
 import org.taumc.celeritas.api.options.control.SliderControl;
 import org.taumc.celeritas.api.options.control.TickBoxControl;
 import org.taumc.celeritas.api.options.structure.Option;
+import org.taumc.celeritas.api.options.structure.OptionFlag;
 import org.taumc.celeritas.api.options.structure.OptionGroup;
 import org.taumc.celeritas.api.options.structure.OptionImpl;
 import org.taumc.celeritas.api.options.structure.OptionPage;
@@ -27,8 +28,10 @@ public final class PolydiumOptions implements ClientModInitializer, OptionStorag
 
     private static OptionPage page() {
         return new OptionPage(OptionIdentifier.create("polydium", "options"), TextComponent.literal("Polydium"), List.of(
+                group("renderer",
+                        toggle("vulkan", "Vulkan", "Draws the game with Vulkan instead of OpenGL. Turns itself off if the game could not open a window with it.", c -> c.vulkan, (c, v) -> c.vulkan = v, OptionFlag.REQUIRES_GAME_RESTART)),
                 group("input",
-                        toggle("late_input_polling", "Late Input Polling", "Reads mouse and keyboard again right before each frame when an FPS limit is making the game wait. Needs the precise frame limiter. Does nothing with Legacy LWJGL3.", c -> c.lateInputPolling, (c, v) -> c.lateInputPolling = v)),
+                        toggle("late_input_polling", "Late Input Polling", "Reads mouse and keyboard again right before each frame when an FPS limit is making the game wait. Needs the precise frame limiter.", c -> c.lateInputPolling, (c, v) -> c.lateInputPolling = v)),
                 group("world",
                         toggle("render_entities", "Entities", "Mobs, players, items and other entities in the world. Item frames Argentum bakes into terrain always draw.", c -> c.renderEntities, (c, v) -> c.renderEntities = v),
                         toggle("render_block_entities", "Block Entities", "Signs, banners, skulls and other block entities. Ones Argentum bakes into terrain always draw.", c -> c.renderBlockEntities, (c, v) -> c.renderBlockEntities = v),
@@ -52,12 +55,13 @@ public final class PolydiumOptions implements ClientModInitializer, OptionStorag
         return builder.build();
     }
 
-    private static Option<Boolean> toggle(String path, String name, String tooltip, Function<PolydiumConfig, Boolean> getter, BiConsumer<PolydiumConfig, Boolean> setter) {
+    private static Option<Boolean> toggle(String path, String name, String tooltip, Function<PolydiumConfig, Boolean> getter, BiConsumer<PolydiumConfig, Boolean> setter, OptionFlag... flags) {
         return OptionImpl.createBuilder(boolean.class, STORAGE)
                 .setId(OptionIdentifier.create("polydium", path).cast())
                 .setName(TextComponent.literal(name))
                 .setTooltip(TextComponent.literal(tooltip))
                 .setControl(TickBoxControl::new)
+                .setFlags(flags)
                 .setBinding(setter, getter)
                 .build();
     }

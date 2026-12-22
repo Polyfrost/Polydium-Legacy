@@ -1,0 +1,84 @@
+package org.polyfrost.polydium.vulkan.vk;
+
+import java.util.ArrayDeque;
+import org.lwjgl.util.vma.Vma;
+
+/**
+ * Streaming memory for data used by the submission being recorded: vertices, indices, uniforms, texture staging.
+ * Persistently mapped, usable as vertex, index, uniform, texel, storage, indirect and transfer source buffer.
+ */
+public final class Ring {
+    private static final long BLOCK = 8L << 20;
+    /** Free blocks kept beyond this are returned to the driver. */
+    private static final int KEEP = 12;
+
+    private record Block(long buffer, long allocation, long address, long size) {
+    }
+
+    private static final ArrayDeque<Block> FREE = new ArrayDeque<>();
+
+    /** Where the last {@link #alloc} landed. */
+    public static long buffer;
+    public static long offset;
+
+    private static Block current;
+    private static long address;
+    private static long position;
+    private static long limit;
+
+    private Ring() {
+    }
+
+    static void init() {
+        nextBlock();
+    }
+
+    /** Returns the host address and sets {@link #buffer} and {@link #offset}. Valid until this submission completes. */
+    public static long alloc(long size, int alignment) {
+        long start = position + alignment - 1 & -alignment;
+        if (start + size > limit) return allocSlow(size);
+        position = start + size;
+        buffer = current.buffer;
+        offset = start;
+        return address + start;
+    }
+
+    private static long allocSlow(long size) {
+        if (size > BLOCK / 2) {
+            Memory.createBuffer(size, true, false);
+            long mapped = Memory.mapped;
+            buffer = Memory.handle;
+            offset = 0;
+            Memory.destroyBuffer(Memory.handle, Memory.allocation);
+            return mapped;
+        }
+        Block full = current;
+        Frames.defer(() -> recycle(full));
+        nextBlock();
+        return alloc(size, 1);
+    }
+
+    private static void recycle(Block block) {
+        if (FREE.size() >= KEEP) Vma.vmaDestroyBuffer(Vk.vma, block.buffer, block.allocation);
+        else FREE.push(block);
+    }
+
+    private static void nextBlock() {
+        Block next = FREE.poll();
+        if (next == null) {
+            Memory.createBuffer(BLOCK, true, false);
+            next = new Block(Memory.handle, Memory.allocation, Memory.mapped, BLOCK);
+        }
+        current = next;
+        address = next.address;
+        position = 0;
+        limit = next.size;
+    }
+
+    static void destroy() {
+        FREE.push(current);
+        for (Block block : FREE) Vma.vmaDestroyBuffer(Vk.vma, block.buffer, block.allocation);
+        FREE.clear();
+        current = null;
+    }
+}

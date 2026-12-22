@@ -19,6 +19,8 @@ object Versions {
     val fabric = "0.19.5"
     val netty = "4.2.18.Final"
     val argentum = "1.0.2+3609b11"
+    val lwjgl = "3.4.3"
+    val pylon = "0.3.2"
 }
 
 loom {
@@ -35,6 +37,17 @@ ploceus {
 repositories {
     mavenCentral()
     maven("https://maven.taumc.org/releases")
+    maven("https://maven.cloverclient.com/releases")
+    // Mojang's repository has these modules too, but not the natives for every platform.
+    exclusiveContent {
+        forRepository { mavenCentral() }
+        filter { listOf("vulkan", "vma", "shaderc").forEach { includeModule("org.lwjgl", "lwjgl-$it") } }
+    }
+}
+
+// Pylon brings LWJGL 3 under the same class names.
+listOf("compileClasspath", "runtimeClasspath").forEach { name ->
+    configurations.named(name) { exclude(group = "org.lwjgl.lwjgl") }
 }
 
 dependencies {
@@ -45,6 +58,14 @@ dependencies {
     modCompileOnly("dev.rdh:argentum:${Versions.argentum}") { isTransitive = false }
     compileOnly("org.embeddedt.celeritas:celeritas-common:2.6.0-dev.2") { isTransitive = false }
     compileOnly("org.joml:joml:1.10.8")
+
+    modImplementation("pl.tomgirl:pylon:${Versions.pylon}") { isTransitive = false }
+    listOf("vulkan", "vma", "shaderc").forEach { module ->
+        include(implementation("org.lwjgl:lwjgl-$module:${Versions.lwjgl}") { isTransitive = false })
+        val platforms = if (module == "vulkan") listOf("macos", "macos-arm64")
+            else listOf("windows", "windows-arm64", "linux", "linux-arm64", "macos", "macos-arm64")
+        platforms.forEach { include(runtimeOnly("org.lwjgl:lwjgl-$module:${Versions.lwjgl}:natives-$it") { isTransitive = false }) }
+    }
 
     listOf("resolver", "resolver-dns", "codec-dns").forEach {
         compileOnly("io.netty:netty-$it:${Versions.netty}") { isTransitive = false }
@@ -81,6 +102,6 @@ publishMods {
         accessToken = modrinthToken
         minecraftVersions.add(Versions.minecraft)
         environment = CLIENT_ONLY
-        requires("argentum")
+        requires("argentum", "pylon")
     }
 }

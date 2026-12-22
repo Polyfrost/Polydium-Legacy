@@ -24,6 +24,7 @@ public final class PolydiumConfig {
 
     public static final PolydiumConfig INSTANCE = load();
 
+    public boolean vulkan = true;
     public boolean particleCollision = true;
     public boolean entityBlockCaching = true;
     public boolean hudCaching = true;

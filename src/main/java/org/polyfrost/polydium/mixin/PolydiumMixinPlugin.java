@@ -7,12 +7,14 @@ import java.util.Set;
 import org.objectweb.asm.tree.ClassNode;
 import org.polyfrost.polydium.PolydiumConfig;
 import org.polyfrost.polydium.early.OperationInliner;
+import org.polyfrost.polydium.vulkan.bridge.VulkanLauncher;
 import org.spongepowered.asm.mixin.extensibility.IMixinConfigPlugin;
 import org.spongepowered.asm.mixin.extensibility.IMixinInfo;
 import org.spongepowered.asm.service.MixinService;
 
 public class PolydiumMixinPlugin implements IMixinConfigPlugin {
     private static final String PACKAGE = "org.polyfrost.polydium.mixin.";
+    private static boolean vulkan;
 
     @Override
     public boolean shouldApplyMixin(String targetClassName, String mixinClassName) {
@@ -29,7 +31,7 @@ public class PolydiumMixinPlugin implements IMixinConfigPlugin {
             case "tick" -> config.tickCulling;
             case "hologram" -> config.hologramFastPath;
             case "shadow" -> config.entityShadowCache;
-            case "glmirror" -> config.glStateMirror && !classExists("dev.rdh.argentum.impl.render.GlStateMirror");
+            case "glmirror" -> config.glStateMirror && !vulkan && !classExists("dev.rdh.argentum.impl.render.GlStateMirror");
             case "mainloop" -> config.mainLoopSavings;
             case "lighting" -> config.lightingStateCache;
             case "tablist" -> config.tabListCaching;
@@ -62,6 +64,10 @@ public class PolydiumMixinPlugin implements IMixinConfigPlugin {
     @Override
     public void onLoad(String mixinPackage) {
         MixinInternals.registerExtension(new OperationInliner("inline"));
+        if (PolydiumConfig.INSTANCE.vulkan) {
+            VulkanLauncher.install();
+            vulkan = VulkanLauncher.active();
+        }
     }
 
     @Override
