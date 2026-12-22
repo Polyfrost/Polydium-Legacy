@@ -41,6 +41,7 @@ public class PolydiumMixinPlugin implements IMixinConfigPlugin {
             case "vignette" -> config.skipEmptyVignette;
             case "soundfix" -> config.soundReloadBackoff && hasBooleanField("io.github.moehreag.soundfix.sounds.SoundEngine", "loaded");
             case "namestrip" -> config.nameStripFastPath;
+            case "playerinfo" -> config.playerInfoCaching;
             default -> true;
         };
     }

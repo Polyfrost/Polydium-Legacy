@@ -47,6 +47,7 @@ public final class PolydiumConfig {
     public boolean skipEmptyVignette = true;
     public boolean soundReloadBackoff = true;
     public boolean nameStripFastPath = true;
+    public boolean playerInfoCaching = true;
     public int lightmapRate = 20;
     public static final int FOG_COLOR_RATE_MAX = 240;
     public static final int WINDOW_CHECK_RATE_MAX = 60;
