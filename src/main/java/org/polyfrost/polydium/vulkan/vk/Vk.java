@@ -31,6 +31,7 @@ import org.lwjgl.vulkan.VkInstance;
 import org.lwjgl.vulkan.VkInstanceCreateInfo;
 import org.lwjgl.vulkan.VkLayerProperties;
 import org.lwjgl.vulkan.VkPhysicalDevice;
+import org.lwjgl.vulkan.VkPhysicalDeviceDriverProperties;
 import org.lwjgl.vulkan.VkPhysicalDeviceDynamicRenderingFeaturesKHR;
 import org.lwjgl.vulkan.VkPhysicalDeviceExtendedDynamicStateFeaturesEXT;
 import org.lwjgl.vulkan.VkPhysicalDeviceFeatures;
@@ -39,6 +40,7 @@ import org.lwjgl.vulkan.VkPhysicalDeviceIndexTypeUint8FeaturesEXT;
 import org.lwjgl.vulkan.VkPhysicalDeviceLimits;
 import org.lwjgl.vulkan.VkPhysicalDevicePortabilitySubsetFeaturesKHR;
 import org.lwjgl.vulkan.VkPhysicalDeviceProperties;
+import org.lwjgl.vulkan.VkPhysicalDeviceProperties2;
 import org.lwjgl.vulkan.VkPhysicalDeviceSynchronization2FeaturesKHR;
 import org.lwjgl.vulkan.VkPhysicalDeviceVertexAttributeDivisorFeaturesEXT;
 import org.lwjgl.vulkan.VkPhysicalDeviceVulkan11Features;
@@ -229,8 +231,10 @@ public final class Vk {
 
     private static void createDevice(MemoryStack stack) {
         Set<String> available = extensions(physicalDevice);
-        VkPhysicalDeviceProperties properties = VkPhysicalDeviceProperties.malloc(stack);
-        VK12.vkGetPhysicalDeviceProperties(physicalDevice, properties);
+        VkPhysicalDeviceDriverProperties driver = VkPhysicalDeviceDriverProperties.calloc(stack).sType$Default();
+        VkPhysicalDeviceProperties2 properties2 = VkPhysicalDeviceProperties2.calloc(stack).sType$Default().pNext(driver);
+        VK12.vkGetPhysicalDeviceProperties2(physicalDevice, properties2);
+        VkPhysicalDeviceProperties properties = properties2.properties();
         VkPhysicalDeviceLimits limits = properties.limits();
         deviceName = properties.deviceNameString();
         vendorId = properties.vendorID();
@@ -282,7 +286,8 @@ public final class Vk {
         for (String optional : new String[]{"VK_KHR_push_descriptor", "VK_EXT_metal_objects", "VK_KHR_external_memory_win32", "VK_KHR_external_semaphore_win32"}) {
             if (available.contains(optional)) enabled.add(optional);
         }
-        pushDescriptors = enabled.contains("VK_KHR_push_descriptor") && !Boolean.getBoolean("polydium.vulkan.descriptorSets");
+        // Mesa's Intel driver starts each push by copying the previous one, which it reads back from uncached GPU memory.
+        pushDescriptors = enabled.contains("VK_KHR_push_descriptor") && driver.driverID() != VK12.VK_DRIVER_ID_INTEL_OPEN_SOURCE_MESA && !Boolean.getBoolean("polydium.vulkan.descriptorSets");
         VK12.vkGetPhysicalDeviceFeatures2(physicalDevice, features);
         if (!rendering.dynamicRendering() || !sync2.synchronization2() || !dynamic1.extendedDynamicState() || !features12.timelineSemaphore()) {
             throw new IllegalStateException("Vulkan unavailable: " + deviceName + " lacks a required feature");
