@@ -2,6 +2,7 @@ package org.polyfrost.polydium.vulkan.gl;
 
 import java.io.IOException;
 import java.nio.ByteBuffer;
+import java.nio.IntBuffer;
 import java.nio.LongBuffer;
 import java.nio.channels.FileChannel;
 import java.nio.file.Files;
@@ -31,13 +32,13 @@ import org.lwjgl.vulkan.VkPipelineDynamicStateCreateInfo;
 import org.lwjgl.vulkan.VkPipelineInputAssemblyStateCreateInfo;
 import org.lwjgl.vulkan.VkPipelineMultisampleStateCreateInfo;
 import org.lwjgl.vulkan.VkPipelineRasterizationStateCreateInfo;
-import org.lwjgl.vulkan.VkPipelineRenderingCreateInfoKHR;
 import org.lwjgl.vulkan.VkPipelineShaderStageCreateInfo;
 import org.lwjgl.vulkan.VkPipelineVertexInputDivisorStateCreateInfoEXT;
 import org.lwjgl.vulkan.VkPipelineVertexInputStateCreateInfo;
 import org.lwjgl.vulkan.VkPipelineViewportStateCreateInfo;
 import org.lwjgl.vulkan.VkSpecializationInfo;
 import org.lwjgl.vulkan.VkSpecializationMapEntry;
+import org.lwjgl.vulkan.VkStencilOpState;
 import org.lwjgl.vulkan.VkVertexInputAttributeDescription;
 import org.lwjgl.vulkan.VkVertexInputBindingDescription;
 import org.lwjgl.vulkan.VkVertexInputBindingDivisorDescriptionEXT;
@@ -60,6 +61,24 @@ final class Pipelines {
     private static int count;
 
     private static final int[] FORMAT_SUPPORT = new int[128];
+
+    private static final int[] DYNAMIC_BASE = {
+        VK12.VK_DYNAMIC_STATE_VIEWPORT, VK12.VK_DYNAMIC_STATE_SCISSOR, VK12.VK_DYNAMIC_STATE_LINE_WIDTH,
+        VK12.VK_DYNAMIC_STATE_DEPTH_BIAS, VK12.VK_DYNAMIC_STATE_BLEND_CONSTANTS,
+        VK12.VK_DYNAMIC_STATE_STENCIL_COMPARE_MASK, VK12.VK_DYNAMIC_STATE_STENCIL_WRITE_MASK, VK12.VK_DYNAMIC_STATE_STENCIL_REFERENCE,
+    };
+    /** What {@link #packRaster} covers when it cannot be dynamic. */
+    private static final int[] DYNAMIC_RASTER = {
+        EXTExtendedDynamicState.VK_DYNAMIC_STATE_CULL_MODE_EXT, EXTExtendedDynamicState.VK_DYNAMIC_STATE_FRONT_FACE_EXT,
+        EXTExtendedDynamicState.VK_DYNAMIC_STATE_PRIMITIVE_TOPOLOGY_EXT, EXTExtendedDynamicState.VK_DYNAMIC_STATE_DEPTH_TEST_ENABLE_EXT,
+        EXTExtendedDynamicState.VK_DYNAMIC_STATE_DEPTH_WRITE_ENABLE_EXT, EXTExtendedDynamicState.VK_DYNAMIC_STATE_DEPTH_COMPARE_OP_EXT,
+        EXTExtendedDynamicState.VK_DYNAMIC_STATE_STENCIL_TEST_ENABLE_EXT, EXTExtendedDynamicState.VK_DYNAMIC_STATE_STENCIL_OP_EXT,
+    };
+
+    /** First free bit of {@link #packState}. */
+    private static final int RASTER_SHIFT = 49;
+    private static long[] rasters = new long[64];
+    private static int rasterCount;
 
     private record LayoutKey(int[] data) {
         @Override
@@ -146,6 +165,38 @@ final class Pipelines {
         return state;
     }
 
+    /**
+     * Packs the state that drivers without extended dynamic state bake as well. The result needs {@link #intern} to fit
+     * into the key.
+     */
+    static long packRaster(int topology, int cull, int front, boolean depthTest, boolean stencilTest) {
+        long state = topology | (long) cull << 3 | (long) front << 5;
+        if (depthTest) state |= 1L << 6 | (GlState.depthMask ? 1L << 7 : 0) | (long) (GlState.depthFunc & 7) << 8;
+        if (stencilTest) {
+            state |= 1L << 11
+                | (long) stencil(GlState.stencilFail, GlState.stencilPass, GlState.stencilDepthFail, GlState.stencilFunc) << 12
+                | (long) stencil(GlState.stencilBackFail, GlState.stencilBackPass, GlState.stencilBackDepthFail, GlState.stencilBackFunc) << 24;
+        }
+        return state;
+    }
+
+    private static int stencil(int fail, int pass, int depthFail, int func) {
+        return GlDraw.stencilOp(fail) | GlDraw.stencilOp(pass) << 3 | GlDraw.stencilOp(depthFail) << 6 | (func & 7) << 9;
+    }
+
+    /** Bits to add to the packed blend state for a {@link #packRaster} result. */
+    // shortcut: linear search, enough for the few dozen combinations a game uses, hash them if a mod makes thousands
+    static long intern(long raster) {
+        int id = 0;
+        while (id < rasterCount && rasters[id] != raster) id++;
+        if (id == rasterCount) {
+            if (id == 1 << 64 - RASTER_SHIFT) throw new IllegalStateException("Pipeline key overflow");
+            if (id == rasters.length) rasters = Arrays.copyOf(rasters, id * 2);
+            rasters[rasterCount++] = raster;
+        }
+        return (long) id << RASTER_SHIFT;
+    }
+
     private static int factor(int gl) {
         return switch (gl) {
             case GL11C.GL_ZERO -> 0;
@@ -199,9 +250,6 @@ final class Pipelines {
 
             GlFramebuffers.Formats attachments = GlFramebuffers.formats(formats);
             int colors = attachments.color().length;
-            VkPipelineRenderingCreateInfoKHR rendering = VkPipelineRenderingCreateInfoKHR.calloc(stack).sType$Default()
-                .colorAttachmentCount(colors).pColorAttachmentFormats(stack.ints(attachments.color()))
-                .depthAttachmentFormat(attachments.depth()).stencilAttachmentFormat(attachments.stencil());
 
             VkPipelineColorBlendAttachmentState.Buffer blends = VkPipelineColorBlendAttachmentState.calloc(colors, stack);
             boolean blend = (state >> 14 & 1) != 0;
@@ -221,39 +269,48 @@ final class Pipelines {
             VkPipelineRasterizationStateCreateInfo raster = VkPipelineRasterizationStateCreateInfo.calloc(stack).sType$Default()
                 .polygonMode(polygon).depthBiasEnable(topology == TRIANGLES).lineWidth(1f);
 
-            int[] dynamic = {
-                VK12.VK_DYNAMIC_STATE_DEPTH_BIAS, VK12.VK_DYNAMIC_STATE_BLEND_CONSTANTS,
-                VK12.VK_DYNAMIC_STATE_STENCIL_COMPARE_MASK, VK12.VK_DYNAMIC_STATE_STENCIL_WRITE_MASK, VK12.VK_DYNAMIC_STATE_STENCIL_REFERENCE,
-                EXTExtendedDynamicState.VK_DYNAMIC_STATE_CULL_MODE_EXT, EXTExtendedDynamicState.VK_DYNAMIC_STATE_FRONT_FACE_EXT,
-                EXTExtendedDynamicState.VK_DYNAMIC_STATE_PRIMITIVE_TOPOLOGY_EXT, EXTExtendedDynamicState.VK_DYNAMIC_STATE_VIEWPORT_WITH_COUNT_EXT,
-                EXTExtendedDynamicState.VK_DYNAMIC_STATE_SCISSOR_WITH_COUNT_EXT, EXTExtendedDynamicState.VK_DYNAMIC_STATE_DEPTH_TEST_ENABLE_EXT,
-                EXTExtendedDynamicState.VK_DYNAMIC_STATE_DEPTH_WRITE_ENABLE_EXT, EXTExtendedDynamicState.VK_DYNAMIC_STATE_DEPTH_COMPARE_OP_EXT,
-                EXTExtendedDynamicState.VK_DYNAMIC_STATE_STENCIL_TEST_ENABLE_EXT, EXTExtendedDynamicState.VK_DYNAMIC_STATE_STENCIL_OP_EXT,
-                VK12.VK_DYNAMIC_STATE_LINE_WIDTH,
-            };
+            VkPipelineDepthStencilStateCreateInfo depthStencil = VkPipelineDepthStencilStateCreateInfo.calloc(stack).sType$Default().maxDepthBounds(1f);
+            IntBuffer dynamic = stack.mallocInt(DYNAMIC_BASE.length + DYNAMIC_RASTER.length).put(DYNAMIC_BASE);
+            int primitive;
+            if (Vk.extendedDynamicState) {
+                dynamic.put(DYNAMIC_RASTER);
+                primitive = switch (topology) {
+                    case POINTS -> VK12.VK_PRIMITIVE_TOPOLOGY_POINT_LIST;
+                    case LINES -> VK12.VK_PRIMITIVE_TOPOLOGY_LINE_STRIP;
+                    default -> VK12.VK_PRIMITIVE_TOPOLOGY_TRIANGLE_STRIP;
+                };
+            } else {
+                long baked = rasters[(int) (state >>> RASTER_SHIFT)];
+                primitive = (int) baked & 7;
+                raster.cullMode((int) (baked >> 3) & 3).frontFace((int) (baked >> 5) & 1);
+                depthStencil.depthTestEnable((baked >> 6 & 1) != 0).depthWriteEnable((baked >> 7 & 1) != 0).depthCompareOp((int) (baked >> 8) & 7)
+                    .stencilTestEnable((baked >> 11 & 1) != 0);
+                stencil(depthStencil.front(), (int) (baked >> 12));
+                stencil(depthStencil.back(), (int) (baked >> 24));
+            }
             VkGraphicsPipelineCreateInfo.Buffer info = VkGraphicsPipelineCreateInfo.calloc(1, stack).sType$Default()
-                .pNext(rendering)
                 .pStages(stages)
                 .pVertexInputState(vertexInput(stack, layout))
                 .pInputAssemblyState(VkPipelineInputAssemblyStateCreateInfo.calloc(stack).sType$Default()
                     // Metal always restarts strips and MoltenVK logs a warning for every pipeline that asks for something else.
-                    .primitiveRestartEnable(Vk.moltenVk && topology != POINTS)
-                    .topology(switch (topology) {
-                        case POINTS -> VK12.VK_PRIMITIVE_TOPOLOGY_POINT_LIST;
-                        case LINES -> VK12.VK_PRIMITIVE_TOPOLOGY_LINE_STRIP;
-                        default -> VK12.VK_PRIMITIVE_TOPOLOGY_TRIANGLE_STRIP;
-                    }))
-                .pViewportState(VkPipelineViewportStateCreateInfo.calloc(stack).sType$Default())
+                    .primitiveRestartEnable(Vk.moltenVk && (primitive == VK12.VK_PRIMITIVE_TOPOLOGY_LINE_STRIP || primitive == VK12.VK_PRIMITIVE_TOPOLOGY_TRIANGLE_STRIP))
+                    .topology(primitive))
+                .pViewportState(VkPipelineViewportStateCreateInfo.calloc(stack).sType$Default().viewportCount(1).scissorCount(1))
                 .pRasterizationState(raster)
                 .pMultisampleState(VkPipelineMultisampleStateCreateInfo.calloc(stack).sType$Default().rasterizationSamples(1))
-                .pDepthStencilState(VkPipelineDepthStencilStateCreateInfo.calloc(stack).sType$Default().maxDepthBounds(1f))
+                .pDepthStencilState(depthStencil)
                 .pColorBlendState(blendState)
-                .pDynamicState(VkPipelineDynamicStateCreateInfo.calloc(stack).sType$Default().pDynamicStates(stack.ints(dynamic)))
+                .pDynamicState(VkPipelineDynamicStateCreateInfo.calloc(stack).sType$Default().pDynamicStates(dynamic.flip()))
                 .layout(program.pipelineLayout);
+            RenderPasses.describe(stack, info, formats);
             LongBuffer out = stack.mallocLong(1);
             Vk.check(VK12.vkCreateGraphicsPipelines(Vk.device, cache, info, null, out), "create a pipeline");
             return out.get(0);
         }
+    }
+
+    private static void stencil(VkStencilOpState side, int baked) {
+        side.failOp(baked & 7).passOp(baked >> 3 & 7).depthFailOp(baked >> 6 & 7).compareOp(baked >> 9 & 7);
     }
 
     private static Path cacheFile() {

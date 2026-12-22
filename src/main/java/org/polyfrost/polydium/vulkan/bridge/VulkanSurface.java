@@ -16,6 +16,7 @@ import org.lwjgl.system.Platform;
 import org.lwjgl.system.SharedLibrary;
 import org.lwjgl.vulkan.VK;
 import org.polyfrost.polydium.PolydiumConfig;
+import org.polyfrost.polydium.early.EarlyVulkan;
 import org.polyfrost.polydium.vulkan.gl.GlFramebuffers;
 import org.polyfrost.polydium.vulkan.vk.Frames;
 import org.polyfrost.polydium.vulkan.vk.MacPresenter;
@@ -29,7 +30,6 @@ import pl.tomgirl.pylon.window.MainThread;
 public final class VulkanSurface implements GpuSurface {
     private long window;
     private int width, height;
-    private boolean starting;
 
     static void install() {
         DisplaySdl.instance().setSurface(new VulkanSurface());
@@ -37,14 +37,14 @@ public final class VulkanSurface implements GpuSurface {
 
     @Override
     public long createWindow(String title, int width, int height, boolean resizable) {
-        // A driver that crashes here takes the process down, so the next launch has to find the option already off.
-        starting = true;
-        saveOption(false);
+        EarlyVulkan.markVulkanStart(true);
         MainThread.run(() -> {
             // SDL and LWJGL have to talk to the same loader, otherwise the surface belongs to a foreign instance.
             String library = VK.getFunctionProvider() instanceof SharedLibrary shared ? shared.getPath() : null;
             check(SDLVulkan.SDL_Vulkan_LoadLibrary(library));
             window = createSdlWindow(title, width, height, resizable);
+            Swapchain.earlyAcquire = PolydiumConfig.INSTANCE.earlyAcquire;
+            Frames.inFlight = Math.clamp(PolydiumConfig.INSTANCE.framesInFlight, 2, 4);
             Vk.init(window);
             if (Platform.get() == Platform.MACOSX) {
                 MacPresenter.attach(SDL_GetPointerProperty(SDLVideo.SDL_GetWindowProperties(window), SDLVideo.SDL_PROP_WINDOW_COCOA_WINDOW_POINTER, 0));
@@ -92,12 +92,10 @@ public final class VulkanSurface implements GpuSurface {
 
     @Override
     public void swapBuffers() {
-        Frames.present();
-        if (starting) {
-            starting = false;
-            saveOption(true);
-        }
         DisplaySdl display = DisplaySdl.instance();
+        Swapchain.minimized = !display.isVisible();
+        Frames.present();
+        if (Swapchain.minimized && Platform.get() == Platform.WINDOWS && display.isFullscreen() && display.isExclusiveFullscreen()) Swapchain.release();
         int newWidth = display.getWidth(), newHeight = display.getHeight();
         if (newWidth != width || newHeight != height) {
             width = newWidth;
@@ -126,11 +124,6 @@ public final class VulkanSurface implements GpuSurface {
             SDLVulkan.SDL_Vulkan_UnloadLibrary();
         });
         window = 0;
-    }
-
-    private static void saveOption(boolean vulkan) {
-        PolydiumConfig.INSTANCE.vulkan = vulkan;
-        PolydiumConfig.INSTANCE.save();
     }
 
     private static void check(boolean success) {

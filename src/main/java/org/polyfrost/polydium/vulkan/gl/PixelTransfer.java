@@ -31,6 +31,7 @@ import org.polyfrost.polydium.vulkan.vk.Frames;
 import org.polyfrost.polydium.vulkan.vk.Memory;
 import org.polyfrost.polydium.vulkan.vk.Ring;
 import org.polyfrost.polydium.vulkan.vk.Vk;
+import org.polyfrost.polydium.vulkan.vk.VulkanSync;
 
 /**
  * Moves pixels between client memory, buffers and images.
@@ -365,7 +366,7 @@ public final class PixelTransfer {
             VkMemoryBarrier2.Buffer barrier = VkMemoryBarrier2.calloc(1, stack).sType$Default()
                 .srcStageMask(KHRSynchronization2.VK_PIPELINE_STAGE_2_ALL_TRANSFER_BIT_KHR).srcAccessMask(KHRSynchronization2.VK_ACCESS_2_TRANSFER_WRITE_BIT_KHR)
                 .dstStageMask(KHRSynchronization2.VK_PIPELINE_STAGE_2_HOST_BIT_KHR).dstAccessMask(KHRSynchronization2.VK_ACCESS_2_HOST_READ_BIT_KHR);
-            KHRSynchronization2.vkCmdPipelineBarrier2KHR(cmd, VkDependencyInfo.calloc(stack).sType$Default().pMemoryBarriers(barrier));
+            VulkanSync.pipelineBarrier(cmd, VkDependencyInfo.calloc(stack).sType$Default().pMemoryBarriers(barrier));
         }
     }
 

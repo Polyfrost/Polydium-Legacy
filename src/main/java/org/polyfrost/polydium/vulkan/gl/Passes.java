@@ -21,9 +21,11 @@ import org.lwjgl.vulkan.VkRenderingAttachmentInfo;
 import org.lwjgl.vulkan.VkRenderingAttachmentInfoKHR;
 import org.lwjgl.vulkan.VkRenderingInfoKHR;
 import org.polyfrost.polydium.vulkan.vk.Frames;
+import org.polyfrost.polydium.vulkan.vk.Vk;
+import org.polyfrost.polydium.vulkan.vk.VulkanSync;
 
 /**
- * Dynamic rendering passes on the draw framebuffer.
+ * Rendering passes on the draw framebuffer.
  *
  * <p>Clears are kept in the texture ({@link GlTexture#pendingClear}) until something touches it, so the usual
  * bind-clear-draw sequence becomes the load operation of one pass. An attachment of the active pass never has a
@@ -80,7 +82,8 @@ public final class Passes {
         if (active) {
             active = false;
             written = true;
-            KHRDynamicRendering.vkCmdEndRenderingKHR(Frames.cmd);
+            if (Vk.dynamicRendering) KHRDynamicRendering.vkCmdEndRenderingKHR(Frames.cmd);
+            else VK12.vkCmdEndRenderPass(Frames.cmd);
         }
         PixelTransfer.flush();
     }
@@ -116,7 +119,7 @@ public final class Passes {
                 .oldLayout(texture.layout).newLayout(layout)
                 .srcQueueFamilyIndex(VK12.VK_QUEUE_FAMILY_IGNORED).dstQueueFamilyIndex(VK12.VK_QUEUE_FAMILY_IGNORED).image(texture.image);
             barrier.subresourceRange().set(texture.format.planes(), 0, texture.levels, 0, texture.layers);
-            KHRSynchronization2.vkCmdPipelineBarrier2KHR(cmd, VkDependencyInfo.calloc(stack).sType$Default().pImageMemoryBarriers(barrier));
+            VulkanSync.pipelineBarrier(cmd, VkDependencyInfo.calloc(stack).sType$Default().pImageMemoryBarriers(barrier));
         }
         texture.layout = layout;
     }
@@ -199,7 +202,8 @@ public final class Passes {
         VkRenderingInfoKHR.npColorAttachments(INFO.address(), COLORS);
         VkRenderingInfoKHR.ncolorAttachmentCount(INFO.address(), count);
         INFO.pDepthAttachment(depth == null ? null : DEPTH).pStencilAttachment(stencil == null ? null : STENCIL);
-        KHRDynamicRendering.vkCmdBeginRenderingKHR(Frames.cmd, INFO);
+        if (Vk.dynamicRendering) KHRDynamicRendering.vkCmdBeginRenderingKHR(Frames.cmd, INFO);
+        else RenderPasses.begin(Frames.cmd, framebuffer.formatId, INFO);
 
         active = true;
         target = framebuffer;
@@ -210,6 +214,7 @@ public final class Passes {
             targetWidth = framebuffer.width;
             targetHeight = framebuffer.height;
             GlState.dirty |= Dirty.FRAMEBUFFER | Dirty.VIEWPORT | Dirty.SCISSOR;
+            if (!Vk.dynamicRendering) GlState.dirty |= Dirty.RASTER;
         }
     }
 

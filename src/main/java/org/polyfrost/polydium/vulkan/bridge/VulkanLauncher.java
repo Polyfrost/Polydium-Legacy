@@ -2,6 +2,7 @@ package org.polyfrost.polydium.vulkan.bridge;
 
 import java.lang.reflect.Field;
 import net.fabricmc.loader.api.FabricLoader;
+import org.polyfrost.polydium.early.EarlyVulkan;
 import org.polyfrost.polydium.vulkan.vk.Vk;
 
 /** Decides before the first GL class loads whether this run renders through Vulkan. */
@@ -17,7 +18,7 @@ public final class VulkanLauncher {
 
     /** Called while mixin configs load. Any failure leaves the game on OpenGL. */
     public static void install() {
-        if (!Vk.supported()) return;
+        if (!EarlyVulkan.startsOnVulkan()) return;
         try {
             ClassLoader loader = VulkanLauncher.class.getClassLoader();
             GlRedirect redirect = new GlRedirect(name -> loader.getResourceAsStream(name + ".class"));
@@ -31,6 +32,7 @@ public final class VulkanLauncher {
             active = true;
         } catch (ReflectiveOperationException | RuntimeException | LinkageError e) {
             Vk.LOGGER.error("Could not redirect OpenGL, staying on it", e);
+            EarlyVulkan.unavailable(e.toString());
         }
     }
 

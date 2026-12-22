@@ -37,11 +37,21 @@ public final class Memory {
 
     /** Buffer in device memory, usable for every purpose. Host visible and mapped when {@code hostVisible}. */
     public static void createBuffer(long size, boolean hostVisible, boolean hostCached) {
+        createBuffer(size, hostVisible, hostCached, false);
+    }
+
+    /** Mapped buffer that shares its memory block with others, for one that is replaced often. */
+    static void createStreamBuffer(long size) {
+        createBuffer(size, true, false, true);
+    }
+
+    private static void createBuffer(long size, boolean hostVisible, boolean hostCached, boolean stream) {
         try (MemoryStack stack = MemoryStack.stackPush()) {
             VkBufferCreateInfo info = VkBufferCreateInfo.calloc(stack).sType$Default().size(Math.max(size, 4)).usage(BUFFER_USAGE);
             VmaAllocationCreateInfo create = VmaAllocationCreateInfo.calloc(stack);
             if (hostVisible) {
-                create.flags(Vma.VMA_ALLOCATION_CREATE_MAPPED_BIT)
+                create.flags(Vma.VMA_ALLOCATION_CREATE_MAPPED_BIT
+                        | (hostCached ? Vma.VMA_ALLOCATION_CREATE_HOST_ACCESS_RANDOM_BIT : Vma.VMA_ALLOCATION_CREATE_HOST_ACCESS_SEQUENTIAL_WRITE_BIT))
                     .requiredFlags(VK12.VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT | VK12.VK_MEMORY_PROPERTY_HOST_COHERENT_BIT)
                     .preferredFlags(hostCached ? VK12.VK_MEMORY_PROPERTY_HOST_CACHED_BIT : VK12.VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT);
             } else {
@@ -50,14 +60,16 @@ public final class Memory {
             LongBuffer buffer = stack.mallocLong(1);
             PointerBuffer memory = stack.mallocPointer(1);
             VmaAllocationInfo result = VmaAllocationInfo.calloc(stack);
-            Vk.check(Vma.vmaCreateBuffer(Vk.vma, info, create, buffer, memory, result), "allocate a buffer of " + size + " bytes");
+            int status = stream ? Vma.vmaCreateBuffer(Vk.vma, info, create, buffer, memory, result)
+                : VmaPolicy.create(Vk.vma, size, create.flags(), flags -> Vma.vmaCreateBuffer(Vk.vma, info, create.flags(flags), buffer, memory, result));
+            Vk.check(status, "allocate a buffer of " + size + " bytes");
             handle = buffer.get(0);
             allocation = memory.get(0);
             mapped = hostVisible ? result.pMappedData() : 0;
         }
     }
 
-    public static void createImage(int imageType, int format, int width, int height, int depth, int layers, int levels, int usage, int flags) {
+    public static void createImage(int imageType, int format, int texelBits, int width, int height, int depth, int layers, int levels, int usage, int flags) {
         try (MemoryStack stack = MemoryStack.stackPush()) {
             VkImageCreateInfo info = VkImageCreateInfo.calloc(stack).sType$Default().flags(flags).imageType(imageType).format(format)
                 .mipLevels(levels).arrayLayers(layers).samples(1).tiling(VK12.VK_IMAGE_TILING_OPTIMAL).usage(usage);
@@ -65,7 +77,9 @@ public final class Memory {
             VmaAllocationCreateInfo create = VmaAllocationCreateInfo.calloc(stack).requiredFlags(VK12.VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT);
             LongBuffer image = stack.mallocLong(1);
             PointerBuffer memory = stack.mallocPointer(1);
-            Vk.check(Vma.vmaCreateImage(Vk.vma, info, create, image, memory, null), "allocate a " + width + "x" + height + " image");
+            long bytes = VmaPolicy.imageBytes(texelBits, width, height, layers * depth, levels) / 8;
+            Vk.check(VmaPolicy.create(Vk.vma, bytes, 0, flagsToTry -> Vma.vmaCreateImage(Vk.vma, info, create.flags(flagsToTry), image, memory, null)),
+                "allocate a " + width + "x" + height + " image");
             handle = image.get(0);
             allocation = memory.get(0);
             mapped = 0;
@@ -74,10 +88,15 @@ public final class Memory {
 
     /** Destroys once the submission being recorded has finished. */
     public static void destroyBuffer(long buffer, long memory) {
-        Frames.defer(() -> Vma.vmaDestroyBuffer(Vk.vma, buffer, memory));
+        destroy(() -> Vma.vmaDestroyBuffer(Vk.vma, buffer, memory));
     }
 
     public static void destroyImage(long image, long memory) {
-        Frames.defer(() -> Vma.vmaDestroyImage(Vk.vma, image, memory));
+        destroy(() -> Vma.vmaDestroyImage(Vk.vma, image, memory));
+    }
+
+    /** Runs {@code action} on the destroyer thread once the submission being recorded has finished. */
+    public static void destroy(Runnable action) {
+        Frames.defer(() -> BackgroundDestroyer.add(action));
     }
 }

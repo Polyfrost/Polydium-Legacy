@@ -1,13 +1,17 @@
 package org.polyfrost.polydium.client;
 
 import java.util.List;
+import java.util.Locale;
 import java.util.function.BiConsumer;
 import java.util.function.Function;
 import net.fabricmc.api.ClientModInitializer;
 import org.embeddedt.embeddium.impl.gui.framework.TextComponent;
 import org.polyfrost.polydium.PolydiumConfig;
+import org.polyfrost.polydium.early.EarlyVulkan;
+import org.polyfrost.polydium.vulkan.vk.Swapchain;
 import org.taumc.celeritas.api.OptionGUIConstructionEvent;
 import org.taumc.celeritas.api.options.OptionIdentifier;
+import org.taumc.celeritas.api.options.control.CyclingControl;
 import org.taumc.celeritas.api.options.control.SliderControl;
 import org.taumc.celeritas.api.options.control.TickBoxControl;
 import org.taumc.celeritas.api.options.structure.Option;
@@ -29,7 +33,9 @@ public final class PolydiumOptions implements ClientModInitializer, OptionStorag
     private static OptionPage page() {
         return new OptionPage(OptionIdentifier.create("polydium", "options"), TextComponent.literal("Polydium"), List.of(
                 group("renderer",
-                        toggle("vulkan", "Vulkan", "Draws the game with Vulkan instead of OpenGL. Turns itself off if the game could not open a window with it.", c -> c.vulkan, (c, v) -> c.vulkan = v, OptionFlag.REQUIRES_GAME_RESTART)),
+                        graphicsApi(),
+                        toggle("early_acquire", "Early Swapchain Acquire", "With vsync off on Vulkan, takes the next screen image right after the GPU wait instead of after the client tick.", c -> c.earlyAcquire, (c, v) -> Swapchain.earlyAcquire = c.earlyAcquire = v),
+                        framesInFlight()),
                 group("input",
                         toggle("late_input_polling", "Late Input Polling", "Reads mouse and keyboard again right before each frame when an FPS limit is making the game wait. Needs the precise frame limiter.", c -> c.lateInputPolling, (c, v) -> c.lateInputPolling = v)),
                 group("world",
@@ -45,6 +51,45 @@ public final class PolydiumOptions implements ClientModInitializer, OptionStorag
                         toggle("render_block_outline", "Block Outline", "The outline around the block you're looking at.", c -> c.renderBlockOutline, (c, v) -> c.renderBlockOutline = v),
                         toggle("render_block_breaking", "Block Breaking", "The cracks on blocks being mined.", c -> c.renderBlockBreaking, (c, v) -> c.renderBlockBreaking = v),
                         toggle("render_hud", "HUD", "Hotbar, health, chat, crosshair, the F3 screen and the rest of the in-game overlay. Screens like the inventory still draw.", c -> c.renderHud, (c, v) -> c.renderHud = v))));
+    }
+
+    private enum GraphicsApi {
+        DEFAULT, OPENGL, VULKAN;
+
+        static GraphicsApi saved() {
+            return switch (EarlyVulkan.graphicsApi()) {
+                case "opengl" -> OPENGL;
+                case "vulkan" -> VULKAN;
+                default -> DEFAULT;
+            };
+        }
+    }
+
+    private static Option<GraphicsApi> graphicsApi() {
+        String tooltip = "Which graphics API to use for rendering. Leave as Default unless you have a specific need to change this!"
+                + "\n\nPrefer Vulkan: Experimental. Might reduce performance or cause instability on some systems.";
+        String reason = EarlyVulkan.unavailableReason();
+        if (reason != null) tooltip += "\n\n§cVulkan can't start on this device, so OpenGL is used: " + reason;
+        TextComponent[] names = {TextComponent.literal("Default"), TextComponent.literal("Prefer OpenGL"), TextComponent.literal("Prefer Vulkan")};
+        return OptionImpl.createBuilder(GraphicsApi.class, STORAGE)
+                .setId(OptionIdentifier.create("polydium", "graphics_api").cast())
+                .setName(TextComponent.literal("Graphics API"))
+                .setTooltip(TextComponent.literal(tooltip))
+                .setControl(o -> new CyclingControl<>(o, GraphicsApi.class, names))
+                .setFlags(OptionFlag.REQUIRES_GAME_RESTART)
+                .setBinding((c, v) -> EarlyVulkan.pick(v.name().toLowerCase(Locale.ROOT)), c -> GraphicsApi.saved())
+                .build();
+    }
+
+    private static Option<Integer> framesInFlight() {
+        return OptionImpl.createBuilder(int.class, STORAGE)
+                .setId(OptionIdentifier.create("polydium", "frames_in_flight").cast())
+                .setName(TextComponent.literal("Vulkan Frames In Flight"))
+                .setTooltip(TextComponent.literal("How many frames the CPU may queue ahead of the GPU on Vulkan. Higher can raise FPS at the cost of input latency. Applies after restarting the game."))
+                .setControl(o -> new SliderControl(o, 2, 4, 1, v -> TextComponent.literal(Integer.toString(v))))
+                .setFlags(OptionFlag.REQUIRES_GAME_RESTART)
+                .setBinding((c, v) -> c.framesInFlight = v, c -> Math.clamp(c.framesInFlight, 2, 4))
+                .build();
     }
 
     private static OptionGroup group(String path, Option<?>... options) {

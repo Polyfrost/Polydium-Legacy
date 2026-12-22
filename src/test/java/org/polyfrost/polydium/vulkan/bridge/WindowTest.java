@@ -1,33 +1,49 @@
 package org.polyfrost.polydium.vulkan.bridge;
 
+import java.io.IOException;
 import java.lang.reflect.Field;
+import java.lang.reflect.InvocationHandler;
+import java.lang.reflect.Modifier;
+import java.lang.reflect.Proxy;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.attribute.FileTime;
+import java.time.Duration;
+import java.time.Instant;
+import java.util.List;
+import net.fabricmc.loader.api.ModContainer;
+import net.fabricmc.loader.api.metadata.ModMetadata;
 import net.fabricmc.loader.impl.FabricLoaderImpl;
 import org.lwjgl.opengl.Display;
 import org.lwjgl.opengl.DisplayMode;
 import org.lwjgl.opengl.GL11;
-import org.polyfrost.polydium.PolydiumConfig;
+import org.lwjgl.system.Platform;
+import org.polyfrost.polydium.early.EarlyVulkan;
 import org.polyfrost.polydium.vulkan.vk.Gpus;
 import org.polyfrost.polydium.vulkan.vk.Vk;
 
-/** Opens a real window through Pylon and presents to it with and without vsync and after a resize. */
+/** Checks the choice of the graphics API, then opens a real window through Pylon and presents to it with and without vsync and after a resize. */
 public final class WindowTest {
+    private static Path game;
+
     public static void main(String[] args) throws Exception {
         gpus();
-        Path directory = Files.createTempDirectory("polydium");
-        for (String name : new String[]{"gameDir", "configDir"}) {
-            Field field = FabricLoaderImpl.class.getDeclaredField(name);
-            field.setAccessible(true);
-            field.set(FabricLoaderImpl.INSTANCE, directory);
-        }
+        decisions();
+        freshGame();
+        save("graphics-api", "vulkan");
+        // Keeps the prompt from looking into this user's own folders.
+        save("auto-vulkan", "checked");
+        if (!EarlyVulkan.startsOnVulkan()) throw new AssertionError(EarlyVulkan.unavailableReason());
+        expect("vulkan", "checked", false);
         VulkanSurface.install();
         Display.setDisplayMode(new DisplayMode(640, 360));
         Display.create();
-        if (PolydiumConfig.INSTANCE.vulkan) throw new AssertionError("The option has to stay off until a frame was shown");
+        expect("vulkan", "checked", true);
         System.out.println(GL11.glGetString(GL11.GL_RENDERER) + " | " + GL11.glGetString(GL11.GL_VERSION));
         frames(30);
-        if (!PolydiumConfig.INSTANCE.vulkan) throw new AssertionError("The option has to come back after the first frame");
+        EarlyVulkan.loadFinished(true);
+        expect("vulkan", "checked", false);
+        if (saved("vulkan-worked") == null) throw new AssertionError("vulkan-worked");
         Display.setVSyncEnabled(true);
         frames(30);
         Display.setVSyncEnabled(false);
@@ -48,14 +64,216 @@ public final class WindowTest {
         }
         // An Iris 5100 and a UHD 630 through MoltenVK, a GeForce through Dozen and through its own driver.
         if (!Gpus.broken(14, 0x8086, 0x0A2E) || Gpus.broken(14, 0x8086, 0x3E9B) || !Gpus.broken(23, 0x10DE, 0x2484) || Gpus.broken(4, 0x10DE, 0x2484)) throw new AssertionError("broken drivers");
-        Path devices = Files.createTempDirectory("pci");
-        for (String[] gpu : new String[][]{{"0", "0x8086", "0x3e9b"}, {"1", "0x10de", "0x1180"}}) {
-            Path path = Files.createDirectory(devices.resolve(gpu[2]));
-            Files.writeString(path.resolve("boot_vga"), gpu[0] + "\n");
-            Files.writeString(path.resolve("vendor"), gpu[1] + "\n");
-            Files.writeString(path.resolve("device"), gpu[2] + "\n");
+    }
+
+    private static void decisions() throws Exception {
+        // LWJGL has to see the real platform before the test hides an Apple one.
+        Platform.getArchitecture();
+        String arch = System.setProperty("os.arch", "test");
+        for (boolean eligible : new boolean[]{true, false}) {
+            System.setProperty("polydium.vulkanEligible", Boolean.toString(eligible));
+            decide(null, null, eligible, eligible ? "vulkan" : "opengl", eligible ? "" : "opengl");
+            // Only OpenGL that was selected for lack of a discrete GPU is decided again.
+            decide("opengl", "opengl", eligible, eligible ? "vulkan" : "opengl", eligible ? "" : "opengl");
+            decide("opengl", "checked", false, "opengl", "checked");
+            decide("opengl", null, false, "opengl", null);
+            decide("default", "opengl", false, "default", "opengl");
+            decide("default", "checked", false, "default", "checked");
+            decide("default", "vulkan-failed", false, "default", "vulkan-failed");
+            decide("vulkan", null, true, "vulkan", null);
+            decide("vulkan", "", true, "vulkan", "");
+            decide("vulkan", "checked", true, "vulkan", "checked");
         }
-        if (Gpus.discreteOnLinux(devices, 0x8086, 0x3E9B) == null || Gpus.discreteOnLinux(devices, 0x10DE, 0x1180) != null) throw new AssertionError("GPU that drives the screen");
+        System.clearProperty("polydium.vulkanEligible");
+
+        for (boolean discrete : new boolean[]{true, false}) {
+            freshGame();
+            save("discrete-gpu", Boolean.toString(discrete));
+            select(discrete, discrete ? "vulkan" : "opengl", discrete ? "" : "opengl");
+        }
+        // An old answer needs a new probe, which must not run after one that crashed.
+        freshGame();
+        save("discrete-gpu", "true");
+        Files.setLastModifiedTime(game.resolve("polydium/discrete-gpu"), FileTime.from(Instant.now().minus(Duration.ofDays(31))));
+        save("vulkan-probe", "");
+        select(false, "default", null);
+
+        System.setProperty("polydium.vulkanEligible", "true");
+        settle(null, false, true, "vulkan", "checked");
+        settle(null, true, false, "opengl", "vulkan-failed");
+        settle("no driver", false, false, "default", "vulkan-failed");
+        // The player's own choice stays, also on an integrated GPU.
+        freshGame();
+        save("graphics-api", "vulkan");
+        save("auto-vulkan", "checked");
+        if (!EarlyVulkan.settle(null, true) || EarlyVulkan.settle("no driver", true)) throw new AssertionError("picked Vulkan");
+        expect("vulkan", "checked", false);
+
+        crashes();
+        picksAndNotices();
+        packs();
+        System.clearProperty("polydium.vulkanEligible");
+        System.setProperty("os.arch", arch);
+    }
+
+    private static void crashes() throws Exception {
+        unfinishedStart();
+        select(false, "default", "vulkan-failed");
+        nextLaunch();
+        select(false, "default", "vulkan-failed");
+        EarlyVulkan.pick("vulkan");
+        nextLaunch();
+        select(true, "vulkan", "checked");
+
+        unfinishedStart();
+        save("vulkan-worked", "");
+        select(false, "vulkan", "checked");
+        nextLaunch();
+        select(true, "vulkan", "checked");
+        nextLaunch();
+        select(false, "default", "vulkan-failed");
+
+        unfinishedStart();
+        Files.writeString(game.resolve("hs_err_pid1.log"), "# There is insufficient memory for the Java Runtime Environment to continue.");
+        select(true, "vulkan", "checked");
+
+        StackTraceElement pump = new StackTraceElement("org.lwjgl.sdl.SDLEvents", "SDL_PollEvent", null, 0);
+        StackTraceElement renderer = new StackTraceElement("org.polyfrost.polydium.vulkan.vk.Vk", "check", null, 0);
+        StackTraceElement mod = new StackTraceElement("example.Mod", "init", null, 0);
+        crash(false, mod);
+        crash(false, mod, pump, renderer);
+        crash(true, renderer, pump);
+        crash(true, mod, renderer);
+    }
+
+    private static void crash(boolean unfinished, StackTraceElement... trace) throws Exception {
+        unfinishedStart();
+        Exception cause = new Exception();
+        cause.setStackTrace(trace);
+        Exception exception = new Exception(cause);
+        exception.setStackTrace(new StackTraceElement[0]);
+        EarlyVulkan.crashed(exception);
+        expect("vulkan", "checked", unfinished);
+    }
+
+    private static void picksAndNotices() throws Exception {
+        freshGame();
+        System.setProperty("polydium.vulkanEligible", "false");
+        select(false, "opengl", "opengl");
+        finish(false, null);
+        EarlyVulkan.pick("opengl");
+        System.setProperty("polydium.vulkanEligible", "true");
+        nextLaunch();
+        select(false, "opengl", "checked");
+        finish(false, null);
+        EarlyVulkan.pick("vulkan");
+        nextLaunch();
+        finish(true, null);
+        // The notice comes back until it was shown.
+        nextLaunch();
+        finish(false, "opengl");
+        nextLaunch();
+        finish(false, "opengl");
+        EarlyVulkan.switchShown();
+        nextLaunch();
+        finish(false, null);
+
+        // A first install has nothing to compare with, an existing one ran on OpenGL before.
+        freshGame();
+        select(true, "vulkan", "");
+        finish(true, null);
+        freshGame();
+        Files.writeString(game.resolve("options.txt"), "");
+        select(true, "vulkan", "");
+        finish(true, "vulkan");
+    }
+
+    private static void finish(boolean vulkan, String notice) {
+        EarlyVulkan.loadFinished(vulkan);
+        if (EarlyVulkan.switchedTo() != notice) throw new AssertionError("notice " + EarlyVulkan.switchedTo() + " instead of " + notice);
+    }
+
+    private static void packs() throws Exception {
+        for (String[] pack : new String[][]{{"yosbr", "yosbr/polydium/graphics-api"}, {"config_manager", "modpack_defaults/polydium/graphics-api"},
+            {"defaultoptions", "defaultoptions/extra/polydium/graphics-api"}}) {
+            freshGame();
+            Path file = game.resolve(pack[1]);
+            Files.createDirectories(file.getParent());
+            Files.writeString(file, "opengl\n");
+            InvocationHandler metadata = (proxy, method, args) -> method.getName().equals("getId") ? pack[0] : List.of();
+            Object mod = Proxy.newProxyInstance(WindowTest.class.getClassLoader(), new Class<?>[]{ModContainer.class}, (proxy, method, args) ->
+                Proxy.newProxyInstance(WindowTest.class.getClassLoader(), new Class<?>[]{ModMetadata.class}, metadata));
+            loaderField("mods", List.of(mod));
+            select(false, "opengl", null);
+        }
+        loaderField("mods", List.of());
+    }
+
+    private static void decide(String api, String marker, boolean vulkan, String newApi, String newMarker) throws Exception {
+        freshGame();
+        if (api != null) save("graphics-api", api);
+        if (marker != null) save("auto-vulkan", marker);
+        select(vulkan, newApi, newMarker);
+    }
+
+    private static void settle(String reason, boolean integrated, boolean vulkan, String api, String marker) throws Exception {
+        freshGame();
+        select(true, "vulkan", "");
+        if (EarlyVulkan.settle(reason, integrated) != vulkan) throw new AssertionError("settle " + reason + " " + integrated);
+        expect(api, marker, true);
+    }
+
+    private static void unfinishedStart() throws Exception {
+        freshGame();
+        save("graphics-api", "vulkan");
+        save("auto-vulkan", "checked");
+        save("vulkan-start", "");
+    }
+
+    private static void select(boolean vulkan, String api, String marker) {
+        if (EarlyVulkan.selectsVulkan() != vulkan) throw new AssertionError("starts on Vulkan: " + !vulkan);
+        expect(api, marker, vulkan);
+    }
+
+    private static void expect(String api, String marker, boolean started) {
+        String state = saved("graphics-api") + ", " + saved("auto-vulkan") + ", " + (saved("vulkan-start") != null);
+        String expected = (api.equals("default") && saved("graphics-api") == null ? null : api) + ", " + marker + ", " + started;
+        if (!state.equals(expected)) throw new AssertionError(state + " instead of " + expected);
+    }
+
+    private static void freshGame() throws Exception {
+        game = Files.createTempDirectory("polydium");
+        loaderField("gameDir", game);
+        loaderField("configDir", game);
+        nextLaunch();
+    }
+
+    private static void nextLaunch() throws Exception {
+        for (Field field : EarlyVulkan.class.getDeclaredFields()) {
+            if (Modifier.isFinal(field.getModifiers())) continue;
+            field.setAccessible(true);
+            field.set(null, field.getType() == boolean.class ? false : null);
+        }
+    }
+
+    private static void loaderField(String name, Object value) throws Exception {
+        Field field = FabricLoaderImpl.class.getDeclaredField(name);
+        field.setAccessible(true);
+        field.set(FabricLoaderImpl.INSTANCE, value);
+    }
+
+    private static void save(String name, String value) throws Exception {
+        Path file = game.resolve("polydium").resolve(name);
+        Files.createDirectories(file.getParent());
+        Files.writeString(file, value);
+    }
+
+    private static String saved(String name) {
+        try {
+            return Files.readString(game.resolve("polydium").resolve(name)).strip();
+        } catch (IOException e) {
+            return null;
+        }
     }
 
     private static void frames(int count) {

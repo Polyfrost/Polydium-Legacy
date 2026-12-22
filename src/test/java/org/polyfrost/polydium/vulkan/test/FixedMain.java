@@ -9,6 +9,7 @@ public final class FixedMain {
         Vk.init(0);
         FixedTests.matrices();
         FixedTests.attributeStack();
+        FixedTests.rasterKeys();
         FixedTests.getters();
         FixedTests.lists();
         FixedTests.immediate();

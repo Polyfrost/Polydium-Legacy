@@ -24,7 +24,8 @@ public final class PolydiumConfig {
 
     public static final PolydiumConfig INSTANCE = load();
 
-    public boolean vulkan = true;
+    public boolean earlyAcquire = true;
+    public int framesInFlight = 2;
     public boolean particleCollision = true;
     public boolean entityBlockCaching = true;
     public boolean hudCaching = true;

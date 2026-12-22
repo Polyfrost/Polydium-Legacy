@@ -37,6 +37,8 @@ public class PolydiumMixinPlugin implements IMixinConfigPlugin {
             case "tablist" -> config.tabListCaching;
             case "emptyparticles" -> config.skipEmptyParticles;
             case "guiscale" -> config.guiScaleCaching;
+            // Crash recovery and the prompt that offers Vulkan also have to work on OpenGL.
+            case "vulkan" -> vulkan || mixinClassName.endsWith(".MinecraftMixin");
             case "directrendering" -> argentumHasPrimitiveDirectRendering();
             default -> true;
         };
@@ -64,10 +66,8 @@ public class PolydiumMixinPlugin implements IMixinConfigPlugin {
     @Override
     public void onLoad(String mixinPackage) {
         MixinInternals.registerExtension(new OperationInliner("inline"));
-        if (PolydiumConfig.INSTANCE.vulkan) {
-            VulkanLauncher.install();
-            vulkan = VulkanLauncher.active();
-        }
+        VulkanLauncher.install();
+        vulkan = VulkanLauncher.active();
     }
 
     @Override

@@ -106,6 +106,7 @@ mapOf(
     "Scenes" to listOf("test.RedirectedMain", "org.polyfrost.polydium.vulkan.test.GlScenes"),
     "Fixed" to listOf("test.FixedMain", "draw"),
     "Textures" to listOf("test.textures.Main", "untimed"),
+    "Present" to listOf("test.RedirectedMain", "org.polyfrost.polydium.vulkan.vk.PresentTest"),
     "Window" to listOf("test.RedirectedMain", "org.polyfrost.polydium.vulkan.bridge.WindowTest"),
 ).forEach { (suite, command) ->
     val run = tasks.register<JavaExec>("vulkanTest$suite") {
@@ -115,7 +116,7 @@ mapOf(
         javaLauncher = javaToolchains.launcherFor(java.toolchain)
         jvmArgs("--enable-native-access=ALL-UNNAMED")
         systemProperty("polydium.vulkan.validation", true)
-        systemProperty("polydium.vulkan.software", true)
+        systemProperty("polydium.vulkan.legacyRenderPasses", providers.gradleProperty("legacyRenderPasses").isPresent)
         // Suites run in parallel and would load natives another one is still extracting.
         systemProperty("org.lwjgl.system.SharedLibraryExtractPath", temporaryDir.path)
         workingDir = temporaryDir

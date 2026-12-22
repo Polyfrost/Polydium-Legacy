@@ -45,6 +45,9 @@ public final class PixelFormats {
      */
     public record Format(int internal, int vk, int view, int base, int planes, boolean integer, int block,
                          int red, int green, int blue, int alpha, int depthBits, int stencilBits) {
+        int texelBits() {
+            return block != 0 ? block / 2 : red + green + blue + alpha + depthBits + stencilBits;
+        }
     }
 
     private static final HashMap<Integer, Format> CACHE = new HashMap<>();

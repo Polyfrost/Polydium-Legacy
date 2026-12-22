@@ -45,7 +45,8 @@
     "toggle.MinecraftMixin",
     "tick.EntityMixin",
     "tick.ArgentumWorldRendererMixin",
-    "tick.WorldMixin"
+    "tick.WorldMixin",
+    "vulkan.MinecraftMixin"
   ],
   "injectors": {
     "defaultRequire": 1

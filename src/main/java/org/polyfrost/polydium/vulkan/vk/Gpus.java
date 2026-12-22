@@ -1,15 +1,7 @@
 package org.polyfrost.polydium.vulkan.vk;
 
-import java.io.IOException;
-import java.nio.file.DirectoryStream;
-import java.nio.file.Files;
-import java.nio.file.Path;
 import java.util.Locale;
 import java.util.regex.Pattern;
-import org.lwjgl.system.MemoryStack;
-import org.lwjgl.system.Platform;
-import org.lwjgl.system.windows.DISPLAY_DEVICE;
-import org.lwjgl.system.windows.User32;
 import org.lwjgl.vulkan.VK12;
 import org.lwjgl.vulkan.VK14;
 
@@ -36,44 +28,7 @@ public final class Gpus {
         };
     }
 
-    /** The discrete GPU that OpenGL can use although Vulkan is left with the given integrated one, or null. */
-    static String fasterOnOpenGl(int vendor, int device, String skipped) {
-        return switch (Platform.get()) {
-            case WINDOWS -> skipped != null ? skipped : discreteOnWindows();
-            case LINUX -> discreteOnLinux(Path.of("/sys/bus/pci/devices"), vendor, device);
-            default -> null;
-        };
-    }
-
-    private static String discreteOnWindows() {
-        try (MemoryStack stack = MemoryStack.stackPush()) {
-            DISPLAY_DEVICE display = DISPLAY_DEVICE.calloc(stack);
-            for (int i = 0; User32.EnumDisplayDevices((CharSequence) null, i, display.cb(DISPLAY_DEVICE.SIZEOF), 0); i++) {
-                String name = display.DeviceStringString();
-                if (discrete(name)) return name;
-            }
-        }
-        return null;
-    }
-
-    /** OpenGL on Linux runs on the GPU that drives the screen, even next to a faster one. */
-    public static String discreteOnLinux(Path devices, int vendor, int device) {
-        try (DirectoryStream<Path> list = Files.newDirectoryStream(devices)) {
-            for (Path path : list) {
-                Path boot = path.resolve("boot_vga");
-                if (!Files.exists(boot) || !Files.readString(boot).strip().equals("1")) continue;
-                int bootVendor = Integer.decode(Files.readString(path.resolve("vendor")).strip());
-                int bootDevice = Integer.decode(Files.readString(path.resolve("device")).strip());
-                if ((bootVendor == AMD || bootVendor == NVIDIA) && (bootVendor != vendor || bootDevice != device)) {
-                    return "GPU " + Integer.toHexString(bootVendor) + ":" + Integer.toHexString(bootDevice);
-                }
-            }
-        } catch (IOException | NumberFormatException e) {
-            Vk.LOGGER.debug("Could not list the GPUs", e);
-        }
-        return null;
-    }
-
+    /** Whether a GPU of this name is a discrete one that runs the game faster with Vulkan. */
     public static boolean discrete(String name) {
         return DISCRETE.matcher(name.toLowerCase(Locale.ROOT).replaceAll("\\((tm|r)\\)", " ").replaceAll("\\s+", " ").strip()).find();
     }

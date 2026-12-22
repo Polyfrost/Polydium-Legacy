@@ -28,8 +28,9 @@ import org.polyfrost.polydium.vulkan.gl.Passes;
  * numbered by {@link #serial}, signalled on one timeline semaphore.
  */
 public final class Frames {
-    private static final int FRAMES_IN_FLIGHT = 2;
-    private static final long HANG_NANOS = 6_000_000_000L;
+    /** Set by the window before {@link Vk#init}. */
+    public static int inFlight = 2;
+    static final long HANG_NANOS = 6_000_000_000L;
 
     private static final class Slot {
         long pool;
@@ -37,6 +38,9 @@ public final class Frames {
         VkCommandBuffer upload;
         VkCommandBuffer present;
         long serial;
+        boolean uploads;
+        /** Semaphores around the present commands, 0 without them. */
+        long wait, signal;
         final ArrayList<Runnable> deferred = new ArrayList<>();
     }
 
@@ -50,9 +54,12 @@ public final class Frames {
 
     private static final ArrayDeque<Slot> PENDING = new ArrayDeque<>();
     private static final ArrayDeque<Slot> FREE = new ArrayDeque<>();
-    private static final long[] FRAME_SERIALS = new long[FRAMES_IN_FLIGHT];
+    private static final long[] FRAME_SERIALS = new long[4];
     private static int frameIndex;
     private static Slot slot;
+    /** The slot of the frame that {@link PresentThread} has. */
+    private static Slot handedOff;
+    private static final Runnable SUBMIT_AND_PRESENT = Frames::submitAndPresent;
     private static boolean uploadOpen;
     private static long timeline;
     private static long completed;
@@ -129,7 +136,7 @@ public final class Frames {
                 .srcAccessMask(KHRSynchronization2.VK_ACCESS_2_MEMORY_WRITE_BIT_KHR)
                 .dstStageMask(KHRSynchronization2.VK_PIPELINE_STAGE_2_ALL_COMMANDS_BIT_KHR)
                 .dstAccessMask(KHRSynchronization2.VK_ACCESS_2_MEMORY_READ_BIT_KHR | KHRSynchronization2.VK_ACCESS_2_MEMORY_WRITE_BIT_KHR);
-            KHRSynchronization2.vkCmdPipelineBarrier2KHR(buffer, VkDependencyInfo.calloc(stack).sType$Default().pMemoryBarriers(barrier));
+            VulkanSync.pipelineBarrier(buffer, VkDependencyInfo.calloc(stack).sType$Default().pMemoryBarriers(barrier));
         }
     }
 
@@ -140,39 +147,59 @@ public final class Frames {
 
     /**
      * As {@link #submit()}. With semaphores (0 = none) {@link #presentCmd} goes along, and only that one waits, so the GPU
-     * starts on the frame while the screen still shows the image.
+     * starts on the frame while the screen still shows the image. The present follows, both maybe on {@link PresentThread}.
      */
     static void submit(long wait, long signal) {
         Passes.end();
         GlQueries.suspend();
-        try (MemoryStack stack = MemoryStack.stackPush()) {
-            VkCommandBufferSubmitInfo.Buffer buffers = VkCommandBufferSubmitInfo.calloc(uploadOpen ? 2 : 1, stack);
-            if (uploadOpen) {
-                fullBarrier(slot.upload);
-                Vk.check(VK12.vkEndCommandBuffer(slot.upload), "end the upload commands");
-                buffers.get(0).sType$Default().commandBuffer(slot.upload);
-            }
-            Vk.check(VK12.vkEndCommandBuffer(cmd), "end the commands");
-            buffers.get(uploadOpen ? 1 : 0).sType$Default().commandBuffer(cmd);
-            VkSemaphoreSubmitInfo.Buffer signals = VkSemaphoreSubmitInfo.calloc(signal == 0 ? 1 : 2, stack);
-            signals.get(0).sType$Default().semaphore(timeline).value(serial).stageMask(KHRSynchronization2.VK_PIPELINE_STAGE_2_ALL_COMMANDS_BIT_KHR);
-            if (signal != 0) signals.get(1).sType$Default().semaphore(signal).stageMask(KHRSynchronization2.VK_PIPELINE_STAGE_2_ALL_COMMANDS_BIT_KHR);
-            VkSubmitInfo2.Buffer info = VkSubmitInfo2.calloc(wait == 0 ? 1 : 2, stack);
-            info.get(0).sType$Default().pCommandBufferInfos(buffers);
-            VkSubmitInfo2 last = info.get(info.capacity() - 1).sType$Default().pSignalSemaphoreInfos(signals);
-            if (wait != 0) {
-                Vk.check(VK12.vkEndCommandBuffer(slot.present), "end the present commands");
-                last.pCommandBufferInfos(VkCommandBufferSubmitInfo.calloc(1, stack).sType$Default().commandBuffer(slot.present));
-                last.pWaitSemaphoreInfos(VkSemaphoreSubmitInfo.calloc(1, stack).sType$Default().semaphore(wait)
-                    .stageMask(KHRSynchronization2.VK_PIPELINE_STAGE_2_ALL_TRANSFER_BIT_KHR));
-            }
-            Vk.check(KHRSynchronization2.vkQueueSubmit2KHR(Vk.queue, info, 0), "submit");
+        if (uploadOpen) {
+            fullBarrier(slot.upload);
+            Vk.check(VK12.vkEndCommandBuffer(slot.upload), "end the upload commands");
+        }
+        Vk.check(VK12.vkEndCommandBuffer(cmd), "end the commands");
+        slot.uploads = uploadOpen;
+        slot.wait = wait;
+        slot.signal = signal;
+        if (wait == 0) {
+            PresentThread.drain();
+            queue(slot);
+        } else {
+            Vk.check(VK12.vkEndCommandBuffer(slot.present), "end the present commands");
+            handedOff = slot;
+            PresentThread.handOff(SUBMIT_AND_PRESENT);
         }
         PENDING.add(slot);
         serial++;
         reclaim();
         begin();
         GlQueries.resume();
+    }
+
+    private static void submitAndPresent() {
+        queue(handedOff);
+        Swapchain.queuePresent();
+    }
+
+    /** Runs on the present thread for frames it got, so it reads nothing that the render thread changes meanwhile. */
+    private static void queue(Slot slot) {
+        try (MemoryStack stack = MemoryStack.stackPush()) {
+            VkCommandBufferSubmitInfo.Buffer buffers = VkCommandBufferSubmitInfo.calloc(slot.uploads ? 2 : 1, stack);
+            if (slot.uploads) buffers.get(0).sType$Default().commandBuffer(slot.upload);
+            buffers.get(slot.uploads ? 1 : 0).sType$Default().commandBuffer(slot.main);
+            VkSemaphoreSubmitInfo.Buffer signals = VkSemaphoreSubmitInfo.calloc(slot.signal == 0 ? 1 : 2, stack);
+            signals.get(0).sType$Default().semaphore(timeline).value(slot.serial).stageMask(KHRSynchronization2.VK_PIPELINE_STAGE_2_ALL_COMMANDS_BIT_KHR);
+            if (slot.signal != 0) signals.get(1).sType$Default().semaphore(slot.signal).stageMask(KHRSynchronization2.VK_PIPELINE_STAGE_2_ALL_COMMANDS_BIT_KHR);
+            VkSubmitInfo2.Buffer info = VkSubmitInfo2.calloc(slot.wait == 0 ? 1 : 2, stack);
+            info.get(0).sType$Default().pCommandBufferInfos(buffers);
+            VkSubmitInfo2 last = info.get(info.capacity() - 1).sType$Default().pSignalSemaphoreInfos(signals);
+            if (slot.wait != 0) {
+                last.pCommandBufferInfos(VkCommandBufferSubmitInfo.calloc(1, stack).sType$Default().commandBuffer(slot.present));
+                last.pWaitSemaphoreInfos(VkSemaphoreSubmitInfo.calloc(1, stack).sType$Default().semaphore(slot.wait)
+                    .stageMask(KHRSynchronization2.VK_PIPELINE_STAGE_2_ALL_TRANSFER_BIT_KHR));
+            }
+            VulkanHooks.beforeQueueSubmit(Vk.queue, info, stack);
+            Vk.check(VulkanSync.queueSubmit(Vk.queue, info, 0), "submit");
+        }
     }
 
     private static void reclaim() {
@@ -185,11 +212,16 @@ public final class Frames {
             Vk.check(VK12.vkResetCommandPool(Vk.device, finished.pool, 0), "reset a command pool");
             FREE.add(finished);
         }
+        BackgroundDestroyer.flush();
     }
 
     /** Highest serial the GPU has finished. Cheap; caches and polls the timeline semaphore. */
     public static long completed() {
-        if (completed < serial - 1) completed = finished();
+        if (completed < serial - 1) {
+            long done = finished();
+            // The GPU can be done before the call that submitted the work returns, which may still use what gets freed next.
+            completed = PresentThread.busy() ? Math.min(done, serial - 2) : done;
+        }
         return completed;
     }
 
@@ -206,6 +238,8 @@ public final class Frames {
     public static boolean waitFor(long target, long timeoutNanos) {
         if (target >= serial) submit();
         if (completed >= target) return true;
+        // The newest submission may not have reached the queue yet, and never does when the present thread failed.
+        if (target == serial - 1) PresentThread.drain();
         if (!await(target, timeoutNanos)) return false;
         completed = Math.max(completed, target);
         return true;
@@ -228,6 +262,13 @@ public final class Frames {
         }
     }
 
+    /** Waits until the queue is empty. Throws when the GPU hangs, as this wait has no limit. */
+    static void waitIdle() {
+        PresentThread.drain();
+        if (hung) throw new IllegalStateException("The GPU stopped answering");
+        VK12.vkQueueWaitIdle(Vk.queue);
+    }
+
     /** Runs {@code action} on the render thread once the submission being recorded has finished on the GPU. */
     public static void defer(Runnable action) {
         slot.deferred.add(action);
@@ -238,15 +279,21 @@ public final class Frames {
         if (Vk.surface == 0) submit();
         else Swapchain.present();
         FRAME_SERIALS[frameIndex] = serial - 1;
-        frameIndex = (frameIndex + 1) % FRAMES_IN_FLIGHT;
+        frameIndex = (frameIndex + 1) % inFlight;
+        long start = System.nanoTime();
         finish(FRAME_SERIALS[frameIndex]);
+        long now = System.nanoTime();
+        FramePath.recordGpuWait(now - start);
         reclaim();
+        FramePath.frameSubmitted(now);
+        Swapchain.acquireEarly();
     }
 
     static void destroy() {
         completed = serial;
         PENDING.add(slot);
         for (Slot pending : PENDING) for (Runnable action : new ArrayList<>(pending.deferred)) action.run();
+        BackgroundDestroyer.drain();
         FREE.addAll(PENDING);
         for (Slot free : FREE) VK12.vkDestroyCommandPool(Vk.device, free.pool, null);
         VK12.vkDestroySemaphore(Vk.device, timeline, null);

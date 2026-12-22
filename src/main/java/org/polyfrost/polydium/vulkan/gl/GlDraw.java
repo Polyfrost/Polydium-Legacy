@@ -60,6 +60,8 @@ public final class GlDraw {
     private static VkCommandBuffer recorded;
     private static long boundPipeline;
     private static int boundTopology;
+    /** Whether the bound pipeline is out of date, for drivers where only {@link #topology} can choose it. */
+    private static boolean pipelineStale;
     private static long boundIndexBuffer, boundIndexOffset;
     private static int boundIndexType;
     private static GlProgram pushedProgram;
@@ -597,13 +599,8 @@ public final class GlDraw {
         Passes.ensure();
         VkCommandBuffer cmd = Frames.cmd;
         dirty = GlState.dirty;
-        if ((dirty & (Dirty.PIPELINE | Dirty.FRAMEBUFFER)) != 0) {
-            long pipeline = Pipelines.get(program, layoutId, GlState.drawFramebuffer.formatId, topologyClass, Pipelines.packState(topologyClass));
-            if (pipeline != boundPipeline) {
-                boundPipeline = pipeline;
-                VK12.vkCmdBindPipeline(cmd, VK12.VK_PIPELINE_BIND_POINT_GRAPHICS, pipeline);
-            }
-        }
+        if (!Vk.extendedDynamicState) pipelineStale |= (dirty & (Dirty.PIPELINE | Dirty.FRAMEBUFFER | Dirty.RASTER)) != 0;
+        else if ((dirty & (Dirty.PIPELINE | Dirty.FRAMEBUFFER)) != 0) bindPipeline(cmd, 0);
         if (descriptorsChanged) pushDescriptors(cmd, program);
         for (int g = 0; g < groups; g++) {
             if (groupVk[g] == boundBuffers[g] && groupBase[g] == boundOffsets[g]) continue;
@@ -621,6 +618,13 @@ public final class GlDraw {
         if ((dirty & Dirty.BLEND_COLOR) != 0) VK12.vkCmdSetBlendConstants(cmd, GlState.blendColor);
         // The fixed block is written lazily, so its bit stays until a program that reads it is drawn with.
         GlState.dirty = program.usesFixed ? 0 : dirty & Dirty.FIXED;
+    }
+
+    private static void bindPipeline(VkCommandBuffer cmd, long raster) {
+        long pipeline = Pipelines.get(program, layoutId, GlState.drawFramebuffer.formatId, topologyClass, Pipelines.packState(topologyClass) | raster);
+        if (pipeline == boundPipeline) return;
+        boundPipeline = pipeline;
+        VK12.vkCmdBindPipeline(cmd, VK12.VK_PIPELINE_BIND_POINT_GRAPHICS, pipeline);
     }
 
     private static void pushConstants(VkCommandBuffer cmd, GlProgram program, int dirty) {
@@ -649,7 +653,7 @@ public final class GlDraw {
     private static void viewport(VkCommandBuffer cmd) {
         VIEWPORT.x(GlState.viewportX).y(GlState.viewportY).width(Math.max(1, GlState.viewportWidth)).height(Math.max(1, GlState.viewportHeight))
             .minDepth(GlState.depthNear).maxDepth(GlState.depthFar);
-        EXTExtendedDynamicState.vkCmdSetViewportWithCountEXT(cmd, VIEWPORT);
+        VK12.vkCmdSetViewport(cmd, 0, VIEWPORT);
         GlFramebuffer target = GlState.drawFramebuffer;
         int left = 0, bottom = 0, right = target.width, top = target.height;
         if (GlState.scissorTest) {
@@ -660,20 +664,40 @@ public final class GlDraw {
         }
         SCISSOR.offset().set(left, bottom);
         SCISSOR.extent().set(right - left, top - bottom);
-        EXTExtendedDynamicState.vkCmdSetScissorWithCountEXT(cmd, SCISSOR);
+        VK12.vkCmdSetScissor(cmd, 0, SCISSOR);
+    }
+
+    private static int cull() {
+        return variant == 2 || !GlState.cullFace ? 0 : GlState.cullMode == GL11C.GL_FRONT ? 1 : GlState.cullMode == GL11C.GL_BACK ? 2 : 3;
+    }
+
+    private static int front() {
+        return GlState.frontFace == GL11C.GL_CCW ? VK12.VK_FRONT_FACE_CLOCKWISE : VK12.VK_FRONT_FACE_COUNTER_CLOCKWISE;
+    }
+
+    /** A render pass has both planes of a depth stencil image, so a test on one that GL did not attach has to be turned off. */
+    private static boolean depthTest() {
+        return GlState.depthTest && (Vk.dynamicRendering || GlFramebuffers.formats(GlState.drawFramebuffer.formatId).depth() != 0);
+    }
+
+    private static boolean stencilTest() {
+        return GlState.stencilTest && (Vk.dynamicRendering || GlFramebuffers.formats(GlState.drawFramebuffer.formatId).stencil() != 0);
     }
 
     private static void raster(VkCommandBuffer cmd) {
-        int cull = variant == 2 || !GlState.cullFace ? 0 : GlState.cullMode == GL11C.GL_FRONT ? 1 : GlState.cullMode == GL11C.GL_BACK ? 2 : 3;
-        if (cull != cullMode) EXTExtendedDynamicState.vkCmdSetCullModeEXT(cmd, cullMode = cull);
-        int front = GlState.frontFace == GL11C.GL_CCW ? VK12.VK_FRONT_FACE_CLOCKWISE : VK12.VK_FRONT_FACE_COUNTER_CLOCKWISE;
-        if (front != frontFace) EXTExtendedDynamicState.vkCmdSetFrontFaceEXT(cmd, frontFace = front);
-        int depth = (GlState.depthTest ? 1 : 0) | (GlState.depthMask ? 2 : 0) | (GlState.depthFunc & 7) << 2;
-        if (depth != depthBits) {
-            depthBits = depth;
-            EXTExtendedDynamicState.vkCmdSetDepthTestEnableEXT(cmd, GlState.depthTest);
-            EXTExtendedDynamicState.vkCmdSetDepthWriteEnableEXT(cmd, GlState.depthMask);
-            EXTExtendedDynamicState.vkCmdSetDepthCompareOpEXT(cmd, GlState.depthFunc & 7);
+        if (Vk.extendedDynamicState) {
+            int cull = cull();
+            if (cull != cullMode) EXTExtendedDynamicState.vkCmdSetCullModeEXT(cmd, cullMode = cull);
+            int front = front();
+            if (front != frontFace) EXTExtendedDynamicState.vkCmdSetFrontFaceEXT(cmd, frontFace = front);
+            boolean depthTest = depthTest();
+            int depth = (depthTest ? 1 : 0) | (GlState.depthMask ? 2 : 0) | (GlState.depthFunc & 7) << 2;
+            if (depth != depthBits) {
+                depthBits = depth;
+                EXTExtendedDynamicState.vkCmdSetDepthTestEnableEXT(cmd, depthTest);
+                EXTExtendedDynamicState.vkCmdSetDepthWriteEnableEXT(cmd, GlState.depthMask);
+                EXTExtendedDynamicState.vkCmdSetDepthCompareOpEXT(cmd, GlState.depthFunc & 7);
+            }
         }
         boolean offset = GlState.polygonMode == GL11C.GL_LINE ? GlState.polygonOffsetLine : GlState.polygonOffsetFill;
         float units = offset ? GlState.polygonOffsetUnits : 0f;
@@ -681,23 +705,25 @@ public final class GlDraw {
         if (units != biasUnits || factor != biasFactor) VK12.vkCmdSetDepthBias(cmd, biasUnits = units, 0f, biasFactor = factor);
         float width = Vk.wideLines ? Math.clamp(GlState.lineWidth, 1f, Vk.maxLineWidth) : 1f;
         if (width != lineWidth) VK12.vkCmdSetLineWidth(cmd, lineWidth = width);
-        if (!GlState.stencilTest) {
+        if (!stencilTest()) {
             if (stencilBits != 0) {
                 if (stencilBits == -1) stencil(cmd);
-                EXTExtendedDynamicState.vkCmdSetStencilTestEnableEXT(cmd, false);
+                if (Vk.extendedDynamicState) EXTExtendedDynamicState.vkCmdSetStencilTestEnableEXT(cmd, false);
                 stencilBits = 0;
             }
             return;
         }
-        EXTExtendedDynamicState.vkCmdSetStencilTestEnableEXT(cmd, true);
+        if (Vk.extendedDynamicState) EXTExtendedDynamicState.vkCmdSetStencilTestEnableEXT(cmd, true);
         stencilBits = 1;
         stencil(cmd);
     }
 
     private static void stencil(VkCommandBuffer cmd) {
         int front = VK12.VK_STENCIL_FACE_FRONT_BIT, back = VK12.VK_STENCIL_FACE_BACK_BIT;
-        EXTExtendedDynamicState.vkCmdSetStencilOpEXT(cmd, front, stencilOp(GlState.stencilFail), stencilOp(GlState.stencilPass), stencilOp(GlState.stencilDepthFail), GlState.stencilFunc & 7);
-        EXTExtendedDynamicState.vkCmdSetStencilOpEXT(cmd, back, stencilOp(GlState.stencilBackFail), stencilOp(GlState.stencilBackPass), stencilOp(GlState.stencilBackDepthFail), GlState.stencilBackFunc & 7);
+        if (Vk.extendedDynamicState) {
+            EXTExtendedDynamicState.vkCmdSetStencilOpEXT(cmd, front, stencilOp(GlState.stencilFail), stencilOp(GlState.stencilPass), stencilOp(GlState.stencilDepthFail), GlState.stencilFunc & 7);
+            EXTExtendedDynamicState.vkCmdSetStencilOpEXT(cmd, back, stencilOp(GlState.stencilBackFail), stencilOp(GlState.stencilBackPass), stencilOp(GlState.stencilBackDepthFail), GlState.stencilBackFunc & 7);
+        }
         VK12.vkCmdSetStencilCompareMask(cmd, front, GlState.stencilMask);
         VK12.vkCmdSetStencilCompareMask(cmd, back, GlState.stencilBackMask);
         VK12.vkCmdSetStencilWriteMask(cmd, front, GlState.stencilWriteMask);
@@ -706,7 +732,7 @@ public final class GlDraw {
         VK12.vkCmdSetStencilReference(cmd, back, GlState.stencilBackRef);
     }
 
-    private static int stencilOp(int gl) {
+    static int stencilOp(int gl) {
         return switch (gl) {
             case GL11C.GL_ZERO -> 1;
             case GL11C.GL_REPLACE -> 2;
@@ -952,8 +978,13 @@ public final class GlDraw {
     }
 
     private static void topology(int topology) {
-        if (topology == boundTopology) return;
+        if (topology == boundTopology && !pipelineStale) return;
         boundTopology = topology;
+        if (!Vk.extendedDynamicState) {
+            pipelineStale = false;
+            bindPipeline(Frames.cmd, Pipelines.intern(Pipelines.packRaster(topology, cull(), front(), depthTest(), stencilTest())));
+            return;
+        }
         EXTExtendedDynamicState.vkCmdSetPrimitiveTopologyEXT(Frames.cmd, topology);
     }
 

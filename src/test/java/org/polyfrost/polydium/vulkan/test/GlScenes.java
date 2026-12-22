@@ -42,7 +42,7 @@ public final class GlScenes {
             scene("fbo", GlScenes::fbo); scene("depthTexture", GlScenes::depthTexture); scene("glsl120", GlScenes::glsl120); scene("fog", GlScenes::fog);
             scene("lighting", GlScenes::lighting); scene("lightmap", GlScenes::lightmap); scene("quadStrip", GlScenes::strips);
             scene("mapBuffer", GlScenes::mapBuffer); scene("copyTex", GlScenes::copyTex); scene("stencil", GlScenes::stencil);
-            scene("cull", GlScenes::cull); scene("lines", GlScenes::lines); scene("pushAttrib", GlScenes::pushAttrib);
+            scene("onePlane", GlScenes::onePlane); scene("cull", GlScenes::cull); scene("lines", GlScenes::lines); scene("pushAttrib", GlScenes::pushAttrib);
             scene("reuploadMidFrame", GlScenes::reupload);
             scene("wideLines", GlScenes::wideLines); scene("points", GlScenes::points); scene("flat", GlScenes::flat);
             scene("secondaryColor", GlScenes::secondaryColor); scene("phosphor", GlScenes::phosphor); scene("genericZero", GlScenes::genericZero); scene("timer", GlScenes::timer); scene("evaluator", GlScenes::evaluator); scene("restart", GlScenes::restart);
@@ -324,6 +324,21 @@ public final class GlScenes {
     static void stencil() {
         glEnable(GL_STENCIL_TEST); glStencilFunc(GL_ALWAYS, 1, 255); glStencilOp(GL_KEEP, GL_KEEP, GL_REPLACE); glColorMask(false, false, false, false); quad(0, 0, 32, 64); glColorMask(true, true, true, true);
         glStencilFunc(GL_EQUAL, 1, 255); glStencilOp(GL_KEEP, GL_KEEP, GL_KEEP); glColor3f(0, 1, 0); quad(0, 0, 64, 64); expect(10, 10, 0x00ff00); expect(50, 10, 0);
+    }
+
+    /** A depth stencil image attached for one plane only: the test on the other plane has to pass and leave it alone. */
+    static void onePlane() {
+        int color = tex(W, H, new int[W * H]), both = glGenRenderbuffers(), f = glGenFramebuffers();
+        glBindRenderbuffer(GL_RENDERBUFFER, both); glRenderbufferStorage(GL_RENDERBUFFER, GL_DEPTH24_STENCIL8, W, H);
+        glBindFramebuffer(GL_FRAMEBUFFER, f); glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, color, 0);
+        glFramebufferRenderbuffer(GL_FRAMEBUFFER, GL_DEPTH_STENCIL_ATTACHMENT, GL_RENDERBUFFER, both);
+        glClearDepth(0); glClearStencil(3); glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT | GL_STENCIL_BUFFER_BIT); glClearDepth(1); glClearStencil(0);
+        glEnable(GL_DEPTH_TEST); glEnable(GL_STENCIL_TEST); glStencilFunc(GL_EQUAL, 3, 255); glStencilOp(GL_KEEP, GL_KEEP, GL_KEEP);
+        glColor3f(1, 0, 0); quad(0, 0, 64, 64); expect(10, 10, 0);
+        glFramebufferRenderbuffer(GL_FRAMEBUFFER, GL_DEPTH_ATTACHMENT, GL_RENDERBUFFER, 0); quad(0, 0, 32, 64); expect(10, 10, 0xff0000); expect(50, 10, 0);
+        glFramebufferRenderbuffer(GL_FRAMEBUFFER, GL_STENCIL_ATTACHMENT, GL_RENDERBUFFER, 0); glFramebufferRenderbuffer(GL_FRAMEBUFFER, GL_DEPTH_ATTACHMENT, GL_RENDERBUFFER, both);
+        glStencilFunc(GL_NEVER, 0, 255); glDepthFunc(GL_ALWAYS); glColor3f(0, 1, 0); quad(32, 0, 64, 64); expect(50, 10, 0x00ff00); expect(10, 10, 0xff0000);
+        glStencilFunc(GL_ALWAYS, 0, 255); glBindFramebuffer(GL_FRAMEBUFFER, 0); glDeleteFramebuffers(f); glDeleteRenderbuffers(both); glDeleteTextures(color);
     }
 
     static void cull() {

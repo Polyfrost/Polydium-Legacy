@@ -1,0 +1,292 @@
+package org.polyfrost.polydium.vulkan.vk;
+
+import java.lang.reflect.Field;
+import java.lang.reflect.Method;
+import java.lang.reflect.Proxy;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.List;
+import java.util.concurrent.CountDownLatch;
+import net.fabricmc.loader.impl.FabricLoaderImpl;
+import org.lwjgl.opengl.Display;
+import org.lwjgl.opengl.DisplayMode;
+import org.lwjgl.opengl.GL11;
+import org.lwjgl.sdl.SDLVideo;
+import org.lwjgl.system.MemoryStack;
+import org.lwjgl.vulkan.KHRSurface;
+import org.lwjgl.vulkan.VkDevice;
+import org.lwjgl.vulkan.VkPresentInfoKHR;
+import org.lwjgl.vulkan.VkQueue;
+import org.lwjgl.vulkan.VkSubmitInfo2;
+import org.lwjgl.vulkan.VkSurfaceCapabilitiesKHR;
+import org.lwjgl.vulkan.VkSwapchainCreateInfoKHR;
+import org.polyfrost.polydium.api.PolydiumVulkanHooks;
+import org.polyfrost.polydium.vulkan.gl.GlState;
+import pl.tomgirl.pylon.window.DisplaySdl;
+import pl.tomgirl.pylon.window.GpuSurface;
+import pl.tomgirl.pylon.window.MainThread;
+
+/** Checks the choice between render and present thread, then presents through a swapchain on both of them. */
+public final class PresentTest {
+    private static long now;
+
+    public static void main(String[] args) throws Exception {
+        addHooks();
+        framePath();
+        presentThread();
+        Path directory = Files.createTempDirectory("polydium");
+        for (String name : new String[]{"gameDir", "configDir"}) set(name, directory);
+        window();
+        System.out.println("present ok");
+        System.exit(0);
+    }
+
+    private static int workerFrames(int frames, long workerNanos, long inlineNanos, double blocked) {
+        FramePath.reset();
+        now = 1;
+        int count = 0;
+        for (int i = 0; i < frames; i++) {
+            boolean worker = FramePath.beginFrame(true);
+            long frame = worker ? workerNanos : inlineNanos;
+            if (worker) count++;
+            FramePath.recordGpuWait(worker ? (long) (frame * blocked) : frame);
+            now += frame;
+            FramePath.frameSubmitted(now);
+        }
+        return count;
+    }
+
+    private static void framePath() {
+        int frames = 128 * 200;
+        check(workerFrames(frames, 330_000, 450_000, 0.5) > frames * 0.85, "a faster worker stays although it blocks");
+        check(workerFrames(frames, 500_000, 450_000, 0.5) < frames * 0.15, "a slower worker is not used");
+        check(workerFrames(frames, 30_000_000, 5_000_000, 0) <= 128 * 5, "a much slower worker is tried less and less");
+        check(workerFrames(frames, 330_000, 450_000, 0) >= 128 * 198, "a worker that does not block is kept without probing");
+        for (int i = 0; i < 128 * 40; i++) {
+            check(!FramePath.beginFrame(false), "frames that are not eligible stay on the render thread");
+            now += 300_000;
+            FramePath.frameSubmitted(now);
+        }
+    }
+
+    /** Lets FramePath see one window of frames on the render thread, after which it tries the present thread. */
+    private static void pickWorker() {
+        FramePath.reset();
+        long start = System.nanoTime();
+        for (int i = 0; i <= 128; i++) {
+            FramePath.beginFrame(true);
+            FramePath.frameSubmitted(start + i);
+        }
+        check(FramePath.beginFrame(true), "the present thread gets its turn");
+    }
+
+    private static void presentThread() throws Exception {
+        pickWorker();
+        Thread[] ran = new Thread[1];
+        PresentThread.handOff(() -> ran[0] = Thread.currentThread());
+        PresentThread.drain();
+        check(ran[0] != null && ran[0].getName().equals("Polydium Present") && ran[0].isDaemon() && ran[0].getPriority() == Thread.MAX_PRIORITY, "frames run on the present thread");
+
+        PresentThread.handOff(() -> { throw new IllegalArgumentException("lost"); });
+        boolean thrown = false;
+        try { PresentThread.drain(); } catch (IllegalArgumentException e) { thrown = true; }
+        check(thrown, "failures come back on the render thread");
+        PresentThread.drain();
+
+        CountDownLatch stuck = new CountDownLatch(1);
+        PresentThread.handOff(() -> {
+            try { stuck.await(); } catch (InterruptedException e) { throw new IllegalStateException(e); }
+        });
+        check(PresentThread.busy(), "a stuck frame is not done");
+        Frames.hung = true;
+        long start = System.nanoTime();
+        thrown = false;
+        try { PresentThread.drain(); } catch (IllegalStateException e) { thrown = true; }
+        check(thrown && System.nanoTime() - start < 1_000_000_000, "nothing waits for the present thread after a hang");
+        Frames.hung = false;
+        stuck.countDown();
+        PresentThread.stop();
+        check(!ran[0].isAlive(), "the thread ends");
+        HOOKS.handedOff = HOOKS.taken = 0;
+        FramePath.reset();
+    }
+
+    private static final class Hooks implements PolydiumVulkanHooks {
+        int inline, worker, handedOff, taken, discarded, created, destroyed, images, wide, high;
+        boolean allow = true, fail;
+
+        @Override public boolean allowPresentThread() { return allow; }
+        @Override public void frameHandedOff() { handedOff++; }
+        @Override public void presentingHandedOffFrame() {
+            taken++;
+            if (fail) throw new IllegalStateException("hook failed");
+        }
+        @Override public void beforeQueueSubmit(VkQueue queue, VkSubmitInfo2.Buffer submits, MemoryStack stack) {
+            if (submits.get(0).pCommandBufferInfos() == null) discarded++;
+        }
+        @Override public void afterPresent(VkQueue queue, VkPresentInfoKHR info, int result, MemoryStack stack) {
+            if (Thread.currentThread().getName().equals("Polydium Present")) worker++;
+            else inline++;
+        }
+        @Override public void beforeCreateSwapchain(VkDevice device, VkSwapchainCreateInfoKHR info, MemoryStack stack) {
+            images = info.minImageCount();
+            wide = info.imageExtent().width();
+            high = info.imageExtent().height();
+        }
+        @Override public void afterCreateSwapchain(VkDevice device, long swapchain, MemoryStack stack) { created++; }
+        @Override public void beforeDestroySwapchain(VkDevice device, long swapchain) { destroyed++; }
+    }
+
+    private static final Hooks HOOKS = new Hooks();
+
+    /** Registers the hooks the way the loader does for a mod's entrypoint. */
+    @SuppressWarnings("unchecked")
+    private static void addHooks() throws Exception {
+        Field field = FabricLoaderImpl.class.getDeclaredField("entrypointStorage");
+        field.setAccessible(true);
+        Object storage = field.get(FabricLoaderImpl.INSTANCE);
+        Method entries = storage.getClass().getDeclaredMethod("getOrCreateEntries", String.class);
+        entries.setAccessible(true);
+        Class<?> entry = Class.forName(storage.getClass().getName() + "$Entry");
+        ((List<Object>) entries.invoke(storage, PolydiumVulkanHooks.ENTRYPOINT)).add(Proxy.newProxyInstance(entry.getClassLoader(), new Class<?>[]{entry},
+            (proxy, method, arguments) -> method.getName().equals("getOrCreate") ? HOOKS : method.getName().equals("isOptional") ? false : null));
+    }
+
+    private static void window() throws Exception {
+        Class<?> surface = Class.forName("org.polyfrost.polydium.vulkan.bridge.VulkanSurface");
+        var constructor = surface.getDeclaredConstructor();
+        constructor.setAccessible(true);
+        DisplaySdl.instance().setSurface((GpuSurface) constructor.newInstance());
+        Display.setDisplayMode(new DisplayMode(640, 360));
+        Display.create();
+        MacPresenter.release();
+        MainThread.run(MacPresenter::detach);
+
+        frames(20);
+        check(HOOKS.inline == 20 && HOOKS.worker == 0 && HOOKS.handedOff == 20, "the first frames stay on the render thread: " + HOOKS.inline + ", " + HOOKS.worker + ", " + HOOKS.handedOff);
+        sized();
+        images(4);
+
+        pickWorker();
+        frames(40);
+        check(HOOKS.worker == 40 && HOOKS.taken == 40 && HOOKS.handedOff == 60, "the present thread presents " + HOOKS.worker);
+        for (int i = 0; i < 20; i++) {
+            draw(i);
+            // Submits in the middle of a frame while the last one may still be on the other thread.
+            if (i % 2 == 0) Frames.submit();
+            else GL11.glFinish();
+            Display.update();
+            if (i % 5 == 0) Frames.finish(Frames.serial - 1);
+        }
+        PresentThread.drain();
+        check(HOOKS.worker == 60, "submits in the middle of a frame");
+        HOOKS.allow = false;
+        frames(1);
+        check(HOOKS.worker == 60, "a mod can keep the frame on the render thread");
+        HOOKS.allow = true;
+
+        FramePath.reset();
+        frames(140);
+        check(HOOKS.worker > 60, "the present thread gets its turn without help");
+
+        FramePath.reset();
+        frames(3);
+        change("vsync change", 1, () -> Display.setVSyncEnabled(true));
+        images(3);
+        pickWorker();
+        int before = HOOKS.worker;
+        frames(3);
+        check(HOOKS.worker == before, "vsync never uses the present thread");
+        change("vsync off again", 0, () -> Display.setVSyncEnabled(false));
+        int wide = HOOKS.wide;
+        MainThread.run(() -> SDLVideo.SDL_SetWindowSize(DisplaySdl.instance().getHandle(), 800, 500));
+        int created;
+        do {
+            created = HOOKS.created;
+            frames(20);
+            check(created < 200, "the swapchain settles after a resize");
+        } while (HOOKS.created != created);
+        check(HOOKS.wide != wide, "the window has a new size");
+        sized();
+        change("resize", 1, Swapchain::resized);
+        change("release", 1, Swapchain::release);
+        int presented = HOOKS.inline;
+        change("minimise", 1, () -> {
+            // Display.update() would set the flag again from the real window.
+            Swapchain.minimized = true;
+            for (int i = 0; i < 3; i++) {
+                draw(i);
+                Frames.present();
+            }
+            PresentThread.drain();
+            check(HOOKS.inline == presented, "nothing is presented while minimised");
+            Swapchain.minimized = false;
+        });
+        Swapchain.earlyAcquire = false;
+        frames(2);
+        change("resize without early acquire", 0, Swapchain::resized);
+        Swapchain.earlyAcquire = true;
+
+        pickWorker();
+        frames(2);
+        HOOKS.fail = true;
+        boolean thrown = false;
+        try { frames(3); } catch (IllegalStateException e) { thrown = e.getMessage().equals("hook failed"); }
+        check(thrown, "a failed present reaches the render thread");
+        HOOKS.fail = false;
+        Display.destroy();
+        check(HOOKS.created == HOOKS.destroyed, "closing the window ends the swapchain");
+        check(Vk.validationErrors == 0, "validation errors " + Vk.validationErrors);
+    }
+
+    private interface Action {
+        void run() throws Exception;
+    }
+
+    /** Runs three frames after the action, which has to cost one swapchain and the given number of early images. */
+    private static void change(String name, int discards, Action action) throws Exception {
+        int discarded = HOOKS.discarded, created = HOOKS.created, destroyed = HOOKS.destroyed;
+        action.run();
+        frames(3);
+        check(HOOKS.discarded == discarded + discards, name + ": early images dropped " + (HOOKS.discarded - discarded));
+        check(HOOKS.created == created + 1 && HOOKS.destroyed == destroyed + 1, name + ": swapchains made " + (HOOKS.created - created));
+    }
+
+    private static void images(int wanted) {
+        try (MemoryStack stack = MemoryStack.stackPush()) {
+            VkSurfaceCapabilitiesKHR limits = VkSurfaceCapabilitiesKHR.malloc(stack);
+            Vk.check(KHRSurface.vkGetPhysicalDeviceSurfaceCapabilitiesKHR(Vk.physicalDevice, Vk.surface, limits), "read the surface limits");
+            int expected = Math.max(wanted, limits.minImageCount() + wanted - 3);
+            if (limits.maxImageCount() != 0) expected = Math.min(expected, limits.maxImageCount());
+            check(HOOKS.images == expected, "swapchain images: " + HOOKS.images + " instead of " + expected);
+        }
+    }
+
+    private static void sized() {
+        check(HOOKS.wide == GlState.defaultFramebuffer.width && HOOKS.high == GlState.defaultFramebuffer.height,
+            "the swapchain has the size of the game: " + HOOKS.wide + "x" + HOOKS.high + ", " + GlState.defaultFramebuffer.width + "x" + GlState.defaultFramebuffer.height);
+    }
+
+    private static void draw(int i) {
+        GL11.glClearColor((i & 31) / 31f, 0.5f, 0, 1);
+        GL11.glClear(GL11.GL_COLOR_BUFFER_BIT);
+    }
+
+    private static void frames(int count) {
+        for (int i = 0; i < count; i++) {
+            draw(i);
+            Display.update();
+        }
+        PresentThread.drain();
+    }
+
+    private static void set(String name, Object value) throws Exception {
+        Field field = FabricLoaderImpl.class.getDeclaredField(name);
+        field.setAccessible(true);
+        field.set(FabricLoaderImpl.INSTANCE, value);
+    }
+
+    private static void check(boolean condition, String what) {
+        if (!condition) throw new AssertionError(what);
+    }
+}

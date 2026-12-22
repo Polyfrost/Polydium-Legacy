@@ -19,6 +19,7 @@ import java.lang.reflect.Array;
 import java.lang.reflect.Field;
 import java.lang.reflect.Modifier;
 import java.util.ArrayDeque;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Random;
@@ -409,6 +410,41 @@ public final class FixedTests {
     private static float queried(int name) {
         GlGet.nglGetFloatv(name, OUT);
         return memGetFloat(OUT);
+    }
+
+    /** Every state that drivers without extended dynamic state bake has to give a key of its own. */
+    public static void rasterKeys() {
+        Runnable[] changes = {() -> {}, () -> GlState.depthMask = false, () -> GlState.depthFunc = GL11.GL_GREATER,
+            () -> GlState.stencilFail = GL11.GL_ZERO, () -> GlState.stencilPass = GL11.GL_ZERO, () -> GlState.stencilDepthFail = GL11.GL_ZERO, () -> GlState.stencilFunc = GL11.GL_LESS,
+            () -> GlState.stencilBackFail = GL11.GL_ZERO, () -> GlState.stencilBackPass = GL11.GL_ZERO, () -> GlState.stencilBackDepthFail = GL11.GL_ZERO, () -> GlState.stencilBackFunc = GL11.GL_LESS};
+        Set<Long> keys = new HashSet<>();
+        int count = 0;
+        for (int topology = 0; topology < 5; topology++) for (int cull = 0; cull < 4; cull++) for (int front = 0; front < 2; front++) for (int tests = 0; tests < 4; tests++) {
+            keys.add(Pipelines.intern(Pipelines.packRaster(topology, cull, front, (tests & 1) != 0, (tests & 2) != 0)));
+            count++;
+        }
+        for (Runnable change : changes) {
+            boolean mask = GlState.depthMask;
+            int[] old = {GlState.depthFunc, GlState.stencilFail, GlState.stencilPass, GlState.stencilDepthFail, GlState.stencilFunc,
+                GlState.stencilBackFail, GlState.stencilBackPass, GlState.stencilBackDepthFail, GlState.stencilBackFunc};
+            change.run();
+            long raster = Pipelines.packRaster(6, 0, 0, true, true), key = Pipelines.intern(raster);
+            check(key == Pipelines.intern(raster), "raster key is stable");
+            check((key & (255L << 41 | (1L << 41) - 1)) == 0, "raster key overlaps the blend state or point size");
+            keys.add(key);
+            count++;
+            GlState.depthMask = mask;
+            GlState.depthFunc = old[0];
+            GlState.stencilFail = old[1];
+            GlState.stencilPass = old[2];
+            GlState.stencilDepthFail = old[3];
+            GlState.stencilFunc = old[4];
+            GlState.stencilBackFail = old[5];
+            GlState.stencilBackPass = old[6];
+            GlState.stencilBackDepthFail = old[7];
+            GlState.stencilBackFunc = old[8];
+        }
+        check(keys.size() == count, "raster keys: " + keys.size() + " of " + count);
     }
 
     public static void getters() {

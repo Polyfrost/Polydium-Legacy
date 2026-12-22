@@ -239,7 +239,7 @@ public final class MacPresenter {
         synchronized (LOCK) {
             forget();
         }
-        VK12.vkQueueWaitIdle(Vk.queue);
+        Frames.waitIdle();
         // The layer retains the surface it shows, so the last frame stays up until the next one.
         for (int i = 0; i < SURFACES; i++) {
             if (images[i] != 0) VK12.vkDestroyImage(Vk.device, images[i], null);

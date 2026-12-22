@@ -39,6 +39,7 @@ import org.lwjgl.vulkan.VkSamplerCreateInfo;
 import org.polyfrost.polydium.vulkan.vk.Frames;
 import org.polyfrost.polydium.vulkan.vk.Memory;
 import org.polyfrost.polydium.vulkan.vk.Vk;
+import org.polyfrost.polydium.vulkan.vk.VulkanSync;
 
 /** Texture and sampler objects. */
 public final class GlTextures {
@@ -296,7 +297,7 @@ public final class GlTextures {
         PixelTransfer.flush(texture);
         long sampleView = texture.sampleView, attachmentView = texture.attachmentView;
         long[] others = texture.attachmentViews;
-        Frames.defer(() -> {
+        Memory.destroy(() -> {
             VK12.vkDestroyImageView(Vk.device, sampleView, null);
             VK12.vkDestroyImageView(Vk.device, attachmentView, null);
             if (others != null) for (long view : others) VK12.vkDestroyImageView(Vk.device, view, null);
@@ -355,7 +356,7 @@ public final class GlTextures {
         };
         if (texture.target == GL13C.GL_TEXTURE_CUBE_MAP) flags |= VK12.VK_IMAGE_CREATE_CUBE_COMPATIBLE_BIT;
         if (texture.target == GL12C.GL_TEXTURE_3D && renderable && SLICE_VIEWS) flags |= VK12.VK_IMAGE_CREATE_2D_ARRAY_COMPATIBLE_BIT;
-        Memory.createImage(type, texture.vkFormat, texture.width, texture.height, texture.depth, texture.layers, texture.levels, usage, flags);
+        Memory.createImage(type, texture.vkFormat, format.texelBits(), texture.width, texture.height, texture.depth, texture.layers, texture.levels, usage, flags);
         texture.image = Memory.handle;
         texture.allocation = Memory.allocation;
         texture.layout = VK12.VK_IMAGE_LAYOUT_GENERAL;
@@ -367,7 +368,7 @@ public final class GlTextures {
                 .newLayout(VK12.VK_IMAGE_LAYOUT_GENERAL)
                 .srcQueueFamilyIndex(VK12.VK_QUEUE_FAMILY_IGNORED).dstQueueFamilyIndex(VK12.VK_QUEUE_FAMILY_IGNORED).image(texture.image);
             barrier.subresourceRange().set(format.planes(), 0, texture.levels, 0, texture.layers);
-            KHRSynchronization2.vkCmdPipelineBarrier2KHR(Frames.uploadCmd(), VkDependencyInfo.calloc(stack).sType$Default().pImageMemoryBarriers(barrier));
+            VulkanSync.pipelineBarrier(Frames.uploadCmd(), VkDependencyInfo.calloc(stack).sType$Default().pImageMemoryBarriers(barrier));
         }
         // Block formats cannot be cleared; their contents stay undefined until uploaded.
         texture.pendingClear = format.block() == 0 ? format.planes() : 0;
@@ -516,7 +517,7 @@ public final class GlTextures {
     }
 
     private static void destroyView(long view) {
-        if (view != 0) Frames.defer(() -> VK12.vkDestroyImageView(Vk.device, view, null));
+        if (view != 0) Memory.destroy(() -> VK12.vkDestroyImageView(Vk.device, view, null));
     }
 
     /** Incomplete textures read as opaque black in shaders and switch texturing off in the fixed pipeline, which white does too. */

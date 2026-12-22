@@ -58,12 +58,14 @@ jobs:
           "VK_DRIVER_FILES=$($icd.FullName)" >> $env:GITHUB_ENV
           "JAVA_TOOL_OPTIONS=-Dorg.lwjgl.vulkan.libname=`"$loader`"" >> $env:GITHUB_ENV
       - if: runner.os == 'Linux'
-        run: xvfb-run -a ./gradlew vulkanTest --continue
+        run: |
+          xvfb-run -a ./gradlew vulkanTest --continue
+          xvfb-run -a ./gradlew vulkanTest --continue -PlegacyRenderPasses
       - if: runner.os == 'Windows'
         run: ./gradlew vulkanTest --continue
       # The virtual GPU of these runners draws nothing from index buffers in a Metal heap, but layers of 3D textures need heaps.
       - if: runner.os == 'macOS'
-        run: ./gradlew vulkanTestScenes vulkanTestFixed vulkanTestWindow --continue
+        run: ./gradlew vulkanTestScenes vulkanTestFixed vulkanTestWindow vulkanTestPresent --continue
         env:
           MVK_CONFIG_USE_MTLHEAP: 0
       - if: runner.os == 'macOS' && !cancelled()

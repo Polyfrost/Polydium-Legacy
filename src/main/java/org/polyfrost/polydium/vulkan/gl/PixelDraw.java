@@ -5,7 +5,6 @@ import java.nio.LongBuffer;
 import java.util.HashMap;
 import org.lwjgl.system.MemoryStack;
 import org.lwjgl.util.shaderc.Shaderc;
-import org.lwjgl.vulkan.KHRDynamicRendering;
 import org.lwjgl.vulkan.VK12;
 import org.lwjgl.vulkan.VkCommandBuffer;
 import org.lwjgl.vulkan.VkGraphicsPipelineCreateInfo;
@@ -17,7 +16,6 @@ import org.lwjgl.vulkan.VkPipelineInputAssemblyStateCreateInfo;
 import org.lwjgl.vulkan.VkPipelineLayoutCreateInfo;
 import org.lwjgl.vulkan.VkPipelineMultisampleStateCreateInfo;
 import org.lwjgl.vulkan.VkPipelineRasterizationStateCreateInfo;
-import org.lwjgl.vulkan.VkPipelineRenderingCreateInfoKHR;
 import org.lwjgl.vulkan.VkPipelineShaderStageCreateInfo;
 import org.lwjgl.vulkan.VkPipelineVertexInputStateCreateInfo;
 import org.lwjgl.vulkan.VkPipelineViewportStateCreateInfo;
@@ -48,7 +46,7 @@ final class PixelDraw {
     static void clear(int formatId, int outputs, int colorMask, int[] color, int stencilMask, int stencil, int x, int y, int width, int height) {
         int key = formatId << 13 | outputs << 5 | (outputs == 0 ? 0 : colorMask) << 1 | (stencilMask != 0 ? 1 : 0);
         Long pipeline = PIPELINES.get(key);
-        if (pipeline == null) PIPELINES.put(key, pipeline = create(GlFramebuffers.formats(formatId), outputs, colorMask, stencilMask != 0));
+        if (pipeline == null) PIPELINES.put(key, pipeline = create(formatId, outputs, colorMask, stencilMask != 0));
         VkCommandBuffer cmd = Frames.cmd;
         try (MemoryStack stack = MemoryStack.stackPush()) {
             VK12.vkCmdBindPipeline(cmd, VK12.VK_PIPELINE_BIND_POINT_GRAPHICS, pipeline);
@@ -65,7 +63,7 @@ final class PixelDraw {
         GlState.invalidate();
     }
 
-    private static long create(GlFramebuffers.Formats formats, int outputs, int colorMask, boolean stencil) {
+    private static long create(int formatId, int outputs, int colorMask, boolean stencil) {
         try (MemoryStack stack = MemoryStack.stackPush()) {
             LongBuffer out = stack.mallocLong(1);
             if (layout == 0) {
@@ -78,7 +76,7 @@ final class PixelDraw {
             VkPipelineShaderStageCreateInfo.Buffer stages = VkPipelineShaderStageCreateInfo.calloc(2, stack);
             stages.get(0).sType$Default().stage(VK12.VK_SHADER_STAGE_VERTEX_BIT).module(vertex).pName(stack.UTF8("main"));
             stages.get(1).sType$Default().stage(VK12.VK_SHADER_STAGE_FRAGMENT_BIT).module(fragment).pName(stack.UTF8("main"));
-            int colors = formats.color().length;
+            int colors = GlFramebuffers.formats(formatId).color().length;
             VkPipelineColorBlendAttachmentState.Buffer blends = VkPipelineColorBlendAttachmentState.calloc(colors, stack);
             for (int i = 0; i < colors; i++) if ((outputs >> i & 1) != 0) blends.get(i).colorWriteMask(colorMask);
             VkPipelineDepthStencilStateCreateInfo depthStencil = VkPipelineDepthStencilStateCreateInfo.calloc(stack).sType$Default().stencilTestEnable(stencil).maxDepthBounds(1f);
@@ -87,9 +85,6 @@ final class PixelDraw {
                     .compareOp(VK12.VK_COMPARE_OP_ALWAYS).compareMask(255);
             }
             VkGraphicsPipelineCreateInfo.Buffer info = VkGraphicsPipelineCreateInfo.calloc(1, stack).sType$Default()
-                .pNext(VkPipelineRenderingCreateInfoKHR.calloc(stack).sType(KHRDynamicRendering.VK_STRUCTURE_TYPE_PIPELINE_RENDERING_CREATE_INFO_KHR)
-                    .colorAttachmentCount(colors).pColorAttachmentFormats(stack.ints(formats.color()))
-                    .depthAttachmentFormat(formats.depth()).stencilAttachmentFormat(formats.stencil()))
                 .pStages(stages)
                 .pVertexInputState(VkPipelineVertexInputStateCreateInfo.calloc(stack).sType$Default())
                 .pInputAssemblyState(VkPipelineInputAssemblyStateCreateInfo.calloc(stack).sType$Default().topology(VK12.VK_PRIMITIVE_TOPOLOGY_TRIANGLE_LIST))
@@ -101,6 +96,7 @@ final class PixelDraw {
                 .pDynamicState(VkPipelineDynamicStateCreateInfo.calloc(stack).sType$Default().pDynamicStates(stack.ints(
                     VK12.VK_DYNAMIC_STATE_VIEWPORT, VK12.VK_DYNAMIC_STATE_SCISSOR, VK12.VK_DYNAMIC_STATE_STENCIL_WRITE_MASK, VK12.VK_DYNAMIC_STATE_STENCIL_REFERENCE)))
                 .layout(layout);
+            RenderPasses.describe(stack, info, formatId);
             Vk.check(VK12.vkCreateGraphicsPipelines(Vk.device, 0, info, null, out), "create a clear pipeline");
             VK12.vkDestroyShaderModule(Vk.device, fragment, null);
             return out.get(0);

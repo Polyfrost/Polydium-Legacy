@@ -6,7 +6,9 @@ import static org.lwjgl.system.MemoryUtil.memUTF8;
 import java.nio.IntBuffer;
 import java.nio.LongBuffer;
 import java.nio.file.Path;
+import java.util.ArrayList;
 import java.util.HashSet;
+import java.util.List;
 import java.util.Set;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
@@ -50,12 +52,14 @@ import org.lwjgl.vulkan.VkQueue;
 import org.lwjgl.vulkan.VkQueueFamilyProperties;
 import org.polyfrost.polydium.vulkan.gl.GlDraw;
 import org.polyfrost.polydium.vulkan.gl.GlPrograms;
+import org.polyfrost.polydium.vulkan.gl.RenderPasses;
 
 /** Instance, device and capabilities. Everything is set once by {@link #init}. */
 public final class Vk {
     public static final Logger LOGGER = LogManager.getLogger("Polydium Vulkan");
     public static final boolean VALIDATION = Boolean.getBoolean("polydium.vulkan.validation");
-    private static final boolean SOFTWARE = Boolean.getBoolean("polydium.vulkan.software");
+    /** Leaves out every extension that has a fallback, to test the fallbacks on hardware that would not need them. */
+    private static final boolean LEGACY = Boolean.getBoolean("polydium.vulkan.legacyRenderPasses");
 
     /** Where caches that survive a restart go, or null to keep none. */
     public static Path cacheDirectory;
@@ -71,6 +75,7 @@ public final class Vk {
     public static String deviceName = "", vendorName = "", driverInfo = "";
     public static int vendorId;
     public static boolean moltenVk, integrated, unifiedMemory;
+    public static boolean dynamicRendering, extendedDynamicState;
     public static boolean pushDescriptors, wideLines, logicOp, fillModeNonSolid, multiDraw, indirectDraws;
     public static boolean geometryShader, clipDistance, indexUint8, triangleFans, occlusionQueryPrecise, independentBlend, instanceDivisor;
     public static float maxLineWidth, maxPointSize, timestampPeriod, maxAnisotropy;
@@ -78,7 +83,9 @@ public final class Vk {
     /** Validation errors reported so far; the harness fails when this is not 0. */
     public static int validationErrors;
 
-    private static String skippedDiscrete;
+    /** Whether {@link #probe} found a discrete GPU that can run the renderer. */
+    public static boolean discreteGpu;
+
     private static long messenger;
     private static VkDebugUtilsMessengerCallbackEXT messengerCallback;
 
@@ -102,7 +109,8 @@ public final class Vk {
         }
         Ring.init();
         Frames.init();
-        LOGGER.info("Vulkan on {} ({})", deviceName, pushDescriptors ? "push descriptors" : "descriptor sets");
+        LOGGER.info("Vulkan on {} using {}, {} and {}", deviceName, dynamicRendering ? "dynamic rendering" : "render passes",
+            pushDescriptors ? "push descriptors" : "descriptor sets", VulkanSync.sync2 ? "synchronization2" : "legacy barriers");
     }
 
     private static void createInstance(MemoryStack stack, long window) {
@@ -164,51 +172,57 @@ public final class Vk {
         }
     }
 
+    /** Takes the first device that can run the renderer, or the first discrete one. */
     private static void pickDevice(MemoryStack stack) {
         IntBuffer count = stack.mallocInt(1);
         check(VK12.vkEnumeratePhysicalDevices(instance, count, null), "list devices");
         PointerBuffer handles = stack.mallocPointer(Math.max(1, count.get(0)));
         if (count.get(0) > 0) check(VK12.vkEnumeratePhysicalDevices(instance, count, handles), "list devices");
-        int bestScore = 0;
-        String rejected = "no Vulkan device";
+        boolean discrete = false;
+        List<String> reason = null;
+        VkPhysicalDeviceProperties properties = VkPhysicalDeviceProperties.malloc(stack);
         for (int i = 0; i < count.get(0); i++) {
             VkPhysicalDevice candidate = new VkPhysicalDevice(handles.get(i), instance);
-            VkPhysicalDeviceProperties properties = VkPhysicalDeviceProperties.malloc(stack);
             VK12.vkGetPhysicalDeviceProperties(candidate, properties);
-            String name = properties.deviceNameString();
-            Set<String> extensions = extensions(candidate);
-            String missing = null;
-            if (properties.apiVersion() < VK12.VK_API_VERSION_1_2) missing = "Vulkan 1.2";
-            if (properties.deviceType() == VK12.VK_PHYSICAL_DEVICE_TYPE_CPU && !SOFTWARE) missing = "a GPU";
-            for (String needed : new String[]{"VK_KHR_dynamic_rendering", "VK_KHR_synchronization2", "VK_EXT_extended_dynamic_state", "VK_KHR_swapchain"}) {
-                if (missing == null && !extensions.contains(needed)) missing = needed;
-            }
-            if (missing == null) {
-                VkPhysicalDeviceDriverProperties driver = VkPhysicalDeviceDriverProperties.calloc(stack).sType$Default();
-                VK12.vkGetPhysicalDeviceProperties2(candidate, VkPhysicalDeviceProperties2.calloc(stack).sType$Default().pNext(driver));
-                if (Gpus.broken(driver.driverID(), properties.vendorID(), properties.deviceID())) missing = "a working driver";
-            }
-            int family = missing == null ? graphicsFamily(stack, candidate) : -1;
-            if (missing == null && family < 0) missing = "a graphics queue that can present";
-            if (missing != null) {
-                rejected = name + " lacks " + missing;
-                LOGGER.info("Skipping {}", rejected);
-                if (properties.deviceType() == VK12.VK_PHYSICAL_DEVICE_TYPE_DISCRETE_GPU) skippedDiscrete = name;
+            List<String> missing = missing(candidate, properties);
+            if (!missing.isEmpty()) {
+                LOGGER.info("Skipping {}, missing capabilities: {}", properties.deviceNameString(), missing);
+                if (reason == null) reason = missing;
                 continue;
             }
-            int score = switch (properties.deviceType()) {
-                case VK12.VK_PHYSICAL_DEVICE_TYPE_DISCRETE_GPU -> 4;
-                case VK12.VK_PHYSICAL_DEVICE_TYPE_INTEGRATED_GPU -> 3;
-                case VK12.VK_PHYSICAL_DEVICE_TYPE_VIRTUAL_GPU -> 2;
-                default -> 1;
-            };
-            if (score > bestScore) {
-                bestScore = score;
+            discreteGpu |= Gpus.discrete(properties.deviceNameString());
+            boolean dedicated = properties.deviceType() == VK12.VK_PHYSICAL_DEVICE_TYPE_DISCRETE_GPU;
+            if (physicalDevice == null || dedicated && !discrete) {
                 physicalDevice = candidate;
-                queueFamily = family;
+                discrete = dedicated;
             }
         }
-        if (physicalDevice == null) throw new IllegalStateException("Vulkan unavailable: " + rejected);
+        if (physicalDevice == null) throw new IllegalStateException(reason == null ? "No Vulkan capable devices" : "Device missing capabilities: " + reason);
+        queueFamily = graphicsFamily(stack, physicalDevice);
+    }
+
+    /** Everything the renderer cannot work without that this device lacks. */
+    private static List<String> missing(VkPhysicalDevice candidate, VkPhysicalDeviceProperties properties) {
+        List<String> missing = new ArrayList<>();
+        try (MemoryStack stack = MemoryStack.stackPush()) {
+            boolean recent = properties.apiVersion() >= VK12.VK_API_VERSION_1_2;
+            if (recent) {
+                VkPhysicalDeviceVulkan11Features features11 = VkPhysicalDeviceVulkan11Features.calloc(stack).sType$Default();
+                VkPhysicalDeviceVulkan12Features features12 = VkPhysicalDeviceVulkan12Features.calloc(stack).sType$Default();
+                VK12.vkGetPhysicalDeviceFeatures2(candidate, VkPhysicalDeviceFeatures2.calloc(stack).sType$Default().pNext(features11).pNext(features12));
+                // gl_InstanceID leaves out the base instance, which shaders only learn through this.
+                if (!features11.shaderDrawParameters()) missing.add("shaderDrawParameters");
+                if (!features12.timelineSemaphore()) missing.add("timelineSemaphore");
+                if (!features12.hostQueryReset()) missing.add("hostQueryReset");
+                VkPhysicalDeviceDriverProperties driver = VkPhysicalDeviceDriverProperties.calloc(stack).sType$Default();
+                VK12.vkGetPhysicalDeviceProperties2(candidate, VkPhysicalDeviceProperties2.calloc(stack).sType$Default().pNext(driver));
+                if (Gpus.broken(driver.driverID(), properties.vendorID(), properties.deviceID())) missing.add("WORKING_DRIVER");
+            }
+            if (!extensions(candidate).contains("VK_KHR_swapchain")) missing.add("VK_KHR_swapchain");
+            if (graphicsFamily(stack, candidate) < 0) missing.add("COMBINED_GRAPHICS_PRESENT_QUEUE");
+            if (!recent) missing.add("VULKAN_CORE_1_2");
+        }
+        return missing;
     }
 
     private static int graphicsFamily(MemoryStack stack, VkPhysicalDevice candidate) {
@@ -257,7 +271,6 @@ public final class Vk {
         integrated = properties.deviceType() != VK12.VK_PHYSICAL_DEVICE_TYPE_DISCRETE_GPU;
         maxPointSize = limits.pointSizeRange(1);
         timestampPeriod = limits.timestampPeriod();
-        maxAnisotropy = limits.maxSamplerAnisotropy();
         minUniformAlignment = (int) limits.minUniformBufferOffsetAlignment();
         minTexelAlignment = (int) limits.minTexelBufferOffsetAlignment();
         minStorageAlignment = (int) limits.minStorageBufferOffsetAlignment();
@@ -272,8 +285,21 @@ public final class Vk {
         VkPhysicalDeviceSynchronization2FeaturesKHR sync2 = VkPhysicalDeviceSynchronization2FeaturesKHR.calloc(stack).sType$Default();
         VkPhysicalDeviceExtendedDynamicStateFeaturesEXT dynamic1 = VkPhysicalDeviceExtendedDynamicStateFeaturesEXT.calloc(stack).sType$Default();
         VkPhysicalDeviceFeatures2 features = VkPhysicalDeviceFeatures2.calloc(stack).sType$Default()
-            .pNext(features11).pNext(features12).pNext(rendering).pNext(sync2).pNext(dynamic1);
-        Set<String> enabled = new HashSet<>(Set.of("VK_KHR_dynamic_rendering", "VK_KHR_synchronization2", "VK_EXT_extended_dynamic_state"));
+            .pNext(features11).pNext(features12);
+        Set<String> enabled = new HashSet<>();
+        if (!LEGACY && available.contains("VK_KHR_dynamic_rendering")) {
+            enabled.add("VK_KHR_dynamic_rendering");
+            features.pNext(rendering);
+        }
+        if (!LEGACY && available.contains("VK_KHR_synchronization2")) {
+            enabled.add("VK_KHR_synchronization2");
+            features.pNext(sync2);
+        }
+        if (!LEGACY && available.contains("VK_EXT_extended_dynamic_state")) {
+            enabled.add("VK_EXT_extended_dynamic_state");
+            features.pNext(dynamic1);
+        }
+        if (!LEGACY && available.contains("VK_KHR_push_descriptor")) enabled.add("VK_KHR_push_descriptor");
         if (surface != 0) enabled.add("VK_KHR_swapchain");
         VkPhysicalDeviceVertexAttributeDivisorFeaturesEXT divisor = VkPhysicalDeviceVertexAttributeDivisorFeaturesEXT.calloc(stack).sType$Default();
         if (available.contains("VK_EXT_vertex_attribute_divisor")) {
@@ -296,19 +322,20 @@ public final class Vk {
             enabled.add("VK_KHR_portability_subset");
             features.pNext(portability);
         }
-        for (String optional : new String[]{"VK_KHR_push_descriptor", "VK_EXT_metal_objects", "VK_KHR_external_memory_win32", "VK_KHR_external_semaphore_win32"}) {
+        for (String optional : new String[]{"VK_EXT_metal_objects", "VK_KHR_external_memory_win32", "VK_KHR_external_semaphore_win32"}) {
             if (available.contains(optional)) enabled.add(optional);
         }
         // Mesa's Intel driver starts each push by copying the previous one, which it reads back from uncached GPU memory.
         pushDescriptors = enabled.contains("VK_KHR_push_descriptor") && driver.driverID() != VK12.VK_DRIVER_ID_INTEL_OPEN_SOURCE_MESA && !Boolean.getBoolean("polydium.vulkan.descriptorSets");
         VK12.vkGetPhysicalDeviceFeatures2(physicalDevice, features);
-        if (!rendering.dynamicRendering() || !sync2.synchronization2() || !dynamic1.extendedDynamicState() || !features12.timelineSemaphore()) {
-            throw new IllegalStateException("Vulkan unavailable: " + deviceName + " lacks a required feature");
-        }
+        dynamicRendering = rendering.dynamicRendering();
+        VulkanSync.sync2 = sync2.synchronization2();
+        extendedDynamicState = dynamic1.extendedDynamicState();
         VkPhysicalDeviceFeatures core = features.features();
         wideLines = core.wideLines();
         maxLineWidth = wideLines ? limits.lineWidthRange(1) : 1f;
         logicOp = core.logicOp();
+        maxAnisotropy = core.samplerAnisotropy() ? limits.maxSamplerAnisotropy() : 1f;
         fillModeNonSolid = core.fillModeNonSolid();
         multiDraw = multi.multiDraw();
         // Slow on Intel, and MoltenVK issues them one by one anyway.
@@ -330,6 +357,8 @@ public final class Vk {
             .queueFamilyIndex(queueFamily).pQueuePriorities(stack.floats(1f));
         VkDeviceCreateInfo info = VkDeviceCreateInfo.calloc(stack).sType$Default().pNext(features.address())
             .pQueueCreateInfos(queues).ppEnabledExtensionNames(strings(stack, enabled));
+        // The probe runs before mixins can apply, when loading classes of other mods would break them.
+        if (surface != 0) VulkanHooks.beforeCreateDevice(physicalDevice, info, stack);
         PointerBuffer handle = stack.mallocPointer(1);
         check(VK12.vkCreateDevice(physicalDevice, info, null, handle), "create the device");
         device = new VkDevice(handle.get(0), physicalDevice, info);
@@ -341,16 +370,18 @@ public final class Vk {
         VmaVulkanFunctions functions = VmaVulkanFunctions.calloc(stack).set(instance, device);
         PointerBuffer handle = stack.mallocPointer(1);
         check(Vma.vmaCreateAllocator(VmaAllocatorCreateInfo.calloc(stack).instance(instance).physicalDevice(physicalDevice).device(device)
-            .vulkanApiVersion(VK12.VK_API_VERSION_1_2).preferredLargeHeapBlockSize(64L << 20).pVulkanFunctions(functions), handle), "create the allocator");
+            .vulkanApiVersion(VK12.VK_API_VERSION_1_2).preferredLargeHeapBlockSize(VmaPolicy.BLOCK_BYTES).pVulkanFunctions(functions), handle), "create the allocator");
         vma = handle.get(0);
         Memory.init();
     }
 
     public static void destroy() {
         if (device == null) return;
+        Swapchain.drain();
         VK12.vkDeviceWaitIdle(device);
         GlDraw.destroy();
         GlPrograms.destroy();
+        RenderPasses.destroy();
         Swapchain.destroy();
         Frames.destroy();
         Ring.destroy();
@@ -367,6 +398,7 @@ public final class Vk {
      */
     public static void closeWindow() {
         if (device == null) return;
+        Swapchain.drain();
         VK12.vkDeviceWaitIdle(device);
         GlDraw.destroy();
         Swapchain.destroy();
@@ -415,22 +447,16 @@ public final class Vk {
         return out;
     }
 
-    /** Whether a device here can run the renderer. Logs the reason when not. */
-    public static boolean supported() {
+    /** Why no device here can run the renderer, or null when one can. */
+    public static String probe() {
         try (MemoryStack stack = MemoryStack.stackPush()) {
             createInstance(stack, 0);
             pickDevice(stack);
-            VkPhysicalDeviceProperties properties = VkPhysicalDeviceProperties.malloc(stack);
-            VK12.vkGetPhysicalDeviceProperties(physicalDevice, properties);
-            if (properties.deviceType() == VK12.VK_PHYSICAL_DEVICE_TYPE_INTEGRATED_GPU) {
-                String faster = Gpus.fasterOnOpenGl(properties.vendorID(), properties.deviceID(), skippedDiscrete);
-                if (faster != null) throw new IllegalStateException(faster + " has no usable Vulkan driver");
-            }
             createDevice(stack);
-            return true;
+            return null;
         } catch (RuntimeException | LinkageError e) {
-            LOGGER.warn("Staying on OpenGL: {}", e.toString());
-            return false;
+            LOGGER.warn("Vulkan can't start on this device", e);
+            return e.getMessage() == null ? e.toString() : e.getMessage();
         } finally {
             if (device != null) VK12.vkDestroyDevice(device, null);
             destroyInstance();

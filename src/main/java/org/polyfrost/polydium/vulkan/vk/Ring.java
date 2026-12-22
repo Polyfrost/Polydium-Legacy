@@ -45,7 +45,7 @@ public final class Ring {
 
     private static long allocSlow(long size) {
         if (size > BLOCK / 2) {
-            Memory.createBuffer(size, true, false);
+            Memory.createStreamBuffer(size);
             long mapped = Memory.mapped;
             buffer = Memory.handle;
             offset = 0;
@@ -59,14 +59,14 @@ public final class Ring {
     }
 
     private static void recycle(Block block) {
-        if (FREE.size() >= KEEP) Vma.vmaDestroyBuffer(Vk.vma, block.buffer, block.allocation);
+        if (FREE.size() >= KEEP) BackgroundDestroyer.add(() -> Vma.vmaDestroyBuffer(Vk.vma, block.buffer, block.allocation));
         else FREE.push(block);
     }
 
     private static void nextBlock() {
         Block next = FREE.poll();
         if (next == null) {
-            Memory.createBuffer(BLOCK, true, false);
+            Memory.createStreamBuffer(BLOCK);
             next = new Block(Memory.handle, Memory.allocation, Memory.mapped, BLOCK);
         }
         current = next;
