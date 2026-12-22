@@ -8,6 +8,7 @@ import java.net.IDN;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.ConnectScreen;
 import net.minecraft.client.network.ServerAddress;
+import org.jspecify.annotations.Nullable;
 import org.polyfrost.polydium.client.SrvLookup;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
@@ -26,11 +27,12 @@ public abstract class ConnectScreenMixin {
             method = "<init>(Lnet/minecraft/client/gui/screens/Screen;Lnet/minecraft/client/Minecraft;Lnet/minecraft/client/multiplayer/ServerData;)V",
             at = @At(value = "INVOKE", target = "Lnet/minecraft/client/network/ServerAddress;parse(Ljava/lang/String;)Lnet/minecraft/client/network/ServerAddress;")
     )
-    private ServerAddress polydium$deferSrv(String ip, Operation<ServerAddress> original, @Share("srvHost") LocalRef<String> srvHost) {
+    private ServerAddress polydium$deferSrv(String ip, Operation<ServerAddress> original, @Share("srvHost") LocalRef<@Nullable String> srvHost) {
         if (!SrvLookup.available()) {
             return original.call(ip);
         }
-        String[] deferred = new String[1];
+        @Nullable
+        String[] deferred = new @Nullable String[1];
         SrvLookup.DEFERRED.set(deferred);
         try {
             return original.call(ip);
@@ -44,7 +46,7 @@ public abstract class ConnectScreenMixin {
             method = "<init>(Lnet/minecraft/client/gui/screens/Screen;Lnet/minecraft/client/Minecraft;Lnet/minecraft/client/multiplayer/ServerData;)V",
             at = @At(value = "INVOKE", target = "Lnet/minecraft/client/gui/screens/ConnectScreen;connect(Ljava/lang/String;I)V")
     )
-    private void polydium$connectAfterSrv(ConnectScreen screen, String address, int port, Operation<Void> original, @Share("srvHost") LocalRef<String> srvHost) {
+    private void polydium$connectAfterSrv(ConnectScreen screen, String address, int port, Operation<Void> original, @Share("srvHost") LocalRef<@Nullable String> srvHost) {
         String host = srvHost.get();
         if (host == null) {
             original.call(screen, address, port);

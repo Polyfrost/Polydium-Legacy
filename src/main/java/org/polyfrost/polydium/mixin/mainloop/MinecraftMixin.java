@@ -9,6 +9,7 @@ import net.minecraft.client.renderer.GameRenderer;
 import net.minecraft.client.sounds.SoundManager;
 import net.minecraft.client.twitch.TwitchStream;
 import net.minecraft.world.entity.player.Player;
+import org.jspecify.annotations.Nullable;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
@@ -24,7 +25,7 @@ public abstract class MinecraftMixin {
     private long polydium$lastListenerUpdate = System.nanoTime() - LISTENER_INTERVAL_NANOS;
 
     @Unique
-    private LocalPlayer polydium$wallPlayer;
+    private @Nullable LocalPlayer polydium$wallPlayer;
 
     @Unique
     private int polydium$wallTick;
@@ -37,7 +38,7 @@ public abstract class MinecraftMixin {
 
     // Every update queues two commands and interrupts the sound thread.
     @WrapWithCondition(method = "runGame", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/sounds/SoundManager;updateListener(Lnet/minecraft/world/entity/player/Player;F)V"))
-    private boolean polydium$limitListenerUpdates(SoundManager soundManager, Player player, float tickDelta) {
+    private boolean polydium$limitListenerUpdates(SoundManager soundManager, @Nullable Player player, float tickDelta) {
         long now = System.nanoTime();
         if (now - this.polydium$lastListenerUpdate < LISTENER_INTERVAL_NANOS) return false;
         this.polydium$lastListenerUpdate = now;

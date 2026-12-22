@@ -14,6 +14,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.util.Mth;
 import net.minecraft.world.gen.WorldGeneratorType;
+import org.jspecify.annotations.Nullable;
 import org.polyfrost.polydium.client.ParticleCollisions;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
@@ -25,7 +26,7 @@ public abstract class EntityMixin {
     protected boolean inCobweb;
 
     @Unique
-    private ParticleCollisions.Memo polydium$memo;
+    private ParticleCollisions.@Nullable Memo polydium$memo;
 
     @Shadow
     protected abstract void checkBlockCollisions();
@@ -39,8 +40,10 @@ public abstract class EntityMixin {
             original.call(dx, dy, dz);
             return;
         }
-        if (this.polydium$memo == null) {
-            this.polydium$memo = new ParticleCollisions.Memo();
+        ParticleCollisions.Memo memo = this.polydium$memo;
+        if (memo == null) {
+            memo = new ParticleCollisions.Memo();
+            this.polydium$memo = memo;
         }
 
         if (this.inCobweb) {
@@ -55,7 +58,7 @@ public abstract class EntityMixin {
 
         double wantX = dx, wantY = dy, wantZ = dz;
         AABB shape = self.getBoundingBox();
-        List<AABB> boxes = ParticleCollisions.collect(self.world, self, shape.expanded(dx, dy, dz), this.polydium$memo);
+        List<AABB> boxes = ParticleCollisions.collect(self.world, self, shape.expanded(dx, dy, dz), memo);
         if (boxes == null) {
             shape = shape.moved(dx, dy, dz);
         } else {

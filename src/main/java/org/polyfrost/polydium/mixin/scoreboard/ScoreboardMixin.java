@@ -5,6 +5,7 @@ import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import net.minecraft.world.scores.Scoreboard;
 import net.minecraft.world.scores.Objective;
 import net.minecraft.scoreboard.ScoreboardScore;
+import org.jspecify.annotations.Nullable;
 import org.spongepowered.asm.mixin.Final;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
@@ -59,7 +60,7 @@ public abstract class ScoreboardMixin {
     }
 
     @Inject(method = "removeScore", at = @At("HEAD"))
-    private void polydium$unindexScore(String owner, Objective objective, CallbackInfo ci) {
+    private void polydium$unindexScore(String owner, @Nullable Objective objective, CallbackInfo ci) {
         if (objective == null) {
             Map<Objective, ScoreboardScore> owned = scores.get(owner);
             if (owned != null) {

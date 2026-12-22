@@ -4,6 +4,7 @@ import com.llamalad7.mixinextras.utils.MixinInternals;
 import java.io.IOException;
 import java.util.List;
 import java.util.Set;
+import org.jspecify.annotations.Nullable;
 import org.objectweb.asm.tree.ClassNode;
 import org.polyfrost.polydium.PolydiumConfig;
 import org.polyfrost.polydium.early.OperationInliner;
@@ -70,7 +71,7 @@ public class PolydiumMixinPlugin implements IMixinConfigPlugin {
     }
 
     @Override
-    public String getRefMapperConfig() {
+    public @Nullable String getRefMapperConfig() {
         return null;
     }
 
@@ -79,7 +80,7 @@ public class PolydiumMixinPlugin implements IMixinConfigPlugin {
     }
 
     @Override
-    public List<String> getMixins() {
+    public @Nullable List<String> getMixins() {
         return null;
     }
 

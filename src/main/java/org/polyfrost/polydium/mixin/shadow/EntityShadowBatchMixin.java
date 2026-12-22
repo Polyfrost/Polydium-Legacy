@@ -7,6 +7,7 @@ import it.unimi.dsi.fastutil.longs.Long2LongOpenHashMap;
 import it.unimi.dsi.fastutil.longs.Long2ReferenceOpenHashMap;
 import net.minecraft.client.Minecraft;
 import net.minecraft.world.level.Level;
+import org.jspecify.annotations.Nullable;
 import org.spongepowered.asm.mixin.Final;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
@@ -26,7 +27,7 @@ public abstract class EntityShadowBatchMixin {
     private Long2LongOpenHashMap light;
 
     @Unique
-    private Level polydium$cachedWorld;
+    private @Nullable Level polydium$cachedWorld;
 
     @Unique
     private long polydium$cachedTick;

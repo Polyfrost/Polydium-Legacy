@@ -1,5 +1,6 @@
 package org.polyfrost.polydium.early;
 
+import org.jspecify.annotations.Nullable;
 import org.objectweb.asm.Handle;
 import org.objectweb.asm.Opcodes;
 import org.objectweb.asm.Type;
@@ -64,7 +65,7 @@ public final class OperationInliner extends LateExtension {
                     return;
             }
         }
-        if (call == null)
+        if (call == null || opLoad == null)
             return;
 
         Call caller = uniqueCall(owner, handler);
@@ -155,7 +156,7 @@ public final class OperationInliner extends LateExtension {
     private record Call(MethodNode method, MethodInsnNode insn) {
     }
 
-    private static Call uniqueCall(ClassNode owner, MethodNode target) {
+    private static @Nullable Call uniqueCall(ClassNode owner, MethodNode target) {
         Call site = null;
         for (MethodNode method : owner.methods)
             for (AbstractInsnNode insn : method.instructions)
@@ -177,14 +178,14 @@ public final class OperationInliner extends LateExtension {
         return loads == 1;
     }
 
-    private static MethodInsnNode operationCall(VarInsnNode opLoad) {
+    private static @Nullable MethodInsnNode operationCall(VarInsnNode opLoad) {
         AbstractInsnNode insn = opLoad.getNext();
         while (insn != null && !(insn instanceof MethodInsnNode invoke && invoke.owner.equals(OPERATION)))
             insn = insn.getNext();
         return insn instanceof MethodInsnNode invoke && invoke.name.equals("call") && invoke.desc.equals(OPERATION_CALL_DESC) ? invoke : null;
     }
 
-    private static AbstractInsnNode arrayLoads(VarInsnNode opLoad, List<Type> types, InsnList out, Type[] params, boolean isStatic) {
+    private static @Nullable AbstractInsnNode arrayLoads(VarInsnNode opLoad, List<Type> types, InsnList out, Type[] params, boolean isStatic) {
         AbstractInsnNode insn = opLoad.getNext();
         if (intConst(insn) != types.size())
             return null;
@@ -217,7 +218,7 @@ public final class OperationInliner extends LateExtension {
         return insn;
     }
 
-    private static Type paramAt(Type[] params, boolean isStatic, int var) {
+    private static @Nullable Type paramAt(Type[] params, boolean isStatic, int var) {
         int slot = isStatic ? 0 : 1;
         for (Type param : params) {
             if (slot == var)
@@ -227,7 +228,7 @@ public final class OperationInliner extends LateExtension {
         return null;
     }
 
-    private static MethodInsnNode bridgeTarget(ClassNode owner, Handle handle) {
+    private static @Nullable MethodInsnNode bridgeTarget(ClassNode owner, Handle handle) {
         for (MethodNode method : owner.methods) {
             if (!method.name.equals(handle.getName()) || !method.desc.equals(handle.getDesc()))
                 continue;
@@ -247,7 +248,7 @@ public final class OperationInliner extends LateExtension {
         return null;
     }
 
-    private static int intConst(AbstractInsnNode insn) {
+    private static int intConst(@Nullable AbstractInsnNode insn) {
         if (insn == null)
             return -1;
         int opcode = insn.getOpcode();
