@@ -1,7 +1,5 @@
 package org.polyfrost.polydium.mixin.particle;
 
-import com.llamalad7.mixinextras.injector.wrapmethod.WrapMethod;
-import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import java.util.List;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.block.FenceBlock;
@@ -19,6 +17,9 @@ import org.polyfrost.polydium.client.ParticleCollisions;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.Unique;
+import org.spongepowered.asm.mixin.injection.At;
+import org.spongepowered.asm.mixin.injection.Inject;
+import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 @Mixin(Entity.class)
 public abstract class EntityMixin {
@@ -33,13 +34,18 @@ public abstract class EntityMixin {
 
     // world generator types are singletons
     @SuppressWarnings("ReferenceEquality")
-    @WrapMethod(method = "move")
-    private void polydium$inline$moveParticle(double dx, double dy, double dz, Operation<Void> original) {
+    @Inject(method = "move", at = @At("HEAD"), cancellable = true)
+    private void polydium$moveParticle(double dx, double dy, double dz, CallbackInfo ci) {
         Entity self = (Entity) (Object) this;
-        if (!(self instanceof Particle) || self.noClip || self.world.getGeneratorType() == WorldGeneratorType.DEBUG_ALL_BLOCK_STATES) {
-            original.call(dx, dy, dz);
-            return;
+        if (self instanceof Particle && !self.noClip && self.world.getGeneratorType() != WorldGeneratorType.DEBUG_ALL_BLOCK_STATES) {
+            this.polydium$collide(self, dx, dy, dz);
+            ci.cancel();
         }
+    }
+
+    // apart from the injector so that stays small enough to inline, which removes its CallbackInfo
+    @Unique
+    private void polydium$collide(Entity self, double dx, double dy, double dz) {
         ParticleCollisions.Memo memo = this.polydium$memo;
         if (memo == null) {
             memo = new ParticleCollisions.Memo();

@@ -23,6 +23,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- Fixed OverflowParticles' no-clip option not working
 - Fixed item physics (O-ItemPhysicLite) slowly using more memory with every dropped item
 
 ## [1.4.47] - 2026-12-21

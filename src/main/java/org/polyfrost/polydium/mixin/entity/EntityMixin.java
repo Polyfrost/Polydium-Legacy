@@ -11,6 +11,7 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.level.Level;
+import org.polyfrost.lint.annotations.AllowInjector;
 import org.polyfrost.polydium.client.BlockStamps;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
@@ -91,11 +92,13 @@ public abstract class EntityMixin {
         return value;
     }
 
+    @AllowInjector.OriginalCall(reason = "Hot, stores the original's result, and no known mod hooks this method")
     @WrapMethod(method = "isInLava")
     private boolean polydium$inline$cacheLava(Operation<Boolean> original) {
         return this.polydium$hit(LAVA) ? this.polydium$value(LAVA) : this.polydium$store(LAVA, original.call());
     }
 
+    @AllowInjector.OriginalCall(reason = "Hot, stores the original's result, and no known mod hooks this method")
     @WrapMethod(method = "isInWall")
     private boolean polydium$inline$cacheInWall(Operation<Boolean> original) {
         int bit = this.noClip || (Object) this instanceof Player ? 0 : WALL;
@@ -104,6 +107,7 @@ public abstract class EntityMixin {
 
     // materials are singletons
     @SuppressWarnings("ReferenceEquality")
+    @AllowInjector.OriginalCall(reason = "Hot, stores the original's result, and no known mod hooks this method")
     @WrapMethod(method = "isSubmergedIn")
     private boolean polydium$inline$cacheSubmerged(Material liquid, Operation<Boolean> original) {
         int bit = liquid != Material.WATER || (Object) this instanceof Player ? 0 : SUBMERGED;
@@ -115,6 +119,7 @@ public abstract class EntityMixin {
         return this.polydium$hit(FIRE) ? this.polydium$value(FIRE) : this.polydium$store(FIRE, original.call(world, bounds));
     }
 
+    @AllowInjector.OriginalCall(reason = "Hot, stores the original's result, and no known mod hooks this method")
     @WrapMethod(method = "checkWaterCollisions")
     private boolean polydium$inline$cacheDry(Operation<Boolean> original) {
         if (this.polydium$hit(NO_WATER)) {
@@ -128,6 +133,7 @@ public abstract class EntityMixin {
         return wet;
     }
 
+    @AllowInjector.OriginalCall(reason = "Hot, stores the original's result, and no known mod hooks this method")
     @WrapMethod(method = "checkBlockCollisions")
     private void polydium$inline$cacheNoContact(Operation<Void> original) {
         if (this.polydium$hit(NO_CONTACT)) {

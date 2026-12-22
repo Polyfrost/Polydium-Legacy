@@ -1,7 +1,5 @@
 package org.polyfrost.polydium.mixin.scoreboard;
 
-import com.llamalad7.mixinextras.injector.wrapmethod.WrapMethod;
-import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import net.minecraft.world.scores.Scoreboard;
 import net.minecraft.world.scores.Objective;
 import net.minecraft.scoreboard.ScoreboardScore;
@@ -38,12 +36,12 @@ public abstract class ScoreboardMixin {
 
     // an index entry is stale once its score object was replaced
     @SuppressWarnings("ReferenceEquality")
-    @WrapMethod(method = "getScores(Lnet/minecraft/world/scores/Objective;)Ljava/util/Collection;")
-    private Collection<ScoreboardScore> polydium$inline$indexedScores(Objective objective, Operation<Collection<ScoreboardScore>> original) {
+    @Inject(method = "getScores(Lnet/minecraft/world/scores/Objective;)Ljava/util/Collection;", at = @At("HEAD"), cancellable = true)
+    private void polydium$indexedScores(Objective objective, CallbackInfoReturnable<Collection<ScoreboardScore>> cir) {
         Map<String, ScoreboardScore> indexed = polydium$scoresByObjective.get(objective);
         if (indexed == null) {
             // getScore indexes every score it creates, so this vanilla scan over all owners only runs for empty objectives
-            return original.call(objective);
+            return;
         }
         List<ScoreboardScore> list = new ArrayList<>();
         for (Iterator<Map.Entry<String, ScoreboardScore>> it = indexed.entrySet().iterator(); it.hasNext();) {
@@ -56,7 +54,7 @@ public abstract class ScoreboardMixin {
             }
         }
         list.sort(ScoreboardScore.COMPARATOR);
-        return list;
+        cir.setReturnValue(list);
     }
 
     @Inject(method = "removeScore", at = @At("HEAD"))
