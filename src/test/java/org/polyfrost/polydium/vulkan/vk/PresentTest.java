@@ -3,6 +3,7 @@ package org.polyfrost.polydium.vulkan.vk;
 import java.lang.reflect.Field;
 import java.lang.reflect.Method;
 import java.lang.reflect.Proxy;
+import java.nio.IntBuffer;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
@@ -165,8 +166,65 @@ public final class PresentTest {
         frames(20);
         check(HOOKS.inline == 20 && HOOKS.worker == 0 && HOOKS.handedOff == 20, "the first frames stay on the render thread: " + HOOKS.inline + ", " + HOOKS.worker + ", " + HOOKS.handedOff);
         sized();
-        images(4);
+        // Some software drivers only present with vsync, which rules out the present thread and early images.
+        boolean uncapped = uncapped();
+        int early = uncapped ? 1 : 0;
+        images(uncapped ? 4 : 3);
+        if (uncapped) presentThreadFrames();
 
+        FramePath.reset();
+        frames(3);
+        change("vsync change", early, () -> Display.setVSyncEnabled(true));
+        images(3);
+        pickWorker();
+        int before = HOOKS.worker;
+        frames(3);
+        check(HOOKS.worker == before, "vsync never uses the present thread");
+        change("vsync off again", 0, () -> Display.setVSyncEnabled(false));
+        int wide = HOOKS.wide;
+        MainThread.run(() -> SDLVideo.SDL_SetWindowSize(DisplaySdl.instance().getHandle(), 800, 500));
+        int created;
+        do {
+            created = HOOKS.created;
+            frames(20);
+            check(created < 200, "the swapchain settles after a resize");
+        } while (HOOKS.created != created);
+        check(HOOKS.wide != wide, "the window has a new size");
+        sized();
+        change("resize", early, Swapchain::resized);
+        change("release", early, Swapchain::release);
+        int presented = HOOKS.inline;
+        change("minimise", early, () -> {
+            // Display.update() would set the flag again from the real window.
+            Swapchain.minimized = true;
+            for (int i = 0; i < 3; i++) {
+                draw(i);
+                Frames.present();
+            }
+            PresentThread.drain();
+            check(HOOKS.inline == presented, "nothing is presented while minimised");
+            Swapchain.minimized = false;
+        });
+        Swapchain.earlyAcquire = false;
+        frames(2);
+        change("resize without early acquire", 0, Swapchain::resized);
+        Swapchain.earlyAcquire = true;
+
+        if (uncapped) {
+            pickWorker();
+            frames(2);
+            HOOKS.fail = true;
+            boolean thrown = false;
+            try { frames(3); } catch (IllegalStateException e) { thrown = e.getMessage().equals("hook failed"); }
+            check(thrown, "a failed present reaches the render thread");
+            HOOKS.fail = false;
+        }
+        Display.destroy();
+        check(HOOKS.created == HOOKS.destroyed, "closing the window ends the swapchain");
+        check(Vk.validationErrors == 0, "validation errors " + Vk.validationErrors);
+    }
+
+    private static void presentThreadFrames() throws Exception {
         pickWorker();
         frames(40);
         check(HOOKS.worker == 40 && HOOKS.taken == 40 && HOOKS.handedOff == 60, "the present thread presents " + HOOKS.worker);
@@ -188,55 +246,19 @@ public final class PresentTest {
         FramePath.reset();
         frames(140);
         check(HOOKS.worker > 60, "the present thread gets its turn without help");
+    }
 
-        FramePath.reset();
-        frames(3);
-        change("vsync change", 1, () -> Display.setVSyncEnabled(true));
-        images(3);
-        pickWorker();
-        int before = HOOKS.worker;
-        frames(3);
-        check(HOOKS.worker == before, "vsync never uses the present thread");
-        change("vsync off again", 0, () -> Display.setVSyncEnabled(false));
-        int wide = HOOKS.wide;
-        MainThread.run(() -> SDLVideo.SDL_SetWindowSize(DisplaySdl.instance().getHandle(), 800, 500));
-        int created;
-        do {
-            created = HOOKS.created;
-            frames(20);
-            check(created < 200, "the swapchain settles after a resize");
-        } while (HOOKS.created != created);
-        check(HOOKS.wide != wide, "the window has a new size");
-        sized();
-        change("resize", 1, Swapchain::resized);
-        change("release", 1, Swapchain::release);
-        int presented = HOOKS.inline;
-        change("minimise", 1, () -> {
-            // Display.update() would set the flag again from the real window.
-            Swapchain.minimized = true;
-            for (int i = 0; i < 3; i++) {
-                draw(i);
-                Frames.present();
+    private static boolean uncapped() {
+        try (MemoryStack stack = MemoryStack.stackPush()) {
+            IntBuffer count = stack.mallocInt(1);
+            Vk.check(KHRSurface.vkGetPhysicalDeviceSurfacePresentModesKHR(Vk.physicalDevice, Vk.surface, count, null), "count present modes");
+            IntBuffer modes = stack.mallocInt(count.get(0));
+            Vk.check(KHRSurface.vkGetPhysicalDeviceSurfacePresentModesKHR(Vk.physicalDevice, Vk.surface, count, modes), "list present modes");
+            for (int i = 0; i < modes.capacity(); i++) {
+                if (modes.get(i) == KHRSurface.VK_PRESENT_MODE_IMMEDIATE_KHR || modes.get(i) == KHRSurface.VK_PRESENT_MODE_MAILBOX_KHR) return true;
             }
-            PresentThread.drain();
-            check(HOOKS.inline == presented, "nothing is presented while minimised");
-            Swapchain.minimized = false;
-        });
-        Swapchain.earlyAcquire = false;
-        frames(2);
-        change("resize without early acquire", 0, Swapchain::resized);
-        Swapchain.earlyAcquire = true;
-
-        pickWorker();
-        frames(2);
-        HOOKS.fail = true;
-        boolean thrown = false;
-        try { frames(3); } catch (IllegalStateException e) { thrown = e.getMessage().equals("hook failed"); }
-        check(thrown, "a failed present reaches the render thread");
-        HOOKS.fail = false;
-        Display.destroy();
-        check(HOOKS.created == HOOKS.destroyed, "closing the window ends the swapchain");
-        check(Vk.validationErrors == 0, "validation errors " + Vk.validationErrors);
+            return false;
+        }
     }
 
     private interface Action {

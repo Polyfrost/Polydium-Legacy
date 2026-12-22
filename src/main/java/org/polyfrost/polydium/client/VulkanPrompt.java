@@ -31,8 +31,8 @@ public final class VulkanPrompt {
 
     private static VulkanScreen switchNotice(boolean vulkan) {
         return new VulkanScreen(vulkan ? "Switched to Vulkan" : "Switched to OpenGL",
-            vulkan ? "The game switched from OpenGL to Vulkan, which usually gives higher FPS.\nIf something looks wrong, you can change the graphics API in Video Settings."
-                : "The game switched from Vulkan to OpenGL.\nYou can change the graphics API in Video Settings.",
+            vulkan ? "The game switched from OpenGL to Vulkan, which usually gives higher FPS.\nIf something looks wrong, you can change the graphics API in Video Settings → Polydium."
+                : "The game switched from Vulkan to OpenGL.\nYou can change the graphics API in Video Settings → Polydium.",
             320, vulkan ? "graphics_api_opengl" : "graphics_api_vulkan", 80, null,
             new Choice("OK", () -> {
             }));
