@@ -18,7 +18,7 @@ object Versions {
     val feather = "2"
     val fabric = "0.19.5"
     val netty = "4.2.18.Final"
-    val argentum = "1.0.2+3609b11"
+    val argentum = "1.1.0"
     val lwjgl = "3.4.3"
     val pylon = "0.3.2"
 }
@@ -36,8 +36,11 @@ ploceus {
 
 repositories {
     mavenCentral()
-    maven("https://maven.taumc.org/releases")
     maven("https://maven.cloverclient.com/releases")
+    exclusiveContent {
+        forRepository { maven("https://api.modrinth.com/maven") }
+        filter { includeGroup("maven.modrinth") }
+    }
     // Mojang's repository has these modules too, but not the natives for every platform.
     exclusiveContent {
         forRepository { mavenCentral() }
@@ -55,8 +58,11 @@ dependencies {
     mappings(ploceus.featherMappings(Versions.feather))
 
     modImplementation("net.fabricmc:fabric-loader:${Versions.fabric}")
-    modCompileOnly("dev.rdh:argentum:${Versions.argentum}") { isTransitive = false }
-    compileOnly("org.embeddedt.celeritas:celeritas-common:2.6.0-dev.2") { isTransitive = false }
+    val argentum = create("maven.modrinth:argentum:${Versions.argentum}")
+    modCompileOnly(argentum)
+    // Celeritas is only published inside Argentum's jar.
+    val argentumJar = configurations.detachedConfiguration(argentum)
+    compileOnly(zipTree(argentumJar.elements.map { it.single() }).matching { include("META-INF/jars/celeritas-common-*.jar") })
     compileOnly("org.joml:joml:1.10.8")
     testImplementation("org.joml:joml:1.10.8")
 
