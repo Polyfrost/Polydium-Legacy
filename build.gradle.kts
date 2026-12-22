@@ -58,6 +58,7 @@ dependencies {
     modCompileOnly("dev.rdh:argentum:${Versions.argentum}") { isTransitive = false }
     compileOnly("org.embeddedt.celeritas:celeritas-common:2.6.0-dev.2") { isTransitive = false }
     compileOnly("org.joml:joml:1.10.8")
+    testImplementation("org.joml:joml:1.10.8")
 
     modImplementation("pl.tomgirl:pylon:${Versions.pylon}") { isTransitive = false }
     listOf("vulkan", "vma", "shaderc").forEach { module ->
