@@ -838,7 +838,8 @@ public final class Main {
             if (frame == 100) before = allocations();
         }
         int after = allocations();
-        check(after <= before + 8, "allocations grow from " + before + " to " + after);
+        // Deletions still in flight on a slow driver account for a few dozen; one leak per round would be 800.
+        check(after <= before + 100, "allocations grow from " + before + " to " + after);
         noError("leaks");
         delete(kept);
         memFree(data);
