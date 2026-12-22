@@ -7,9 +7,11 @@ import static org.lwjgl.opengl.GL14.*;
 import static org.lwjgl.opengl.GL15.*;
 import static org.lwjgl.opengl.GL20.*;
 import static org.lwjgl.opengl.GL30.*;
+import static org.lwjgl.opengl.GL32.*;
 
 import java.nio.*;
 import org.lwjgl.BufferUtils;
+import org.lwjgl.PointerBuffer;
 import org.lwjgl.opengl.GL;
 import org.lwjgl.system.Configuration;
 import org.lwjgl.system.FunctionProvider;
@@ -36,7 +38,7 @@ public final class GlScenes {
             scene("clear", GlScenes::clear); scene("immediate", GlScenes::immediate); scene("matrix", GlScenes::matrix);
             scene("texture", GlScenes::texture); scene("subimage", GlScenes::subimage); scene("alphaTest", GlScenes::alphaTest);
             scene("blend", GlScenes::blend); scene("list", GlScenes::list); scene("clientArray", GlScenes::clientArray);
-            scene("vbo", GlScenes::vbo); scene("depth", GlScenes::depth); scene("scissor", GlScenes::scissor);
+            scene("vbo", GlScenes::vbo); scene("multiDraw", GlScenes::multiDraw); scene("depth", GlScenes::depth); scene("scissor", GlScenes::scissor);
             scene("fbo", GlScenes::fbo); scene("depthTexture", GlScenes::depthTexture); scene("glsl120", GlScenes::glsl120); scene("fog", GlScenes::fog);
             scene("lighting", GlScenes::lighting); scene("lightmap", GlScenes::lightmap); scene("quadStrip", GlScenes::strips);
             scene("mapBuffer", GlScenes::mapBuffer); scene("copyTex", GlScenes::copyTex); scene("stencil", GlScenes::stencil);
@@ -165,6 +167,24 @@ public final class GlScenes {
         glDrawArrays(GL_QUADS, 0, 4);
         glDisableClientState(GL_COLOR_ARRAY); glDisableClientState(GL_TEXTURE_COORD_ARRAY); glDisableClientState(GL_VERTEX_ARRAY);
         expect(10, 10, 0x00ff00); expect(50, 10, 0);
+    }
+
+    /** One quad per 4x2 block, more than fit into one Vulkan multi draw. Every seventh draw is empty. */
+    static void multiDraw() {
+        int columns = 32, rows = 64, draws = columns * rows;
+        ByteBuffer vertices = BufferUtils.createByteBuffer(draws * 96); IntBuffer counts = BufferUtils.createIntBuffer(draws), bases = BufferUtils.createIntBuffer(draws);
+        PointerBuffer offsets = BufferUtils.createPointerBuffer(draws);
+        for (int i = 0; i < draws; i++) {
+            int x = i % columns * 2, y = i / columns;
+            vertices.put(vertices(x, y, x + 2, y + 1, 0xff000000 | i % 256 << 8 | i / 256)); counts.put(i % 7 == 6 ? 0 : 6); bases.put(i * 4); offsets.put(i % 2 * 12L);
+        }
+        int v = glGenBuffers(), e = glGenBuffers(); glBindBuffer(GL_ARRAY_BUFFER, v); glBufferData(GL_ARRAY_BUFFER, vertices.flip(), GL_STATIC_DRAW);
+        glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, e); glBufferData(GL_ELEMENT_ARRAY_BUFFER, new short[]{0, 1, 2, 2, 3, 0, 1, 2, 3, 3, 0, 1}, GL_STATIC_DRAW);
+        glVertexPointer(3, GL_FLOAT, 24, 0L); glColorPointer(4, GL_UNSIGNED_BYTE, 24, 20L); glEnableClientState(GL_VERTEX_ARRAY); glEnableClientState(GL_COLOR_ARRAY);
+        glMultiDrawElementsBaseVertex(GL_TRIANGLES, counts.flip(), GL_UNSIGNED_SHORT, offsets.flip(), bases.flip());
+        glDisableClientState(GL_VERTEX_ARRAY); glDisableClientState(GL_COLOR_ARRAY); glBindBuffer(GL_ARRAY_BUFFER, 0); glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, 0);
+        for (int i : new int[]{0, 1, 6, 13, 1023, 1024, 1025, 1194, 1195, 2047}) expect(i % columns * 2 + 1, i / columns, i % 7 == 6 ? 0 : i / 256 << 16 | i % 256 << 8);
+        glDeleteBuffers(v); glDeleteBuffers(e);
     }
 
     static void vbo() {

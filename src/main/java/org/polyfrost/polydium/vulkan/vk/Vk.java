@@ -38,6 +38,7 @@ import org.lwjgl.vulkan.VkPhysicalDeviceFeatures;
 import org.lwjgl.vulkan.VkPhysicalDeviceFeatures2;
 import org.lwjgl.vulkan.VkPhysicalDeviceIndexTypeUint8FeaturesEXT;
 import org.lwjgl.vulkan.VkPhysicalDeviceLimits;
+import org.lwjgl.vulkan.VkPhysicalDeviceMultiDrawFeaturesEXT;
 import org.lwjgl.vulkan.VkPhysicalDevicePortabilitySubsetFeaturesKHR;
 import org.lwjgl.vulkan.VkPhysicalDeviceProperties;
 import org.lwjgl.vulkan.VkPhysicalDeviceProperties2;
@@ -70,7 +71,7 @@ public final class Vk {
     public static String deviceName = "", vendorName = "", driverInfo = "";
     public static int vendorId;
     public static boolean moltenVk, integrated, unifiedMemory;
-    public static boolean pushDescriptors, wideLines, logicOp, fillModeNonSolid, multiDrawIndirect, drawIndirectFirstInstance;
+    public static boolean pushDescriptors, wideLines, logicOp, fillModeNonSolid, multiDraw, multiDrawIndirect, drawIndirectFirstInstance;
     public static boolean geometryShader, clipDistance, indexUint8, triangleFans, occlusionQueryPrecise, independentBlend, instanceDivisor;
     public static float maxLineWidth, maxPointSize, timestampPeriod, maxAnisotropy;
     public static int minUniformAlignment, minTexelAlignment, minStorageAlignment, maxTextureSize, maxColorAttachments, maxVertexAttributes;
@@ -277,6 +278,11 @@ public final class Vk {
             enabled.add("VK_EXT_index_type_uint8");
             features.pNext(uint8);
         }
+        VkPhysicalDeviceMultiDrawFeaturesEXT multi = VkPhysicalDeviceMultiDrawFeaturesEXT.calloc(stack).sType$Default();
+        if (available.contains("VK_EXT_multi_draw")) {
+            enabled.add("VK_EXT_multi_draw");
+            features.pNext(multi);
+        }
         VkPhysicalDevicePortabilitySubsetFeaturesKHR portability = VkPhysicalDevicePortabilitySubsetFeaturesKHR.calloc(stack).sType$Default();
         moltenVk = available.contains("VK_KHR_portability_subset");
         if (moltenVk) {
@@ -297,6 +303,7 @@ public final class Vk {
         maxLineWidth = wideLines ? limits.lineWidthRange(1) : 1f;
         logicOp = core.logicOp();
         fillModeNonSolid = core.fillModeNonSolid();
+        multiDraw = multi.multiDraw();
         multiDrawIndirect = core.multiDrawIndirect();
         drawIndirectFirstInstance = core.drawIndirectFirstInstance();
         geometryShader = core.geometryShader();

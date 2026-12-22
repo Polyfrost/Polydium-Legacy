@@ -21,9 +21,11 @@ import org.lwjgl.opengl.GL14C;
 import org.lwjgl.opengl.GL30C;
 import org.lwjgl.vulkan.EXTExtendedDynamicState;
 import org.lwjgl.vulkan.EXTIndexTypeUint8;
+import org.lwjgl.vulkan.EXTMultiDraw;
 import org.lwjgl.vulkan.KHRPushDescriptor;
 import org.lwjgl.vulkan.VK12;
 import org.lwjgl.vulkan.VkCommandBuffer;
+import org.lwjgl.vulkan.VkMultiDrawIndexedInfoEXT;
 import org.lwjgl.vulkan.VkRect2D;
 import org.lwjgl.vulkan.VkViewport;
 import org.polyfrost.polydium.vulkan.shader.FixedFunction;
@@ -45,6 +47,9 @@ public final class GlDraw {
     private static final long PUSHED = nmemCalloc(MAX_DESCRIPTORS, DESCRIPTOR);
     private static final long BIND_BUFFERS = nmemCalloc(MAX_GROUPS, 8);
     private static final long BIND_OFFSETS = nmemCalloc(MAX_GROUPS, 8);
+    /** Smallest maxMultiDrawCount that Vulkan allows. */
+    private static final int MAX_MULTI = 1024;
+    private static final long MULTI = nmemCalloc(MAX_MULTI, VkMultiDrawIndexedInfoEXT.SIZEOF);
     private static final VkViewport.Buffer VIEWPORT = VkViewport.calloc(1);
     private static final VkRect2D.Buffer SCISSOR = VkRect2D.calloc(1);
 
@@ -248,12 +253,26 @@ public final class GlDraw {
         bindIndices(buffer.vkBuffer, buffer.offset, indexType(size));
         VkCommandBuffer cmd = Frames.cmd;
         int shift = Integer.numberOfTrailingZeros(size);
+        int queued = 0;
         for (int i = 0; i < drawCount; i++) {
             int count = memGetInt(counts + i * 4L);
             if (count <= 0) continue;
-            int base = baseVertices == 0 ? 0 : memGetInt(baseVertices + i * 4L);
-            VK12.vkCmdDrawIndexed(cmd, count, 1, (int) (memGetAddress(offsets + i * 8L) >>> shift), base + vertexOffset, 0);
+            int start = (int) (memGetAddress(offsets + i * 8L) >>> shift);
+            int base = (baseVertices == 0 ? 0 : memGetInt(baseVertices + i * 4L)) + vertexOffset;
+            if (!Vk.multiDraw) {
+                VK12.vkCmdDrawIndexed(cmd, count, 1, start, base, 0);
+                continue;
+            }
+            long at = MULTI + (long) queued * VkMultiDrawIndexedInfoEXT.SIZEOF;
+            memPutInt(at, start);
+            memPutInt(at + 4, count);
+            memPutInt(at + 8, base);
+            if (++queued == MAX_MULTI) {
+                EXTMultiDraw.nvkCmdDrawMultiIndexedEXT(cmd, queued, MULTI, 1, 0, VkMultiDrawIndexedInfoEXT.SIZEOF, 0);
+                queued = 0;
+            }
         }
+        if (queued > 0) EXTMultiDraw.nvkCmdDrawMultiIndexedEXT(cmd, queued, MULTI, 1, 0, VkMultiDrawIndexedInfoEXT.SIZEOF, 0);
     }
 
     /** Vulkan takes flat colors from a triangle's first vertex and GL from its last, so these need rotated indices. GL_POLYGON is the exception and stays wrong. */
