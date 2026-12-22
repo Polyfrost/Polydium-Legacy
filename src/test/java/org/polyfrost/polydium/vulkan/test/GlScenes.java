@@ -38,7 +38,7 @@ public final class GlScenes {
             scene("clear", GlScenes::clear); scene("immediate", GlScenes::immediate); scene("matrix", GlScenes::matrix);
             scene("texture", GlScenes::texture); scene("subimage", GlScenes::subimage); scene("alphaTest", GlScenes::alphaTest);
             scene("blend", GlScenes::blend); scene("list", GlScenes::list); scene("clientArray", GlScenes::clientArray);
-            scene("vbo", GlScenes::vbo); scene("multiDraw", GlScenes::multiDraw); scene("depth", GlScenes::depth); scene("scissor", GlScenes::scissor);
+            scene("vbo", GlScenes::vbo); scene("multiDraw", GlScenes::multiDraw); scene("indirectDraws", GlScenes::indirectDraws); scene("depth", GlScenes::depth); scene("scissor", GlScenes::scissor);
             scene("fbo", GlScenes::fbo); scene("depthTexture", GlScenes::depthTexture); scene("glsl120", GlScenes::glsl120); scene("fog", GlScenes::fog);
             scene("lighting", GlScenes::lighting); scene("lightmap", GlScenes::lightmap); scene("quadStrip", GlScenes::strips);
             scene("mapBuffer", GlScenes::mapBuffer); scene("copyTex", GlScenes::copyTex); scene("stencil", GlScenes::stencil);
@@ -48,6 +48,7 @@ public final class GlScenes {
             scene("secondaryColor", GlScenes::secondaryColor); scene("phosphor", GlScenes::phosphor); scene("genericZero", GlScenes::genericZero); scene("timer", GlScenes::timer); scene("evaluator", GlScenes::evaluator); scene("restart", GlScenes::restart);
             Frames.present();
         }
+        hang();
         System.out.println(checks + " checks, " + failures + " failed, validation errors " + Vk.validationErrors + ", missing " + Missing.SEEN);
         Vk.closeWindow();
         if (failures + Vk.validationErrors > 0) System.exit(1);
@@ -185,6 +186,24 @@ public final class GlScenes {
         glDisableClientState(GL_VERTEX_ARRAY); glDisableClientState(GL_COLOR_ARRAY); glBindBuffer(GL_ARRAY_BUFFER, 0); glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, 0);
         for (int i : new int[]{0, 1, 6, 13, 1023, 1024, 1025, 1194, 1195, 2047}) expect(i % columns * 2 + 1, i / columns, i % 7 == 6 ? 0 : i / 256 << 16 | i % 256 << 8);
         glDeleteBuffers(v); glDeleteBuffers(e);
+    }
+
+    /** The same draws as drivers without VK_EXT_multi_draw get them. */
+    static void indirectDraws() {
+        boolean multi = Vk.multiDraw, indirect = Vk.indirectDraws;
+        Vk.multiDraw = false;
+        try {
+            Vk.indirectDraws = true; multiDraw();
+            Vk.indirectDraws = false; multiDraw();
+        } finally { Vk.multiDraw = multi; Vk.indirectDraws = indirect; }
+    }
+
+    /** Waits for a submission that never gets sent, which looks like a GPU that stopped. */
+    static void hang() {
+        checks++;
+        try { Frames.finish(Frames.serial + 1); failures++; System.out.println("the wait for a stopped GPU came back"); }
+        catch (IllegalStateException e) { if (!Frames.hung) { failures++; System.out.println("hang was not noted: " + e); } }
+        Frames.hung = false;
     }
 
     static void vbo() {

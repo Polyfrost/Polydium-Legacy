@@ -71,13 +71,14 @@ public final class Vk {
     public static String deviceName = "", vendorName = "", driverInfo = "";
     public static int vendorId;
     public static boolean moltenVk, integrated, unifiedMemory;
-    public static boolean pushDescriptors, wideLines, logicOp, fillModeNonSolid, multiDraw, multiDrawIndirect, drawIndirectFirstInstance;
+    public static boolean pushDescriptors, wideLines, logicOp, fillModeNonSolid, multiDraw, indirectDraws;
     public static boolean geometryShader, clipDistance, indexUint8, triangleFans, occlusionQueryPrecise, independentBlend, instanceDivisor;
     public static float maxLineWidth, maxPointSize, timestampPeriod, maxAnisotropy;
     public static int minUniformAlignment, minTexelAlignment, minStorageAlignment, maxTextureSize, maxColorAttachments, maxVertexAttributes;
     /** Validation errors reported so far; the harness fails when this is not 0. */
     public static int validationErrors;
 
+    private static String skippedDiscrete;
     private static long messenger;
     private static VkDebugUtilsMessengerCallbackEXT messengerCallback;
 
@@ -182,11 +183,17 @@ public final class Vk {
             for (String needed : new String[]{"VK_KHR_dynamic_rendering", "VK_KHR_synchronization2", "VK_EXT_extended_dynamic_state", "VK_KHR_swapchain"}) {
                 if (missing == null && !extensions.contains(needed)) missing = needed;
             }
+            if (missing == null) {
+                VkPhysicalDeviceDriverProperties driver = VkPhysicalDeviceDriverProperties.calloc(stack).sType$Default();
+                VK12.vkGetPhysicalDeviceProperties2(candidate, VkPhysicalDeviceProperties2.calloc(stack).sType$Default().pNext(driver));
+                if (Gpus.broken(driver.driverID(), properties.vendorID(), properties.deviceID())) missing = "a working driver";
+            }
             int family = missing == null ? graphicsFamily(stack, candidate) : -1;
             if (missing == null && family < 0) missing = "a graphics queue that can present";
             if (missing != null) {
                 rejected = name + " lacks " + missing;
                 LOGGER.info("Skipping {}", rejected);
+                if (properties.deviceType() == VK12.VK_PHYSICAL_DEVICE_TYPE_DISCRETE_GPU) skippedDiscrete = name;
                 continue;
             }
             int score = switch (properties.deviceType()) {
@@ -304,8 +311,8 @@ public final class Vk {
         logicOp = core.logicOp();
         fillModeNonSolid = core.fillModeNonSolid();
         multiDraw = multi.multiDraw();
-        multiDrawIndirect = core.multiDrawIndirect();
-        drawIndirectFirstInstance = core.drawIndirectFirstInstance();
+        // Slow on Intel, and MoltenVK issues them one by one anyway.
+        indirectDraws = core.multiDrawIndirect() && vendorId != 0x8086 && !moltenVk;
         geometryShader = core.geometryShader();
         clipDistance = core.shaderClipDistance();
         occlusionQueryPrecise = core.occlusionQueryPrecise();
@@ -413,6 +420,12 @@ public final class Vk {
         try (MemoryStack stack = MemoryStack.stackPush()) {
             createInstance(stack, 0);
             pickDevice(stack);
+            VkPhysicalDeviceProperties properties = VkPhysicalDeviceProperties.malloc(stack);
+            VK12.vkGetPhysicalDeviceProperties(physicalDevice, properties);
+            if (properties.deviceType() == VK12.VK_PHYSICAL_DEVICE_TYPE_INTEGRATED_GPU) {
+                String faster = Gpus.fasterOnOpenGl(properties.vendorID(), properties.deviceID(), skippedDiscrete);
+                if (faster != null) throw new IllegalStateException(faster + " has no usable Vulkan driver");
+            }
             createDevice(stack);
             return true;
         } catch (RuntimeException | LinkageError e) {
