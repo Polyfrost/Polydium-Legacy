@@ -11,7 +11,10 @@
   "environment": "client",
   "entrypoints": {
     "client": [
-      "org.polyfrost.polydium.client.PolydiumOptions"
+      {
+        "adapter": "kotlin",
+        "value": "org.polyfrost.polydium.client.PolydiumOptions"
+      }
     ]
   },
   "accessWidener": "polydium.ct",
@@ -20,6 +23,7 @@
   ],
   "depends": {
     "argentum": "*",
+    "fabric-language-kotlin": "*",
     "fabricloader": ">=${loader_version}",
     "java": ">=25",
     "minecraft": "1.8.9"

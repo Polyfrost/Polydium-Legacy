@@ -14,6 +14,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - Raised the minimum Fabric Loader version to 0.19.5
+- Fabric Language Kotlin is now required
 - The world border costs much less when it is too far away to see
 - Post effects such as blur do less redundant work
 - The End sky is drawn in one go when no shader pack is on, and the vignette is skipped while it is invisible
