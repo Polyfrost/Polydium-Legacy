@@ -1,10 +1,15 @@
 package org.polyfrost.polydium.mixin.border;
 
+import com.llamalad7.mixinextras.injector.ModifyExpressionValue;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
+import java.util.function.BooleanSupplier;
+import net.fabricmc.loader.api.FabricLoader;
+import net.minecraft.client.render.platform.GlStateManager;
 import net.minecraft.client.render.world.WorldRenderer;
 import net.minecraft.entity.Entity;
 import net.minecraft.world.border.WorldBorder;
+import org.lwjgl.opengl.GL11;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
@@ -43,5 +48,19 @@ public abstract class WorldRendererMixin {
     private double polydium$maxZ(WorldBorder border, Operation<Double> original) {
         if (Double.isNaN(this.polydium$maxZ)) this.polydium$maxZ = original.call(border);
         return this.polydium$maxZ;
+    }
+
+    // An end this low leaves the wall loops empty. The color is read here because other mods can change it.
+    @ModifyExpressionValue(method = "renderWorldBorder", at = @At(value = "INVOKE", target = "Lnet/minecraft/util/math/MathHelper;ceil(D)I"), require = 2)
+    private int polydium$skipInvisibleWalls(int end) {
+        GlStateManager.Alpha test = GlStateManager.ALPHA_TEST;
+        boolean invisible = test.state.enabled && test.func == GL11.GL_GREATER && GlStateManager.COLOR.a <= test.ref;
+        return invisible && !polydium$shaderPackActive() ? Integer.MIN_VALUE : end;
+    }
+
+    // Shader packs can write their own alpha.
+    @Unique
+    private static boolean polydium$shaderPackActive() {
+        return FabricLoader.getInstance().getObjectShare().get("cera:shaders") instanceof BooleanSupplier active && active.getAsBoolean();
     }
 }

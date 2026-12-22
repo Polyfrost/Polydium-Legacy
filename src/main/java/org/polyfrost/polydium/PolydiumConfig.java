@@ -42,6 +42,11 @@ public final class PolydiumConfig {
     public boolean tabListCaching = true;
     public boolean skipEmptyParticles = true;
     public boolean guiScaleCaching = true;
+    public boolean postPassSavings = true;
+    public boolean endSkyBatching = true;
+    public boolean skipEmptyVignette = true;
+    public boolean soundReloadBackoff = true;
+    public boolean nameStripFastPath = true;
     public int lightmapRate = 20;
     public static final int FOG_COLOR_RATE_MAX = 240;
     public static final int WINDOW_CHECK_RATE_MAX = 60;
