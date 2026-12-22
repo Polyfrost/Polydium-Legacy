@@ -30,7 +30,7 @@ import org.polyfrost.polydium.vulkan.gl.Passes;
 public final class Frames {
     /** Set by the window before {@link Vk#init}. */
     public static int inFlight = 2;
-    static final long HANG_NANOS = 6_000_000_000L;
+    static final long HANG_NANOS = 5_000_000_000L;
 
     private static final class Slot {
         long pool;

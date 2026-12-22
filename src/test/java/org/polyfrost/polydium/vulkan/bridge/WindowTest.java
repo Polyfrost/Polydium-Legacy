@@ -19,6 +19,7 @@ import org.lwjgl.opengl.DisplayMode;
 import org.lwjgl.opengl.GL11;
 import org.lwjgl.system.Platform;
 import org.polyfrost.polydium.early.EarlyVulkan;
+import org.polyfrost.polydium.early.LunarGuard;
 import org.polyfrost.polydium.vulkan.vk.Gpus;
 import org.polyfrost.polydium.vulkan.vk.Vk;
 
@@ -110,6 +111,7 @@ public final class WindowTest {
         expect("vulkan", "checked", false);
 
         crashes();
+        switches();
         picksAndNotices();
         packs();
         System.clearProperty("polydium.vulkanEligible");
@@ -144,6 +146,55 @@ public final class WindowTest {
         crash(false, mod, pump, renderer);
         crash(true, renderer, pump);
         crash(true, mod, renderer);
+
+        String elsewhere = "java.lang.Exception: test\n\tat example.Mod.init(Mod.java:1)\n";
+        String rendering = "\tat org.polyfrost.polydium.vulkan.vk.Vk.check(Vk.java:1)\n";
+        report(true, "Initializing game", elsewhere);
+        report(true, "Initializing game", elsewhere + "\tat org.lwjgl.sdl.SDLEvents.SDL_PollEvent(SDLEvents.java:1)\n" + rendering);
+        report(false, "Initializing game", elsewhere + "Caused by: java.lang.Exception\n" + rendering);
+        report(false, "Initializing game", "java.lang.Exception: no frames\n");
+        report(false, "Rendering screen", elsewhere);
+        // A native crash after the report, and a report from before the start, say nothing.
+        writeReport("Initializing game", elsewhere);
+        Path nativeCrash = game.resolve("hs_err_pid1.log");
+        Files.writeString(nativeCrash, "SIGSEGV");
+        Files.setLastModifiedTime(nativeCrash, FileTime.from(Instant.now().plusSeconds(5)));
+        select(false, "default", "vulkan-failed");
+        Files.setLastModifiedTime(writeReport("Initializing game", elsewhere), FileTime.from(Instant.now().minusSeconds(60)));
+        select(false, "default", "vulkan-failed");
+    }
+
+    private static void report(boolean vulkan, String description, String trace) throws Exception {
+        writeReport(description, trace);
+        select(vulkan, vulkan ? "vulkan" : "default", vulkan ? "checked" : "vulkan-failed");
+    }
+
+    private static Path writeReport(String description, String trace) throws Exception {
+        unfinishedStart();
+        Path report = Files.createDirectories(game.resolve("crash-reports")).resolve("crash-2026-01-01_00.00.00-client.txt");
+        return Files.writeString(report, "---- Minecraft Crash Report ----\n\nDescription: " + description + "\n\n" + trace
+            + "\nA detailed walkthrough of the error, its code path and all known details is as follows:\n" + "\tat org.polyfrost.polydium.vulkan.vk.Vk.init(Vk.java:1)\n");
+    }
+
+    private static void switches() throws Exception {
+        freshGame();
+        save("graphics-api", "vulkan");
+        System.setProperty("polydium.disable", "Other, VulkanBackendList");
+        select(false, "vulkan", null);
+        System.setProperty("polydium.disable", "AutoVulkan");
+        freshGame();
+        select(false, "default", null);
+        System.clearProperty("polydium.disable");
+        if (EarlyVulkan.disabled("AutoVulkan")) throw new AssertionError("disabled without the property");
+
+        LunarGuard.check();
+        System.setProperty("lunar.test", "");
+        try {
+            LunarGuard.check();
+            throw new AssertionError("Lunar is not found");
+        } catch (IllegalStateException expected) {
+            System.clearProperty("lunar.test");
+        }
     }
 
     private static void crash(boolean unfinished, StackTraceElement... trace) throws Exception {

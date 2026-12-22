@@ -14,10 +14,13 @@ import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.HashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Set;
+import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
@@ -41,6 +44,8 @@ public final class EarlyVulkan {
     // FAILED: a Vulkan start failed, not tried again until the player picks Vulkan.
     private static final String PENDING = "", OPENGL = "opengl", CHECKED = "checked", FAILED = "vulkan-failed";
 
+    private static final Pattern STACK_FRAME = Pattern.compile("^\\s+at (?:\\S*//)?([\\w.$]+)\\.[\\w$<>]+\\(");
+
     private static String api;
     private static boolean probed;
     private static String unavailableReason;
@@ -53,6 +58,15 @@ public final class EarlyVulkan {
     private static String switchedTo;
 
     private EarlyVulkan() {
+    }
+
+    /** Whether {@code -Dpolydium.disable}, a comma separated list of parts of names, turns this feature or mixin off. */
+    public static boolean disabled(String name) {
+        for (String part : System.getProperty("polydium.disable", "").split(",")) {
+            part = part.strip();
+            if (!part.isEmpty() && (name.contains(part) || part.contains(name))) return true;
+        }
+        return false;
     }
 
     /** Whether this launch renders through Vulkan. Called once, before a GL class loads. */
@@ -78,8 +92,9 @@ public final class EarlyVulkan {
         } catch (IOException | RuntimeException e) {
             LOGGER.warn("Could not choose a graphics API", e);
         }
+        if (disabled("VulkanBackendList")) return false;
         boolean vulkan = "vulkan".equals(graphicsApi());
-        if (vulkan && Files.exists(file("vulkan-start")) && !ranOutOfMemory()) {
+        if (vulkan && Files.exists(file("vulkan-start")) && !endedElsewhere()) {
             vulkan = false;
             if (delete("vulkan-worked")) {
                 LOGGER.warn("Last Vulkan startup did not finish: starting on OpenGL once, keeping Vulkan selected");
@@ -93,6 +108,7 @@ public final class EarlyVulkan {
     }
 
     private static void decide() throws IOException {
+        if (disabled("AutoVulkan")) return;
         carryPackGraphicsApi();
         String state = markerState();
         boolean automaticOpenGl = OPENGL.equals(state) && "opengl".equals(graphicsApi());
@@ -146,11 +162,19 @@ public final class EarlyVulkan {
         for (int depth = 0; t != null && depth < 32; t = t.getCause(), depth++) {
             for (StackTraceElement frame : t.getStackTrace()) {
                 // Game code below the event pump is an input callback, whatever rendered further out.
-                if (frame.getClassName().startsWith("org.lwjgl.sdl.SDLEvents")) break;
-                if (frame.getClassName().toLowerCase(Locale.ROOT).contains("vulkan")) return true;
+                if (eventPump(frame.getClassName())) break;
+                if (renderer(frame.getClassName())) return true;
             }
         }
         return false;
+    }
+
+    private static boolean eventPump(String className) {
+        return className.startsWith("org.lwjgl.sdl.SDLEvents");
+    }
+
+    private static boolean renderer(String className) {
+        return className.toLowerCase(Locale.ROOT).contains("vulkan");
     }
 
     /** Called after the first complete frame. */
@@ -344,13 +368,14 @@ public final class EarlyVulkan {
         return null;
     }
 
-    /** Whether the unfinished start ended because the system had no memory left, which Java reports as a native crash. */
-    private static boolean ranOutOfMemory() {
+    /** Whether the unfinished start ended for a reason that says nothing about Vulkan. Mods like CrashPatch keep such a crash away from {@link #crashed}. */
+    private static boolean endedElsewhere() {
         try {
-            Instant startedAt = Files.getLastModifiedTime(file("vulkan-start")).toInstant();
+            Instant startedAt = modified(file("vulkan-start"));
             Path game = FabricLoader.getInstance().getGameDir().toAbsolutePath().normalize();
             Path working = Path.of("").toAbsolutePath();
             Set<Path> directories = new LinkedHashSet<>(List.of(game, game.resolve("crash-reports"), working, working.resolve("crash-reports")));
+            List<Path> reports = since(startedAt, directories, "crash-.*-client\\.txt");
             String names = "hs_err_pid\\d+\\.log";
             for (String argument : ManagementFactory.getRuntimeMXBean().getInputArguments()) {
                 if (!argument.startsWith("-XX:ErrorFile=")) continue;
@@ -358,22 +383,56 @@ public final class EarlyVulkan {
                 directories.add(errorFile.getParent());
                 names += "|" + Arrays.stream(errorFile.getFileName().toString().split("%p", -1)).map(Pattern::quote).collect(Collectors.joining("\\d+"));
             }
-            Pattern pattern = Pattern.compile(names);
-            for (Path directory : directories) {
-                if (!Files.isDirectory(directory)) continue;
-                List<Path> logs;
-                try (Stream<Path> files = Files.list(directory)) {
-                    logs = files.filter(file -> pattern.matcher(file.getFileName().toString()).matches() && Files.isRegularFile(file)).toList();
+            List<Path> nativeCrashes = since(startedAt, directories, names);
+            if (reports.isEmpty()) {
+                // Java reports a system without memory as a native crash.
+                for (Path log : nativeCrashes) {
+                    if (Files.readString(log, StandardCharsets.ISO_8859_1).contains("There is insufficient memory for the Java Runtime Environment to continue")) return true;
                 }
-                for (Path log : logs) {
-                    if (!Files.getLastModifiedTime(log).toInstant().isBefore(startedAt)
-                        && Files.readString(log, StandardCharsets.ISO_8859_1).contains("There is insufficient memory for the Java Runtime Environment to continue")) return true;
-                }
+                return false;
             }
+            Path report = reports.getLast();
+            if (!nativeCrashes.isEmpty() && modified(nativeCrashes.getLast()).isAfter(modified(report))) return false;
+            return startupCrashElsewhere(Files.readString(report, StandardCharsets.ISO_8859_1).lines().toList());
         } catch (IOException | RuntimeException e) {
-            LOGGER.warn("Could not look for native crash logs", e);
+            LOGGER.warn("Could not look for crash reports", e);
         }
         return false;
+    }
+
+    private static boolean startupCrashElsewhere(List<String> report) {
+        int end = report.indexOf("A detailed walkthrough of the error, its code path and all known details is as follows:");
+        if (end < 0 || !report.contains("Description: Initializing game")) return false;
+        boolean frames = false, belowPump = false;
+        for (String line : report.subList(0, end)) {
+            if (line.startsWith("Caused by:")) belowPump = false;
+            Matcher frame = STACK_FRAME.matcher(line);
+            if (!frame.find()) continue;
+            frames = true;
+            belowPump |= eventPump(frame.group(1));
+            if (!belowPump && renderer(frame.group(1))) return false;
+        }
+        return frames;
+    }
+
+    /** Files with a matching name that were written since then, oldest first. */
+    private static List<Path> since(Instant then, Set<Path> directories, String names) throws IOException {
+        Pattern pattern = Pattern.compile(names);
+        Map<Path, Instant> found = new HashMap<>();
+        for (Path directory : directories) {
+            if (!Files.isDirectory(directory)) continue;
+            try (Stream<Path> files = Files.list(directory)) {
+                for (Path file : files.filter(file -> pattern.matcher(file.getFileName().toString()).matches() && Files.isRegularFile(file)).toList()) {
+                    Instant at = modified(file);
+                    if (!at.isBefore(then)) found.put(file, at);
+                }
+            }
+        }
+        return found.entrySet().stream().sorted(Map.Entry.comparingByValue()).map(Map.Entry::getKey).toList();
+    }
+
+    private static Instant modified(Path file) throws IOException {
+        return Files.getLastModifiedTime(file).toInstant();
     }
 
     private static Path file(String name) {

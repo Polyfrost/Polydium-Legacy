@@ -10,11 +10,14 @@ import org.lwjgl.vulkan.VkQueue;
 import org.lwjgl.vulkan.VkSubmitInfo2;
 import org.lwjgl.vulkan.VkSwapchainCreateInfoKHR;
 import org.polyfrost.polydium.api.PolydiumVulkanHooks;
+import org.polyfrost.polydium.early.EarlyVulkan;
 
 public final class VulkanHooks {
     private static final PolydiumVulkanHooks[] HOOKS = FabricLoader.getInstance()
         .getEntrypoints(PolydiumVulkanHooks.ENTRYPOINT, PolydiumVulkanHooks.class)
         .toArray(PolydiumVulkanHooks[]::new);
+
+    private static final boolean PRESENT_THREAD = !EarlyVulkan.disabled("PresentThread");
 
     private VulkanHooks() {
     }
@@ -55,6 +58,7 @@ public final class VulkanHooks {
     }
 
     public static boolean allowPresentThread() {
+        if (!PRESENT_THREAD) return false;
         for (PolydiumVulkanHooks hooks : HOOKS)
             if (!hooks.allowPresentThread())
                 return false;
