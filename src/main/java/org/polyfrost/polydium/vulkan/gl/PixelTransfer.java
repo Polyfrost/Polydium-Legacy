@@ -385,7 +385,7 @@ public final class PixelTransfer {
     }
 
     private static void finishReads() {
-        Frames.waitFor(Frames.serial, Long.MAX_VALUE);
+        Frames.finish(Frames.serial);
     }
 
     /** glReadPixels and glGetTexImage. Parts outside the image stay untouched. Never waits when a pack buffer takes the texels as they are. */

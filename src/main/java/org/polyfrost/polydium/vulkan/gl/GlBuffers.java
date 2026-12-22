@@ -234,7 +234,7 @@ public final class GlBuffers {
         attach(buffer, buffer.size, true, cached);
         copy(source, 0, old, buffer, 0, buffer.size);
         Memory.destroyBuffer(source, allocation);
-        Frames.waitFor(Frames.serial, Long.MAX_VALUE);
+        Frames.finish(Frames.serial);
     }
 
     static GlBuffer bound(int target) {
@@ -413,7 +413,7 @@ public final class GlBuffers {
 
     private static void waitForWrites(GlBuffer buffer) {
         long last = Math.max(buffer.gpuWritten, buffer.uploadEpoch >= 0 ? buffer.uploadSerial : 0);
-        if (last > 0) Frames.waitFor(last, Long.MAX_VALUE);
+        if (last > 0) Frames.finish(last);
     }
 
     public static void glCopyBufferSubData(int read, int write, long readOffset, long writeOffset, long size) {

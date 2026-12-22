@@ -29,11 +29,13 @@ import org.polyfrost.polydium.vulkan.gl.Passes;
  */
 public final class Frames {
     private static final int FRAMES_IN_FLIGHT = 2;
+    private static final long HANG_NANOS = 6_000_000_000L;
 
     private static final class Slot {
         long pool;
         VkCommandBuffer main;
         VkCommandBuffer upload;
+        VkCommandBuffer present;
         long serial;
         final ArrayList<Runnable> deferred = new ArrayList<>();
     }
@@ -42,6 +44,9 @@ public final class Frames {
     public static long serial = 1;
     /** Main command buffer being recorded; never null after Vk.init. */
     public static VkCommandBuffer cmd;
+
+    /** Set once the GPU stopped answering. Vulkan calls that wait for it without a limit would block forever then. */
+    public static boolean hung;
 
     private static final ArrayDeque<Slot> PENDING = new ArrayDeque<>();
     private static final ArrayDeque<Slot> FREE = new ArrayDeque<>();
@@ -72,11 +77,12 @@ public final class Frames {
             Vk.check(VK12.vkCreateCommandPool(Vk.device, VkCommandPoolCreateInfo.calloc(stack).sType$Default()
                 .flags(VK12.VK_COMMAND_POOL_CREATE_TRANSIENT_BIT).queueFamilyIndex(Vk.queueFamily), null, pool), "create a command pool");
             created.pool = pool.get(0);
-            PointerBuffer buffers = stack.mallocPointer(2);
+            PointerBuffer buffers = stack.mallocPointer(3);
             Vk.check(VK12.vkAllocateCommandBuffers(Vk.device, VkCommandBufferAllocateInfo.calloc(stack).sType$Default()
-                .commandPool(created.pool).commandBufferCount(2), buffers), "allocate command buffers");
+                .commandPool(created.pool).commandBufferCount(3), buffers), "allocate command buffers");
             created.main = new VkCommandBuffer(buffers.get(0), Vk.device);
             created.upload = new VkCommandBuffer(buffers.get(1), Vk.device);
+            created.present = new VkCommandBuffer(buffers.get(2), Vk.device);
         }
         return created;
     }
@@ -109,6 +115,12 @@ public final class Frames {
         return slot.upload;
     }
 
+    /** Command buffer that runs after {@link #cmd} once the swapchain image is free. Needs {@link #submit(long, long)} next. */
+    static VkCommandBuffer presentCmd() {
+        start(slot.present);
+        return slot.present;
+    }
+
     /** Makes every earlier write visible to every later command. Must be outside a render pass. */
     public static void fullBarrier(VkCommandBuffer buffer) {
         try (MemoryStack stack = MemoryStack.stackPush()) {
@@ -126,7 +138,10 @@ public final class Frames {
         submit(0, 0);
     }
 
-    /** As {@link #submit()}, waiting on and signalling binary semaphores (0 = none). */
+    /**
+     * As {@link #submit()}. With semaphores (0 = none) {@link #presentCmd} goes along, and only that one waits, so the GPU
+     * starts on the frame while the screen still shows the image.
+     */
     static void submit(long wait, long signal) {
         Passes.end();
         GlQueries.suspend();
@@ -142,9 +157,13 @@ public final class Frames {
             VkSemaphoreSubmitInfo.Buffer signals = VkSemaphoreSubmitInfo.calloc(signal == 0 ? 1 : 2, stack);
             signals.get(0).sType$Default().semaphore(timeline).value(serial).stageMask(KHRSynchronization2.VK_PIPELINE_STAGE_2_ALL_COMMANDS_BIT_KHR);
             if (signal != 0) signals.get(1).sType$Default().semaphore(signal).stageMask(KHRSynchronization2.VK_PIPELINE_STAGE_2_ALL_COMMANDS_BIT_KHR);
-            VkSubmitInfo2.Buffer info = VkSubmitInfo2.calloc(1, stack).sType$Default().pCommandBufferInfos(buffers).pSignalSemaphoreInfos(signals);
+            VkSubmitInfo2.Buffer info = VkSubmitInfo2.calloc(wait == 0 ? 1 : 2, stack);
+            info.get(0).sType$Default().pCommandBufferInfos(buffers);
+            VkSubmitInfo2 last = info.get(info.capacity() - 1).sType$Default().pSignalSemaphoreInfos(signals);
             if (wait != 0) {
-                info.pWaitSemaphoreInfos(VkSemaphoreSubmitInfo.calloc(1, stack).sType$Default().semaphore(wait)
+                Vk.check(VK12.vkEndCommandBuffer(slot.present), "end the present commands");
+                last.pCommandBufferInfos(VkCommandBufferSubmitInfo.calloc(1, stack).sType$Default().commandBuffer(slot.present));
+                last.pWaitSemaphoreInfos(VkSemaphoreSubmitInfo.calloc(1, stack).sType$Default().semaphore(wait)
                     .stageMask(KHRSynchronization2.VK_PIPELINE_STAGE_2_ALL_TRANSFER_BIT_KHR));
             }
             Vk.check(KHRSynchronization2.vkQueueSubmit2KHR(Vk.queue, info, 0), "submit");
@@ -192,6 +211,13 @@ public final class Frames {
         return true;
     }
 
+    /** Waits until {@code target} finished, submitting first if it is still being recorded. Throws when the GPU hangs. */
+    public static void finish(long target) {
+        if (waitFor(target, HANG_NANOS)) return;
+        hung = true;
+        throw new IllegalStateException("The GPU did not finish its work within " + HANG_NANOS / 1_000_000_000 + " seconds");
+    }
+
     /** Waits for a submission from any thread. False on timeout. */
     static boolean await(long target, long timeoutNanos) {
         try (MemoryStack stack = MemoryStack.stackPush()) {
@@ -213,7 +239,7 @@ public final class Frames {
         else Swapchain.present();
         FRAME_SERIALS[frameIndex] = serial - 1;
         frameIndex = (frameIndex + 1) % FRAMES_IN_FLIGHT;
-        waitFor(FRAME_SERIALS[frameIndex], Long.MAX_VALUE);
+        finish(FRAME_SERIALS[frameIndex]);
         reclaim();
     }
 

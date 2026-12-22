@@ -16,7 +16,7 @@ public final class GlSync {
     }
 
     public static void glFinish() {
-        Frames.waitFor(Frames.serial, Long.MAX_VALUE);
+        Frames.finish(Frames.serial);
     }
 
     private static int polls;

@@ -117,6 +117,8 @@ public final class VulkanSurface implements GpuSurface {
         if (window == 0) return;
         GL.setCapabilities(null);
         GL.destroy();
+        // The process is about to exit with a crash report, which an endless wait here would prevent.
+        if (Frames.hung) return;
         MainThread.run(() -> {
             Vk.closeWindow();
             MacPresenter.detach();

@@ -59,7 +59,7 @@ public final class Swapchain {
                 return;
             }
             Passes.finishWindow();
-            blit(stack, source, images[image], width, height, KHRSwapchain.VK_IMAGE_LAYOUT_PRESENT_SRC_KHR);
+            blit(stack, Frames.presentCmd(), source, images[image], width, height, KHRSwapchain.VK_IMAGE_LAYOUT_PRESENT_SRC_KHR);
             long acquired = acquireSemaphores[acquireIndex];
             acquireIndex = (acquireIndex + 1) % ACQUIRE_SEMAPHORES;
             Frames.submit(acquired, presentSemaphores[image]);
@@ -76,7 +76,7 @@ public final class Swapchain {
         if (image != 0) {
             Passes.finishWindow();
             try (MemoryStack stack = MemoryStack.stackPush()) {
-                blit(stack, source, image, source.width, source.height, VK12.VK_IMAGE_LAYOUT_GENERAL);
+                blit(stack, Frames.cmd, source, image, source.width, source.height, VK12.VK_IMAGE_LAYOUT_GENERAL);
             }
         }
         Frames.submit();
@@ -101,8 +101,7 @@ public final class Swapchain {
         return -1;
     }
 
-    private static void blit(MemoryStack stack, GlTexture source, long image, int width, int height, int layout) {
-        VkCommandBuffer cmd = Frames.cmd;
+    private static void blit(MemoryStack stack, VkCommandBuffer cmd, GlTexture source, long image, int width, int height, int layout) {
         Frames.fullBarrier(cmd);
         barrier(stack, cmd, image, 0, VK12.VK_ACCESS_TRANSFER_WRITE_BIT, VK12.VK_IMAGE_LAYOUT_UNDEFINED, VK12.VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL);
         VkImageBlit.Buffer region = VkImageBlit.calloc(1, stack);
