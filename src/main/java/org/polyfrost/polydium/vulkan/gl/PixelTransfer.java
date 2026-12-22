@@ -106,6 +106,7 @@ public final class PixelTransfer {
         VkCommandBuffer cmd = Frames.uploadCmd();
         if (texture.uploadEpoch == epoch) barrier(cmd);
         texture.uploadEpoch = epoch;
+        Passes.transition(cmd, texture, VK12.VK_IMAGE_LAYOUT_GENERAL);
         return cmd;
     }
 
@@ -149,8 +150,7 @@ public final class PixelTransfer {
                                long buffer, long offset, int rowLength, int imageHeight, boolean main) {
         boolean volume = texture.target == GL12C.GL_TEXTURE_3D;
         if (main || texture.lastUsed >= Frames.serial) {
-            VkCommandBuffer cmd = Passes.transfer();
-            texture.lastUsed = Frames.serial;
+            VkCommandBuffer cmd = Passes.transfer(texture);
             try (MemoryStack stack = MemoryStack.stackPush()) {
                 long region = stack.nmalloc(8, VkBufferImageCopy.SIZEOF);
                 region(region, offset, rowLength, imageHeight, plane, volume, level, x, y, z, width, height, depth);
@@ -357,8 +357,7 @@ public final class PixelTransfer {
     private static void copyOut(GlTexture texture, int plane, int level, int x, int y, int z, int width, int height, int depth,
                                 long buffer, long offset, int rowLength, int imageHeight) {
         Passes.flushClear(texture);
-        VkCommandBuffer cmd = Passes.transfer();
-        texture.lastUsed = Frames.serial;
+        VkCommandBuffer cmd = Passes.transfer(texture);
         try (MemoryStack stack = MemoryStack.stackPush()) {
             long region = stack.nmalloc(8, VkBufferImageCopy.SIZEOF);
             region(region, offset, rowLength, imageHeight, plane, texture.target == GL12C.GL_TEXTURE_3D, level, x, y, z, width, height, depth);
@@ -570,8 +569,9 @@ public final class PixelTransfer {
         boolean everything = planes == target.format.planes() && target.layers == 1 && target.depth == 1
             && Math.abs(cx1 - cx0) == targetWidth && Math.abs(cy1 - cy0) == targetHeight;
         beforeWrite(target, planes, everything);
-        VkCommandBuffer cmd = Passes.transfer();
-        source.lastUsed = target.lastUsed = Frames.serial;
+        VkCommandBuffer cmd = Passes.transfer(source);
+        Passes.transition(cmd, target, VK12.VK_IMAGE_LAYOUT_GENERAL);
+        target.lastUsed = Frames.serial;
         if (planes != PixelFormats.COLOR && source.vkFormat != target.vkFormat) {
             depthThroughBuffer(cmd, source, sourceLevel, sourceLayer, target, targetLevel, targetLayer, Math.min(cs0, cs1), Math.min(ct0, ct1), Math.min(cx0, cx1), Math.min(cy0, cy1),
                 Math.abs(cx1 - cx0), Math.abs(cy1 - cy0), plain, planes);
@@ -658,9 +658,7 @@ public final class PixelTransfer {
             else GlTextures.reallocate(texture, levels);
         }
         Passes.flushClear(texture);
-        boolean early = texture.lastUsed < Frames.serial;
-        VkCommandBuffer cmd = early ? uploadCmd(texture) : Passes.transfer();
-        if (!early) texture.lastUsed = Frames.serial;
+        VkCommandBuffer cmd = texture.lastUsed < Frames.serial ? uploadCmd(texture) : Passes.transfer(texture);
         boolean linear = !texture.format.integer() && (PixelFormats.features(texture.vkFormat) & VK12.VK_FORMAT_FEATURE_SAMPLED_IMAGE_FILTER_LINEAR_BIT) != 0
             && texture.format.planes() == PixelFormats.COLOR;
         try (MemoryStack stack = MemoryStack.stackPush()) {

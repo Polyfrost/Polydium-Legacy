@@ -37,7 +37,7 @@ public final class GlScenes {
             scene("texture", GlScenes::texture); scene("subimage", GlScenes::subimage); scene("alphaTest", GlScenes::alphaTest);
             scene("blend", GlScenes::blend); scene("list", GlScenes::list); scene("clientArray", GlScenes::clientArray);
             scene("vbo", GlScenes::vbo); scene("depth", GlScenes::depth); scene("scissor", GlScenes::scissor);
-            scene("fbo", GlScenes::fbo); scene("glsl120", GlScenes::glsl120); scene("fog", GlScenes::fog);
+            scene("fbo", GlScenes::fbo); scene("depthTexture", GlScenes::depthTexture); scene("glsl120", GlScenes::glsl120); scene("fog", GlScenes::fog);
             scene("lighting", GlScenes::lighting); scene("lightmap", GlScenes::lightmap); scene("quadStrip", GlScenes::strips);
             scene("mapBuffer", GlScenes::mapBuffer); scene("copyTex", GlScenes::copyTex); scene("stencil", GlScenes::stencil);
             scene("cull", GlScenes::cull); scene("lines", GlScenes::lines); scene("pushAttrib", GlScenes::pushAttrib);
@@ -207,6 +207,27 @@ public final class GlScenes {
         expect(10, 10, 0xff8000); expect(50, 50, 0); expect(10, 50, 0);
         glBindFramebuffer(GL_READ_FRAMEBUFFER, f); glClear(GL_COLOR_BUFFER_BIT); glBlitFramebuffer(0, 0, W, H, 0, 0, W, H, GL_COLOR_BUFFER_BIT, GL_NEAREST); glBindFramebuffer(GL_FRAMEBUFFER, 0); expect(10, 10, 0xff8000);
         glDeleteFramebuffers(f); glDeleteRenderbuffers(d); glDeleteTextures(t);
+    }
+
+    /** Depth that alternates between being drawn to, sampled, both at once, and copied. */
+    static void depthTexture() {
+        int color = tex(W, H, new int[W * H]), depth = glGenTextures(), f = glGenFramebuffers(); glBindTexture(GL_TEXTURE_2D, depth);
+        glTexImage2D(GL_TEXTURE_2D, 0, GL_DEPTH_COMPONENT24, W, H, 0, GL_DEPTH_COMPONENT, GL_FLOAT, (ByteBuffer) null);
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST); glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
+        glBindFramebuffer(GL_FRAMEBUFFER, f); glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, color, 0);
+        glFramebufferTexture2D(GL_FRAMEBUFFER, GL_DEPTH_ATTACHMENT, GL_TEXTURE_2D, depth, 0); glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT); glEnable(GL_DEPTH_TEST);
+        for (int i = 0; i < 3; i++) {
+            glBindFramebuffer(GL_FRAMEBUFFER, f); glEnable(GL_DEPTH_TEST); glDepthMask(true); glDisable(GL_TEXTURE_2D);
+            glPushMatrix(); glTranslatef(0, 0, 200 + 200 * i); quad(i * 16, 0, i * 16 + 16, 64); glPopMatrix();
+            if (i == 1) Frames.submit();
+            glBindFramebuffer(GL_FRAMEBUFFER, 0); glDisable(GL_DEPTH_TEST); glEnable(GL_TEXTURE_2D); quad(0, 0, 64, 64);
+            for (int j = 0; j <= i; j++) expect(j * 16 + 8, 30, 0x010101 * Math.round((0.4f - 0.1f * j) * 255)); expect(60, 30, 0xffffff);
+        }
+        glBindFramebuffer(GL_FRAMEBUFFER, f); glEnable(GL_DEPTH_TEST); glDepthMask(false); glPushMatrix(); glTranslatef(0, 0, 500); quad(0, 0, 64, 64); glPopMatrix();
+        expect(8, 30, 0x666666); expect(24, 30, 0x4d4d4d); expect(40, 30, 0xffffff); expect(60, 30, 0xffffff);
+        glDepthMask(true); glDisable(GL_TEXTURE_2D); glColor3f(1, 0, 0); glPushMatrix(); glTranslatef(0, 0, 500); quad(0, 0, 64, 64); glPopMatrix(); expect(24, 30, 0xff0000); expect(40, 30, 0xffffff);
+        glColor3f(1, 1, 1); glCopyTexSubImage2D(GL_TEXTURE_2D, 0, 48, 0, 32, 0, 16, H); glBindFramebuffer(GL_FRAMEBUFFER, 0); glDisable(GL_DEPTH_TEST); glEnable(GL_TEXTURE_2D); quad(0, 0, 64, 64); expect(8, 30, 0x404040); expect(60, 30, 0x333333);
+        glDeleteFramebuffers(f); glDeleteTextures(color); glDeleteTextures(depth);
     }
 
     static void glsl120() {

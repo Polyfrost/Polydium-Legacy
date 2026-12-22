@@ -396,6 +396,7 @@ public final class GlTextures {
     static void reallocate(GlTexture texture, int levels) {
         Passes.flushClear(texture);
         PixelTransfer.flush(texture);
+        Passes.general(texture);
         long source = texture.image, used = texture.lastUsed;
         int kept = Math.min(levels, texture.levels), defined = texture.definedLevels, width = texture.width, height = texture.height, depth = texture.depth, layers = texture.layers;
         release(texture);

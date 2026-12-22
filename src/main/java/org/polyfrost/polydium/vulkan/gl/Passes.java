@@ -7,12 +7,15 @@ import org.lwjgl.opengl.GL12C;
 import org.lwjgl.system.MemoryStack;
 import org.lwjgl.system.Platform;
 import org.lwjgl.vulkan.KHRDynamicRendering;
+import org.lwjgl.vulkan.KHRSynchronization2;
 import org.lwjgl.vulkan.VK12;
 import org.lwjgl.vulkan.VkClearAttachment;
 import org.lwjgl.vulkan.VkClearColorValue;
 import org.lwjgl.vulkan.VkClearDepthStencilValue;
 import org.lwjgl.vulkan.VkClearRect;
 import org.lwjgl.vulkan.VkCommandBuffer;
+import org.lwjgl.vulkan.VkDependencyInfo;
+import org.lwjgl.vulkan.VkImageMemoryBarrier2;
 import org.lwjgl.vulkan.VkImageSubresourceRange;
 import org.lwjgl.vulkan.VkRenderingAttachmentInfo;
 import org.lwjgl.vulkan.VkRenderingAttachmentInfoKHR;
@@ -56,7 +59,7 @@ public final class Passes {
     }
 
     private static void prepare(VkRenderingAttachmentInfo info) {
-        info.sType$Default().imageLayout(VK12.VK_IMAGE_LAYOUT_GENERAL).storeOp(VK12.VK_ATTACHMENT_STORE_OP_STORE);
+        info.sType$Default().storeOp(VK12.VK_ATTACHMENT_STORE_OP_STORE);
     }
 
     private Passes() {
@@ -90,6 +93,34 @@ public final class Passes {
         return Frames.cmd;
     }
 
+    /** As {@link #transfer()}, for a command that reads or writes {@code texture}. */
+    static VkCommandBuffer transfer(GlTexture texture) {
+        VkCommandBuffer cmd = transfer();
+        transition(cmd, texture, VK12.VK_IMAGE_LAYOUT_GENERAL);
+        texture.lastUsed = Frames.serial;
+        return cmd;
+    }
+
+    /**
+     * Changes the layout of the whole image. Depth attachments leave the general layout because Intel's driver turns
+     * hierarchical depth off in it.
+     */
+    static void transition(VkCommandBuffer cmd, GlTexture texture, int layout) {
+        if (texture.layout == layout) return;
+        try (MemoryStack stack = MemoryStack.stackPush()) {
+            VkImageMemoryBarrier2.Buffer barrier = VkImageMemoryBarrier2.calloc(1, stack).sType$Default()
+                .srcStageMask(KHRSynchronization2.VK_PIPELINE_STAGE_2_ALL_COMMANDS_BIT_KHR)
+                .srcAccessMask(KHRSynchronization2.VK_ACCESS_2_MEMORY_WRITE_BIT_KHR)
+                .dstStageMask(KHRSynchronization2.VK_PIPELINE_STAGE_2_ALL_COMMANDS_BIT_KHR)
+                .dstAccessMask(KHRSynchronization2.VK_ACCESS_2_MEMORY_READ_BIT_KHR | KHRSynchronization2.VK_ACCESS_2_MEMORY_WRITE_BIT_KHR)
+                .oldLayout(texture.layout).newLayout(layout)
+                .srcQueueFamilyIndex(VK12.VK_QUEUE_FAMILY_IGNORED).dstQueueFamilyIndex(VK12.VK_QUEUE_FAMILY_IGNORED).image(texture.image);
+            barrier.subresourceRange().set(texture.format.planes(), 0, texture.levels, 0, texture.layers);
+            KHRSynchronization2.vkCmdPipelineBarrier2KHR(cmd, VkDependencyInfo.calloc(stack).sType$Default().pImageMemoryBarriers(barrier));
+        }
+        texture.layout = layout;
+    }
+
     /** Completes the default framebuffer for presenting. */
     public static void finishWindow() {
         if (Platform.get() == Platform.MACOSX) {
@@ -118,6 +149,17 @@ public final class Passes {
             end();
             feedback = texture;
         }
+        if (texture.format == null || texture.format.planes() == PixelFormats.COLOR) return;
+        GlFramebuffer framebuffer = GlState.drawFramebuffer;
+        if (texture == GlFramebuffers.depthAttachment(framebuffer) || texture == GlFramebuffers.stencilAttachment(framebuffer)) texture.feedback = true;
+        general(texture);
+    }
+
+    /** Puts a former depth attachment back into the general layout. */
+    static void general(GlTexture texture) {
+        if (texture.image == 0 || texture.layout == VK12.VK_IMAGE_LAYOUT_GENERAL) return;
+        if (texture.lastUsed < Frames.serial) PixelTransfer.uploadCmd(texture);
+        else transfer(texture);
     }
 
     /** glTextureBarrier: later draws may sample what the current pass rendered. */
@@ -141,6 +183,8 @@ public final class Passes {
         PixelTransfer.flush();
         if (written) Frames.fullBarrier(Frames.cmd);
         written = false;
+        if (depth != null && !depth.feedback) transition(Frames.cmd, depth, VK12.VK_IMAGE_LAYOUT_DEPTH_STENCIL_ATTACHMENT_OPTIMAL);
+        if (stencil != null && !stencil.feedback) transition(Frames.cmd, stencil, VK12.VK_IMAGE_LAYOUT_DEPTH_STENCIL_ATTACHMENT_OPTIMAL);
         id++;
         if (framebuffer != target) feedback = null;
 
@@ -183,7 +227,7 @@ public final class Passes {
             info.imageView(0);
             return;
         }
-        info.imageView(GlTextures.attachmentView(texture, level, layer));
+        info.imageView(GlTextures.attachmentView(texture, level, layer)).imageLayout(texture.layout);
         if ((texture.pendingClear & plane) != 0) {
             info.loadOp(VK12.VK_ATTACHMENT_LOAD_OP_CLEAR);
             long value = info.clearValue().address();
@@ -205,14 +249,7 @@ public final class Passes {
     public static void flushClear(GlTexture texture) {
         int planes = texture.pendingClear;
         if (planes == 0) return;
-        boolean early = texture.lastUsed < Frames.serial;
-        VkCommandBuffer cmd;
-        if (early) {
-            cmd = PixelTransfer.uploadCmd(texture);
-        } else {
-            cmd = transfer();
-            texture.lastUsed = Frames.serial;
-        }
+        VkCommandBuffer cmd = texture.lastUsed < Frames.serial ? PixelTransfer.uploadCmd(texture) : transfer(texture);
         texture.pendingClear = 0;
         try (MemoryStack stack = MemoryStack.stackPush()) {
             VkImageSubresourceRange range = VkImageSubresourceRange.calloc(stack).aspectMask(planes);

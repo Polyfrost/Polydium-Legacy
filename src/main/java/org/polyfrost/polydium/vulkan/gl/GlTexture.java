@@ -17,8 +17,10 @@ public final class GlTexture {
     public int height;
     public int depth = 1;
     public int levels;
-    /** VK_IMAGE_LAYOUT_* the image has at the current point of the main command buffer. */
-    public int layout;
+    /** VK_IMAGE_LAYOUT_* the image has after everything recorded so far: general, or depth attachment. */
+    int layout;
+    /** Whether shaders have sampled this while it was attached, so that it has to stay in the general layout. */
+    boolean feedback;
     /** Serial of the last recorded use in the main command buffer. Uploads newer than this can go to the upload buffer. */
     public long lastUsed;
     /** Sampler matching the texture parameters, rebuilt when {@link #samplerDirty}. */
