@@ -116,6 +116,8 @@ mapOf(
         jvmArgs("--enable-native-access=ALL-UNNAMED")
         systemProperty("polydium.vulkan.validation", true)
         systemProperty("polydium.vulkan.software", true)
+        // Suites run in parallel and would load natives another one is still extracting.
+        systemProperty("org.lwjgl.system.SharedLibraryExtractPath", temporaryDir.path)
         workingDir = temporaryDir
     }
     vulkanTest.configure { dependsOn(run) }
