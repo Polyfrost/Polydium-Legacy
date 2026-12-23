@@ -46,7 +46,11 @@
     "tick.EntityMixin",
     "tick.ArgentumWorldRendererMixin",
     "tick.WorldMixin",
-    "vulkan.MinecraftMixin"
+    "vulkan.ArgentumCloudRendererMixin",
+    "vulkan.ArgentumWorldRendererMixin",
+    "vulkan.EndPortalRendererMixin",
+    "vulkan.MinecraftMixin",
+    "vulkan.ModelInstancerMixin"
   ],
   "injectors": {
     "defaultRequire": 1
