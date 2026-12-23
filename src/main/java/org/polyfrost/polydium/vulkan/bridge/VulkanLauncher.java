@@ -29,6 +29,7 @@ public final class VulkanLauncher {
             transformerField.setAccessible(true);
             transformerField.set(delegate, new GlTransformer<>(transformerField.get(delegate), redirect));
             Vk.cacheDirectory = FabricLoader.getInstance().getGameDir().resolve(".polydium");
+            System.setProperty("fabric.polydium.backend", "vulkan");
             active = true;
         } catch (ReflectiveOperationException | RuntimeException | LinkageError e) {
             Vk.LOGGER.error("Could not redirect OpenGL, staying on it", e);
