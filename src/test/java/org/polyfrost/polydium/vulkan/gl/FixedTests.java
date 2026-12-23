@@ -36,6 +36,7 @@ import org.lwjgl.opengl.GL15C;
 import org.lwjgl.opengl.GL20;
 import org.lwjgl.opengl.GL20C;
 import org.lwjgl.opengl.GL30C;
+import org.polyfrost.polydium.vulkan.shader.FixedFunction;
 import org.polyfrost.polydium.vulkan.vk.Frames;
 import org.polyfrost.polydium.vulkan.vk.Memory;
 
@@ -445,6 +446,19 @@ public final class FixedTests {
             GlState.stencilBackFunc = old[8];
         }
         check(keys.size() == count, "raster keys: " + keys.size() + " of " + count);
+    }
+
+    /** Recipes from an older shader generator would only waste time on the first launch. */
+    public static void shippedPipelines() {
+        List<String> recipes = PipelineWarmup.shipped();
+        check(!recipes.isEmpty(), "no shipped pipelines");
+        for (String recipe : recipes) {
+            String identity = recipe.substring(0, recipe.indexOf(' '));
+            int key = identity.indexOf(':');
+            if (key < 0) continue;
+            GlProgram program = PipelineWarmup.join(FixedFunction.prepare(identity.substring(key + 1)));
+            check(program != null && program.identity.equals(identity), "outdated shipped pipelines, record them again: " + recipe);
+        }
     }
 
     public static void getters() {

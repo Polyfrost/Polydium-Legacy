@@ -25,7 +25,11 @@ final class Spirv {
     /** The disk can be slow, and compiling happens on the render thread. Unwritten entries are lost on exit. */
     private static final ExecutorService WRITER = Executors.newSingleThreadExecutor(Thread.ofPlatform().daemon().name("Polydium shader cache").factory());
 
-    private static long compiler, optimized, plain;
+    /** Loads with the first shader the disk does not have. shaderc allows concurrent use of all three. */
+    private static final class Compiler {
+        static final long HANDLE = Shaderc.shaderc_compiler_initialize();
+        static final long OPTIMIZED = options(Shaderc.shaderc_optimization_level_performance), PLAIN = options(Shaderc.shaderc_optimization_level_zero);
+    }
 
     private Spirv() {
     }
@@ -35,8 +39,7 @@ final class Spirv {
         Path file = file("", source, stage);
         ByteBuffer cached = read(file);
         if (cached != null) return cached;
-        if (optimized == 0) optimized = options(Shaderc.shaderc_optimization_level_performance);
-        long result = run(source, stage, optimized);
+        long result = run(source, stage, Compiler.OPTIMIZED);
         try {
             ByteBuffer bytes = Shaderc.shaderc_result_get_bytes(result);
             ByteBuffer copy = MemoryUtil.memAlloc(bytes.remaining());
@@ -56,8 +59,7 @@ final class Spirv {
             MemoryUtil.memFree(cached);
             return;
         }
-        if (plain == 0) plain = options(Shaderc.shaderc_optimization_level_zero);
-        Shaderc.shaderc_result_release(run(source, stage, plain));
+        Shaderc.shaderc_result_release(run(source, stage, Compiler.PLAIN));
         ByteBuffer marker = MemoryUtil.memAlloc(4).putInt(0, MAGIC);
         write(file, marker);
         MemoryUtil.memFree(marker);
@@ -72,7 +74,6 @@ final class Spirv {
     }
 
     private static long run(String source, int stage, long options) throws GlslException {
-        if (compiler == 0) compiler = Shaderc.shaderc_compiler_initialize();
         int kind = switch (stage) {
             case GlslShader.VERTEX -> Shaderc.shaderc_vertex_shader;
             case GlslShader.GEOMETRY -> Shaderc.shaderc_geometry_shader;
@@ -81,7 +82,7 @@ final class Spirv {
         ByteBuffer text = MemoryUtil.memUTF8(source, false);
         ByteBuffer name = MemoryUtil.memUTF8("0");
         ByteBuffer entry = MemoryUtil.memUTF8("main");
-        long result = Shaderc.shaderc_compile_into_spv(compiler, text, kind, name, entry, options);
+        long result = Shaderc.shaderc_compile_into_spv(Compiler.HANDLE, text, kind, name, entry, options);
         MemoryUtil.memFree(text);
         MemoryUtil.memFree(name);
         MemoryUtil.memFree(entry);
@@ -92,10 +93,12 @@ final class Spirv {
     }
 
     private static Path file(String prefix, String source, int stage) {
+        return DIRECTORY.resolve(hash(prefix + OPTIONS + stage + '\n' + source) + ".spv");
+    }
+
+    static String hash(String text) {
         try {
-            MessageDigest digest = MessageDigest.getInstance("SHA-256");
-            digest.update((prefix + OPTIONS + stage + '\n').getBytes(StandardCharsets.UTF_8));
-            return DIRECTORY.resolve(HexFormat.of().formatHex(digest.digest(source.getBytes(StandardCharsets.UTF_8)), 0, 20) + ".spv");
+            return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(text.getBytes(StandardCharsets.UTF_8)), 0, 20);
         } catch (NoSuchAlgorithmException e) {
             throw new AssertionError(e);
         }

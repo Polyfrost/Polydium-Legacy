@@ -13,6 +13,21 @@ final class FixedKey {
     final long[] units = new long[GlState.FIXED_UNITS];
     private int shift;
 
+    /** The key as text, which {@link #parse} reads back. */
+    String text() {
+        StringBuilder out = new StringBuilder(Long.toHexString(global));
+        for (long unit : units) out.append(':').append(Long.toHexString(unit));
+        return out.toString();
+    }
+
+    static FixedKey parse(String text) {
+        String[] parts = text.split(":");
+        FixedKey key = new FixedKey();
+        key.global = Long.parseUnsignedLong(parts[0], 16);
+        for (int i = 0; i < key.units.length; i++) key.units[i] = Long.parseUnsignedLong(parts[i + 1], 16);
+        return key;
+    }
+
     void build(int arrays, boolean wideLines, boolean points) {
         boolean lighting = GlState.lighting;
         boolean fog = GlState.fog;

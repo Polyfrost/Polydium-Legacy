@@ -52,6 +52,7 @@ import org.lwjgl.vulkan.VkQueue;
 import org.lwjgl.vulkan.VkQueueFamilyProperties;
 import org.polyfrost.polydium.vulkan.gl.GlDraw;
 import org.polyfrost.polydium.vulkan.gl.GlPrograms;
+import org.polyfrost.polydium.vulkan.gl.PipelineWarmup;
 import org.polyfrost.polydium.vulkan.gl.RenderPasses;
 
 /** Instance, device and capabilities. Everything is set once by {@link #init}. */
@@ -111,6 +112,7 @@ public final class Vk {
         Frames.init();
         LOGGER.info("Vulkan on {} using {}, {} and {}", deviceName, dynamicRendering ? "dynamic rendering" : "render passes",
             pushDescriptors ? "push descriptors" : "descriptor sets", VulkanSync.sync2 ? "synchronization2" : "legacy barriers");
+        PipelineWarmup.start();
     }
 
     private static void createInstance(MemoryStack stack, long window) {

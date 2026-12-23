@@ -118,7 +118,7 @@ public final class GlFramebuffers {
         framebuffer.height = Math.min(framebuffer.height, Math.max(1, texture.height >> level));
     }
 
-    private static int intern(int[] color, int depth, int stencil) {
+    static int intern(int[] color, int depth, int stencil) {
         for (int i = 0; i < FORMATS.size(); i++) {
             Formats known = FORMATS.get(i);
             if (known.depth == depth && known.stencil == stencil && Arrays.equals(known.color, color)) return i;

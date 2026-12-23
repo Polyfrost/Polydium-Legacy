@@ -108,6 +108,7 @@ mapOf(
     "Textures" to listOf("test.textures.Main", "untimed"),
     "Present" to listOf("test.RedirectedMain", "org.polyfrost.polydium.vulkan.vk.PresentTest"),
     "Window" to listOf("test.RedirectedMain", "org.polyfrost.polydium.vulkan.bridge.WindowTest"),
+    "Warmup" to listOf("test.RedirectedMain", "org.polyfrost.polydium.vulkan.gl.WarmupTest"),
 ).forEach { (suite, command) ->
     val run = tasks.register<JavaExec>("vulkanTest$suite") {
         classpath = sourceSets.test.get().runtimeClasspath

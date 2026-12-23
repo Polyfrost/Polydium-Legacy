@@ -36,13 +36,12 @@ public final class RenderPasses {
     }
 
     /** Tells a pipeline which attachments it draws to. */
-    static void describe(MemoryStack stack, VkGraphicsPipelineCreateInfo.Buffer info, int formatId) {
+    static void describe(MemoryStack stack, VkGraphicsPipelineCreateInfo.Buffer info, int formatId, GlFramebuffers.Formats formats) {
         if (!Vk.dynamicRendering) {
             // Load operations and layouts do not matter for compatibility, so this fits every pass with these formats.
-            info.renderPass(get(formatId << FORMAT_SHIFT));
+            info.renderPass(get(formatId << FORMAT_SHIFT, formats));
             return;
         }
-        GlFramebuffers.Formats formats = GlFramebuffers.formats(formatId);
         info.pNext(VkPipelineRenderingCreateInfoKHR.calloc(stack).sType$Default()
             .colorAttachmentCount(formats.color().length).pColorAttachmentFormats(stack.ints(formats.color()))
             .depthAttachmentFormat(formats.depth()).stencilAttachmentFormat(formats.stencil()));
@@ -77,7 +76,7 @@ public final class RenderPasses {
                 views.put(either.imageView());
             }
             clears.limit(views.position());
-            long renderPass = get(key);
+            long renderPass = get(key, GlFramebuffers.formats(formatId));
             LongBuffer out = stack.mallocLong(1);
             Vk.check(VK12.vkCreateFramebuffer(Vk.device, VkFramebufferCreateInfo.calloc(stack).sType$Default().renderPass(renderPass).pAttachments(views.flip())
                 .width(info.renderArea().extent().width()).height(info.renderArea().extent().height()).layers(1), null, out), "create a framebuffer");
@@ -92,14 +91,13 @@ public final class RenderPasses {
         return info.loadOp() == VK12.VK_ATTACHMENT_LOAD_OP_CLEAR;
     }
 
-    private static long get(int key) {
+    private static synchronized long get(int key, GlFramebuffers.Formats formats) {
         Long known = CACHE.get(key);
-        if (known == null) CACHE.put(key, known = create(key));
+        if (known == null) CACHE.put(key, known = create(key, formats));
         return known;
     }
 
-    private static long create(int key) {
-        GlFramebuffers.Formats formats = GlFramebuffers.formats(key >> FORMAT_SHIFT);
+    private static long create(int key, GlFramebuffers.Formats formats) {
         try (MemoryStack stack = MemoryStack.stackPush()) {
             int count = formats.color().length, used = 0;
             VkAttachmentDescription.Buffer attachments = VkAttachmentDescription.calloc(count + 1, stack);

@@ -14,6 +14,7 @@ import org.lwjgl.vulkan.VkPipelineLayoutCreateInfo;
 import org.lwjgl.vulkan.VkPushConstantRange;
 import org.lwjgl.vulkan.VkShaderModuleCreateInfo;
 import org.polyfrost.polydium.vulkan.gl.GlProgram;
+import org.polyfrost.polydium.vulkan.gl.PipelineWarmup;
 import org.polyfrost.polydium.vulkan.vk.Frames;
 import org.polyfrost.polydium.vulkan.vk.Vk;
 
@@ -40,9 +41,10 @@ public final class ProgramBuilder {
             if (shaders.geometry != null) program.geometryModule = module(shaders.geometry, GlslShader.GEOMETRY);
             program.fragmentModule = module(shaders.fragment, GlslShader.FRAGMENT);
         } catch (GlslException e) {
-            destroy(program);
+            free(program);
             throw e;
         }
+        program.identity = Spirv.hash(shaders.vertex + shaders.geometry + shaders.fragment);
         program.attribs = shaders.attributeSources.stream().mapToInt(Integer::intValue).toArray();
         program.attribTypes = shaders.attributeTypes.stream().mapToInt(Integer::intValue).toArray();
         program.samplerCount = shaders.samplers.size();
@@ -120,14 +122,16 @@ public final class ProgramBuilder {
     /** Frees everything once the submission being recorded has finished. */
     public static void destroy(GlProgram program) {
         program.linked = false;
-        Frames.defer(() -> {
-            VK12.vkDestroyShaderModule(Vk.device, program.vertexModule, null);
-            VK12.vkDestroyShaderModule(Vk.device, program.geometryModule, null);
-            VK12.vkDestroyShaderModule(Vk.device, program.fragmentModule, null);
-            VK12.vkDestroyDescriptorUpdateTemplate(Vk.device, program.updateTemplate, null);
-            VK12.vkDestroyPipelineLayout(Vk.device, program.pipelineLayout, null);
-            VK12.vkDestroyDescriptorSetLayout(Vk.device, program.setLayout, null);
-            MemoryUtil.nmemFree(program.uniforms);
-        });
+        Frames.defer(() -> PipelineWarmup.afterQueued(() -> free(program)));
+    }
+
+    private static void free(GlProgram program) {
+        VK12.vkDestroyShaderModule(Vk.device, program.vertexModule, null);
+        VK12.vkDestroyShaderModule(Vk.device, program.geometryModule, null);
+        VK12.vkDestroyShaderModule(Vk.device, program.fragmentModule, null);
+        VK12.vkDestroyDescriptorUpdateTemplate(Vk.device, program.updateTemplate, null);
+        VK12.vkDestroyPipelineLayout(Vk.device, program.pipelineLayout, null);
+        VK12.vkDestroyDescriptorSetLayout(Vk.device, program.setLayout, null);
+        MemoryUtil.nmemFree(program.uniforms);
     }
 }

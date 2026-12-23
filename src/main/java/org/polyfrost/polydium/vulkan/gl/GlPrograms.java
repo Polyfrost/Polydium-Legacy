@@ -245,6 +245,7 @@ public final class GlPrograms {
             program.info = info;
             program.log = info.log.toString();
             install(program);
+            PipelineWarmup.linked(program.linked);
         } catch (GlslException e) {
             program.log = e.getMessage();
         }

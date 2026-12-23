@@ -10,6 +10,7 @@ public final class FixedMain {
         FixedTests.matrices();
         FixedTests.attributeStack();
         FixedTests.rasterKeys();
+        FixedTests.shippedPipelines();
         FixedTests.getters();
         FixedTests.lists();
         FixedTests.immediate();

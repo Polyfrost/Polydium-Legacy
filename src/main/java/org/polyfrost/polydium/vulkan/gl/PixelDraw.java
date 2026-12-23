@@ -96,7 +96,7 @@ final class PixelDraw {
                 .pDynamicState(VkPipelineDynamicStateCreateInfo.calloc(stack).sType$Default().pDynamicStates(stack.ints(
                     VK12.VK_DYNAMIC_STATE_VIEWPORT, VK12.VK_DYNAMIC_STATE_SCISSOR, VK12.VK_DYNAMIC_STATE_STENCIL_WRITE_MASK, VK12.VK_DYNAMIC_STATE_STENCIL_REFERENCE)))
                 .layout(layout);
-            RenderPasses.describe(stack, info, formatId);
+            RenderPasses.describe(stack, info, formatId, GlFramebuffers.formats(formatId));
             Vk.check(VK12.vkCreateGraphicsPipelines(Vk.device, 0, info, null, out), "create a clear pipeline");
             VK12.vkDestroyShaderModule(Vk.device, fragment, null);
             return out.get(0);

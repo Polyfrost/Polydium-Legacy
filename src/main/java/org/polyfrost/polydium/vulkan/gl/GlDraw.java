@@ -110,7 +110,7 @@ public final class GlDraw {
     }
 
     public static void destroy() {
-        Pipelines.saveCache();
+        PipelineWarmup.stop();
     }
 
     /** Draws with the current state and the given vertex array. Handles all GL primitive modes including quads. */

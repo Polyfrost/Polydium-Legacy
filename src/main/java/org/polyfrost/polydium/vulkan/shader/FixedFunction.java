@@ -1,8 +1,11 @@
 package org.polyfrost.polydium.vulkan.shader;
 
+import java.util.HashMap;
+import java.util.concurrent.FutureTask;
 import org.polyfrost.polydium.vulkan.gl.Dirty;
 import org.polyfrost.polydium.vulkan.gl.GlProgram;
 import org.polyfrost.polydium.vulkan.gl.GlState;
+import org.polyfrost.polydium.vulkan.gl.PipelineWarmup;
 import org.polyfrost.polydium.vulkan.vk.Frames;
 import org.polyfrost.polydium.vulkan.vk.Ring;
 import org.polyfrost.polydium.vulkan.vk.Vk;
@@ -32,6 +35,8 @@ public final class FixedFunction {
     private static final int KEY_BITS = Dirty.PROGRAM | Dirty.FIXED | Dirty.DESCRIPTORS;
     private static final Entry[] TABLE = new Entry[256];
     private static final FixedKey KEY = new FixedKey();
+    /** Programs of earlier sessions by key text, until the game draws with them. */
+    private static final HashMap<String, FutureTask<GlProgram>> PREPARED = new HashMap<>();
     private static Entry last;
     private static int lastArguments = -1;
 
@@ -62,8 +67,16 @@ public final class FixedFunction {
                 return entry.program;
             }
         }
-        last = TABLE[slot] = new Entry(KEY, create(KEY), TABLE[slot]);
+        FutureTask<GlProgram> prepared = PREPARED.remove(KEY.text());
+        GlProgram program = prepared == null ? null : PipelineWarmup.join(prepared);
+        last = TABLE[slot] = new Entry(KEY, program == null ? create(KEY) : program, TABLE[slot]);
         return last.program;
+    }
+
+    /** Task that builds the program for the text of a key. It may run on any thread. */
+    public static FutureTask<GlProgram> prepare(String key) {
+        FixedKey parsed = FixedKey.parse(key);
+        return PREPARED.computeIfAbsent(key, _ -> new FutureTask<>(() -> create(parsed)));
     }
 
     static GlProgram create(FixedKey key) {
@@ -72,6 +85,7 @@ public final class FixedFunction {
         try {
             GlProgram program = ProgramBuilder.build(0, shaders);
             program.wideLines = generator.wideLines;
+            program.identity += ':' + key.text();
             return program;
         } catch (GlslException e) {
             throw new IllegalStateException("Generated shader does not compile: " + e.getMessage() + shaders.vertex + shaders.fragment);

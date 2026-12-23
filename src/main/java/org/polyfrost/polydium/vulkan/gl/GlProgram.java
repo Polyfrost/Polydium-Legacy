@@ -1,5 +1,7 @@
 package org.polyfrost.polydium.vulkan.gl;
 
+import java.util.concurrent.atomic.AtomicInteger;
+
 /** Linked program ready for pipeline creation. Fixed-function shaders are programs too, so draws have one path. */
 public final class GlProgram {
     /** Descriptor binding of the fixed-function block, see FixedBlock. */
@@ -11,11 +13,13 @@ public final class GlProgram {
     /** First binding for samplers, then texel buffers, then uniform blocks, then storage blocks, all consecutive. */
     public static final int BINDING_RESOURCES = 3;
 
-    private static int nextId = 1;
+    private static final AtomicInteger NEXT_ID = new AtomicInteger(1);
 
     public final int name;
     /** Unique, never reused. Part of the pipeline key. */
-    public final int id = nextId++;
+    public final int id = NEXT_ID.getAndIncrement();
+    /** Same in every session for the same shaders. */
+    public String identity;
     public boolean linked;
     public long vertexModule;
     public long geometryModule;

@@ -119,7 +119,11 @@ final class Pipelines {
             slot = slot + 1 & mask;
         }
         if (formats >= 1024 || layout >= 1 << 20) throw new IllegalStateException("Pipeline key overflow");
-        long created = create(program, LAYOUTS.get(layout), formats, topology, state);
+        int[] vertices = LAYOUTS.get(layout);
+        GlFramebuffers.Formats attachments = GlFramebuffers.formats(formats);
+        long packed = state & (1L << RASTER_SHIFT) - 1, raster = Vk.extendedDynamicState ? 0 : rasters[(int) (state >>> RASTER_SHIFT)];
+        long created = PipelineWarmup.take(program, vertices, attachments, topology, packed, raster);
+        if (created == 0) created = create(program, vertices, formats, attachments, topology, packed, raster);
         insert(a, state, created);
         return created;
     }
@@ -163,6 +167,11 @@ final class Pipelines {
                 | (long) equation(GlState.blendEquationRgb) << 35 | (long) equation(GlState.blendEquationAlpha) << 38;
         }
         return state;
+    }
+
+    /** Whether this device can have such a {@link #packState} result. */
+    static boolean supported(long state) {
+        return ((state >> 7 & 3) == 0 || Vk.fillModeNonSolid) && ((state >> 9 & 1) == 0 || Vk.logicOp);
     }
 
     /**
@@ -232,9 +241,10 @@ final class Pipelines {
         };
     }
 
-    private static long create(GlProgram program, int[] layout, int formats, int topology, long state) {
+    /** Any thread may call this once the cache is open. {@code baked} is a {@link #packRaster} result. */
+    static long create(GlProgram program, int[] layout, int formatId, GlFramebuffers.Formats attachments, int topology, long state, long baked) {
+        openCache();
         try (MemoryStack stack = MemoryStack.stackPush()) {
-            if (cache == 0) loadCache(stack);
             boolean geometry = program.geometryModule != 0;
             VkPipelineShaderStageCreateInfo.Buffer stages = VkPipelineShaderStageCreateInfo.calloc(geometry ? 3 : 2, stack);
             stages.get(0).sType$Default().stage(VK12.VK_SHADER_STAGE_VERTEX_BIT).module(program.vertexModule).pName(stack.UTF8("main"));
@@ -248,7 +258,6 @@ final class Pipelines {
             stages.get(1).sType$Default().stage(VK12.VK_SHADER_STAGE_FRAGMENT_BIT).module(program.fragmentModule).pName(stack.UTF8("main")).pSpecializationInfo(constants);
             if (geometry) stages.get(2).sType$Default().stage(VK12.VK_SHADER_STAGE_GEOMETRY_BIT).module(program.geometryModule).pName(stack.UTF8("main"));
 
-            GlFramebuffers.Formats attachments = GlFramebuffers.formats(formats);
             int colors = attachments.color().length;
 
             VkPipelineColorBlendAttachmentState.Buffer blends = VkPipelineColorBlendAttachmentState.calloc(colors, stack);
@@ -280,7 +289,6 @@ final class Pipelines {
                     default -> VK12.VK_PRIMITIVE_TOPOLOGY_TRIANGLE_STRIP;
                 };
             } else {
-                long baked = rasters[(int) (state >>> RASTER_SHIFT)];
                 primitive = (int) baked & 7;
                 raster.cullMode((int) (baked >> 3) & 3).frontFace((int) (baked >> 5) & 1);
                 depthStencil.depthTestEnable((baked >> 6 & 1) != 0).depthWriteEnable((baked >> 7 & 1) != 0).depthCompareOp((int) (baked >> 8) & 7)
@@ -302,7 +310,7 @@ final class Pipelines {
                 .pColorBlendState(blendState)
                 .pDynamicState(VkPipelineDynamicStateCreateInfo.calloc(stack).sType$Default().pDynamicStates(dynamic.flip()))
                 .layout(program.pipelineLayout);
-            RenderPasses.describe(stack, info, formats);
+            RenderPasses.describe(stack, info, formatId, attachments);
             LongBuffer out = stack.mallocLong(1);
             Vk.check(VK12.vkCreateGraphicsPipelines(Vk.device, cache, info, null, out), "create a pipeline");
             return out.get(0);
@@ -317,7 +325,8 @@ final class Pipelines {
         return Vk.cacheDirectory == null ? null : Vk.cacheDirectory.resolve("vulkan-pipelines.bin");
     }
 
-    private static void loadCache(MemoryStack stack) {
+    static void openCache() {
+        if (cache != 0) return;
         ByteBuffer data = null;
         Path file = cacheFile();
         try {
@@ -328,11 +337,14 @@ final class Pipelines {
         } catch (IOException e) {
             Vk.LOGGER.warn("Could not read the pipeline cache", e);
         }
-        LongBuffer out = stack.mallocLong(1);
-        // The driver checks the header itself and ignores data of another device or driver version.
-        Vk.check(VK12.vkCreatePipelineCache(Vk.device, VkPipelineCacheCreateInfo.calloc(stack).sType$Default().pInitialData(data), null, out), "create the pipeline cache");
-        MemoryUtil.memFree(data);
-        cache = out.get(0);
+        try (MemoryStack stack = MemoryStack.stackPush()) {
+            LongBuffer out = stack.mallocLong(1);
+            // The driver checks the header itself and ignores data of another device or driver version.
+            Vk.check(VK12.vkCreatePipelineCache(Vk.device, VkPipelineCacheCreateInfo.calloc(stack).sType$Default().pInitialData(data), null, out), "create the pipeline cache");
+            cache = out.get(0);
+        } finally {
+            MemoryUtil.memFree(data);
+        }
     }
 
     /** Writes the driver's cache so the next start does not compile the same pipelines again. */
@@ -389,7 +401,7 @@ final class Pipelines {
         }
     }
 
-    private static boolean vertexFormat(int format) {
+    static boolean vertexFormat(int format) {
         if (FORMAT_SUPPORT[format] == 0) {
             try (MemoryStack stack = MemoryStack.stackPush()) {
                 VkFormatProperties properties = VkFormatProperties.malloc(stack);
