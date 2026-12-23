@@ -164,8 +164,10 @@ class PolydiumConfig {
         }
 
         private fun read(): PolydiumConfig? {
-            val json: JsonElement? = GSON.fromJson(Files.readString(PATH), JsonElement::class.java)
-            val config: PolydiumConfig? = GSON.fromJson(json, PolydiumConfig::class.java)
+            val text = Files.readString(PATH)
+            // not read from the parsed tree, which converts invalid numbers differently
+            val config: PolydiumConfig? = GSON.fromJson(text, PolydiumConfig::class.java)
+            val json: JsonElement? = GSON.fromJson(text, JsonElement::class.java)
             if (config != null && json != null && json.isJsonObject) {
                 config.unknownKeys = unknownKeys(json.asJsonObject)
             }
