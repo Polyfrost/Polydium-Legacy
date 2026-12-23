@@ -4,6 +4,7 @@ import net.minecraft.world.scores.Scoreboard;
 import net.minecraft.world.scores.Objective;
 import net.minecraft.scoreboard.ScoreboardScore;
 import org.jspecify.annotations.Nullable;
+import org.polyfrost.lint.annotations.AllowInjector;
 import org.spongepowered.asm.mixin.Final;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
@@ -36,21 +37,20 @@ public abstract class ScoreboardMixin {
 
     // an index entry is stale once its score object was replaced
     @SuppressWarnings("ReferenceEquality")
+    @AllowInjector.CancellableInject(reason = "Replaces the scan over all owners, which is all the method does")
     @Inject(method = "getScores(Lnet/minecraft/world/scores/Objective;)Ljava/util/Collection;", at = @At("HEAD"), cancellable = true)
     private void polydium$indexedScores(Objective objective, CallbackInfoReturnable<Collection<ScoreboardScore>> cir) {
-        Map<String, ScoreboardScore> indexed = polydium$scoresByObjective.get(objective);
-        if (indexed == null) {
-            // getScore indexes every score it creates, so this vanilla scan over all owners only runs for empty objectives
-            return;
-        }
         List<ScoreboardScore> list = new ArrayList<>();
-        for (Iterator<Map.Entry<String, ScoreboardScore>> it = indexed.entrySet().iterator(); it.hasNext();) {
-            Map.Entry<String, ScoreboardScore> entry = it.next();
-            Map<Objective, ScoreboardScore> owned = scores.get(entry.getKey());
-            if (owned != null && owned.get(objective) == entry.getValue()) {
-                list.add(entry.getValue());
-            } else {
-                it.remove();
+        Map<String, ScoreboardScore> indexed = polydium$scoresByObjective.get(objective);
+        if (indexed != null) {
+            for (Iterator<Map.Entry<String, ScoreboardScore>> it = indexed.entrySet().iterator(); it.hasNext();) {
+                Map.Entry<String, ScoreboardScore> entry = it.next();
+                Map<Objective, ScoreboardScore> owned = scores.get(entry.getKey());
+                if (owned != null && owned.get(objective) == entry.getValue()) {
+                    list.add(entry.getValue());
+                } else {
+                    it.remove();
+                }
             }
         }
         list.sort(ScoreboardScore.COMPARATOR);
