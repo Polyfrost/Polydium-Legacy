@@ -3,6 +3,7 @@ package org.polyfrost.polydium.api;
 import org.lwjgl.system.MemoryStack;
 import org.lwjgl.vulkan.VkDevice;
 import org.lwjgl.vulkan.VkDeviceCreateInfo;
+import org.lwjgl.vulkan.VkInstanceCreateInfo;
 import org.lwjgl.vulkan.VkPhysicalDevice;
 import org.lwjgl.vulkan.VkPresentInfoKHR;
 import org.lwjgl.vulkan.VkQueue;
@@ -20,6 +21,10 @@ import org.lwjgl.vulkan.VkSwapchainCreateInfoKHR;
  */
 public interface PolydiumVulkanHooks {
     String ENTRYPOINT = "polydium-vulkan";
+
+    /** Before {@code vkCreateInstance}, to enable extra extensions or chain structs onto {@code info}. */
+    default void beforeCreateInstance(VkInstanceCreateInfo info, MemoryStack stack) {
+    }
 
     /** Before {@code vkCreateDevice}, to enable extra extensions or chain feature structs onto {@code info}. */
     default void beforeCreateDevice(VkPhysicalDevice physicalDevice, VkDeviceCreateInfo info, MemoryStack stack) {
