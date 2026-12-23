@@ -19,6 +19,7 @@ import java.lang.reflect.Array;
 import java.lang.reflect.Field;
 import java.lang.reflect.Modifier;
 import java.util.ArrayDeque;
+import java.util.Arrays;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
@@ -516,6 +517,7 @@ public final class FixedTests {
         check(memUTF8(GlGet.nglGetString(GL11.GL_VERSION)).startsWith("3.3.0 "), "version");
         check(memUTF8(GlGet.nglGetString(GL20C.GL_SHADING_LANGUAGE_VERSION)).equals("3.30"), "GLSL version");
         check(integer(GL30C.GL_NUM_EXTENSIONS) == GlGet.EXTENSIONS.length, "extension count");
+        check(Arrays.asList(GlGet.EXTENSIONS).contains("GL_ARB_compatibility"), "mods see a context with fixed function state");
         for (int i = 0; i < GlGet.EXTENSIONS.length; i++) check(memUTF8(GlGet.nglGetStringi(GL11.GL_EXTENSIONS, i)).equals(GlGet.EXTENSIONS[i]), "extension");
         // Queried by mods, taken from their class files.
         int[] used = {0xb00, 0xb21, 0xb22, 0xb44, 0xb50, 0xb54, 0xb60, 0xb62, 0xb63, 0xb64, 0xb65, 0xb66, 0xb71, 0xb72, 0xb74, 0xb90, 0xba0, 0xba2, 0xba6, 0xba7, 0xbc0,

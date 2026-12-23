@@ -28,12 +28,12 @@ final class PixelConvert {
     static void convert(long source, int sourceOrder, int sourceType, boolean sourceSwap, long sourceRow, long sourceImage,
                         long target, int targetOrder, int targetType, boolean targetSwap, long targetRow, long targetImage,
                         int width, int height, int depth, boolean opaque, boolean integer) {
-        int sourceBytes = byteOrder(sourceOrder, sourceType, sourceSwap);
+        int stored = storedOrder(sourceOrder), sourceBytes = byteOrder(stored, sourceType, sourceSwap);
         int targetBytes = byteOrder(targetOrder, targetType, targetSwap);
         int sourcePixel = PixelFormats.pixelSize(sourceOrder, sourceType);
         int targetPixel = PixelFormats.pixelSize(targetOrder, targetType);
         boolean same = sourceBytes != 0 ? sourceBytes == targetBytes
-            : sourceOrder == targetOrder && sourceType == targetType && !sourceSwap && !targetSwap;
+            : stored == targetOrder && sourceType == targetType && !sourceSwap && !targetSwap;
         // Alpha is the last byte of both common orders; everything else that must be opaque takes the general path.
         boolean copy = same && !opaque;
         boolean bytes4 = sourceBytes != 0 && targetBytes != 0 && PixelFormats.count(sourceBytes) == 4 && PixelFormats.count(targetBytes) == 4
@@ -56,6 +56,11 @@ final class PixelConvert {
                 else general(from, sourceOrder, sourceType, sourceSwap, sourcePixel, to, targetOrder, targetType, targetSwap, targetPixel, width, opaque, integer);
             }
         }
+    }
+
+    /** The order a client layout is written in: luminance fills red, green and blue alike, so its bytes are the red ones. */
+    private static int storedOrder(int order) {
+        return (order & 7) == 4 ? order & ~7 : order;
     }
 
     private static boolean lastIsAlpha(int order) {
