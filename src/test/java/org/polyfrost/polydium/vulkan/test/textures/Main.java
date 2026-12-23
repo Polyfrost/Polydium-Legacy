@@ -873,10 +873,10 @@ public final class Main {
         Vk.init(0);
         GlFramebuffers.resizeDefault(64, 48);
         Runnable[] tests = {Main::formats, Main::integerFormats, Main::depthFormats, Main::subImages, Main::targets, Main::mipmaps, Main::compressed, Main::clears, Main::blits,
-            Main::depthBlits, Main::pixelBuffers, Main::reuse, Main::rectangles, Main::queries, Main::maskedOutputs, Main::leaks, Sampling::run, Main::speed};
+            Main::depthBlits, Main::pixelBuffers, Main::reuse, Main::rectangles, Main::queries, Main::maskedOutputs, Main::leaks, Interop::run, Sampling::run, Main::speed};
         boolean untimed = args.length == 1 && args[0].equals("untimed");
         String[] names = {"formats", "integer", "depth", "subImages", "targets", "mipmaps", "compressed", "clears", "blits", "depthBlits", "pixelBuffers", "reuse", "rectangles", "queries", "maskedOutputs", "leaks",
-            "sampling", "speed"};
+            "interop", "sampling", "speed"};
         for (int i = 0; i < tests.length; i++) {
             if (untimed ? names[i].equals("speed") : args.length > 0 && !Arrays.asList(args).contains(names[i])) continue;
             int before = failed, checked = checks, errors = Vk.validationErrors;

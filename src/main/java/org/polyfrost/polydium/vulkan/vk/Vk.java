@@ -151,6 +151,7 @@ public final class Vk {
                 .pApplicationName(stack.UTF8("Minecraft 1.8.9")).pEngineName(stack.UTF8("Polydium")).apiVersion(VK12.VK_API_VERSION_1_2))
             .ppEnabledExtensionNames(strings(stack, enabled))
             .ppEnabledLayerNames(layers);
+        if (window != 0) VulkanHooks.beforeCreateInstance(info, stack);
         PointerBuffer handle = stack.mallocPointer(1);
         check(VK12.vkCreateInstance(info, null, handle), "create the instance");
         instance = new VkInstance(handle.get(0), info);

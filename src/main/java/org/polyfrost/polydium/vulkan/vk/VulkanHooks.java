@@ -4,6 +4,7 @@ import net.fabricmc.loader.api.FabricLoader;
 import org.lwjgl.system.MemoryStack;
 import org.lwjgl.vulkan.VkDevice;
 import org.lwjgl.vulkan.VkDeviceCreateInfo;
+import org.lwjgl.vulkan.VkInstanceCreateInfo;
 import org.lwjgl.vulkan.VkPhysicalDevice;
 import org.lwjgl.vulkan.VkPresentInfoKHR;
 import org.lwjgl.vulkan.VkQueue;
@@ -20,6 +21,11 @@ public final class VulkanHooks {
     private static final boolean PRESENT_THREAD = !EarlyVulkan.disabled("PresentThread");
 
     private VulkanHooks() {
+    }
+
+    public static void beforeCreateInstance(VkInstanceCreateInfo info, MemoryStack stack) {
+        for (PolydiumVulkanHooks hooks : HOOKS)
+            hooks.beforeCreateInstance(info, stack);
     }
 
     public static void beforeCreateDevice(VkPhysicalDevice physicalDevice, VkDeviceCreateInfo info, MemoryStack stack) {

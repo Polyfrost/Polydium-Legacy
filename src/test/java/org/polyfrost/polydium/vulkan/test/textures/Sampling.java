@@ -39,7 +39,7 @@ final class Sampling {
         return shader;
     }
 
-    private static int program(String fragment) {
+    static int program(String fragment) {
         int program = GlPrograms.glCreateProgram();
         GlPrograms.glAttachShader(program, shader(0x8B31, VERTEX));
         GlPrograms.glAttachShader(program, shader(0x8B30, fragment));

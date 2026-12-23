@@ -439,6 +439,13 @@ public final class GlTextures {
         return view != 0 ? view : (texture.attachmentViews[index] = createAttachmentView(texture, level, layer));
     }
 
+    /** View of the first level and layer for sampling, which takes one aspect. Attachment views of combined formats have both. */
+    static long interopView(GlTexture texture) {
+        if (texture.format.planes() != (PixelFormats.DEPTH | PixelFormats.STENCIL)) return attachmentView(texture, 0, 0);
+        if (texture.viewDirty) updateView(texture);
+        return texture.sampleView;
+    }
+
     private static long createAttachmentView(GlTexture texture, int level, int layer) {
         int type = texture.target == GL11C.GL_TEXTURE_1D ? VK12.VK_IMAGE_VIEW_TYPE_1D : VK12.VK_IMAGE_VIEW_TYPE_2D;
         return createView(texture, type, texture.vkFormat, texture.format.planes(), PixelFormats.IDENTITY, level, 1, layer, 1);
