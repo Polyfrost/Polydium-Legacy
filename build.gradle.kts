@@ -5,9 +5,8 @@ plugins {
 
 polyfrost {
     publishing {
-        // Polydium's Modrinth project also holds the 1.21+ uploads, which share these names
+        // Polydium's Modrinth project also holds the 1.21+ uploads, which share this name
         displayName = "{version}"
-        versionNumber = "v{version}"
         modrinth { requires("argentum") }
     }
 }
