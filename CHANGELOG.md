@@ -1,3 +1,6 @@
+## Unreleased changes
+- Argentum direct rendering is now off by default on the Radeon 860M on Windows, where it was slower
+
 ## 1.4.47
 - Lower input delay with an FPS limit: mouse and keyboard are read again right before each frame starts
 - Less work per frame for sound position updates, the player wall check, the unused Twitch overlay, GUI scale, item and entity lighting, the tab list and empty particle passes
