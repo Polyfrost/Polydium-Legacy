@@ -23,8 +23,10 @@
     "hologram.LivingEntityRendererMixin",
     "hud.GLXMixin",
     "emptyparticles.GameRendererMixin",
+    "endsky.WorldRendererMixin",
     "guiscale.GameGuiMixin",
     "guiscale.GameRendererMixin",
+    "itemphysic.ItemEntityRendererMixin",
     "lighting.GameRendererMixin",
     "lighting.LightingMixin",
     "lighting.MinecraftMixin",
@@ -32,9 +34,12 @@
     "mainloop.MinecraftMixin",
     "rates.GameRendererMixin",
     "rates.MinecraftMixin",
+    "namestrip.FormattingMixin",
     "particle.ParticleMixin",
+    "postpass.PostPassMixin",
     "scoreboard.ScoreboardMixin",
     "shadow.EntityShadowBatchMixin",
+    "soundfix.SoundEngineMixin",
     "srv.ConnectScreenMixin",
     "srv.ServerAddressMixin",
     "tablist.PlayerTabOverlayMixin",
@@ -45,7 +50,8 @@
     "toggle.MinecraftMixin",
     "tick.EntityMixin",
     "tick.ArgentumWorldRendererMixin",
-    "tick.WorldMixin"
+    "tick.WorldMixin",
+    "vignette.GameGuiMixin"
   ],
   "injectors": {
     "defaultRequire": 1

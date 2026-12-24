@@ -35,7 +35,13 @@ public class PolydiumMixinPlugin implements IMixinConfigPlugin {
             case "tablist" -> config.tabListCaching;
             case "emptyparticles" -> config.skipEmptyParticles;
             case "guiscale" -> config.guiScaleCaching;
-            case "directrendering" -> argentumHasPrimitiveDirectRendering();
+            case "directrendering" -> hasBooleanField("dev.rdh.argentum.impl.config.ArgentumConfig", "directRendering");
+            case "postpass" -> config.postPassSavings;
+            case "endsky" -> config.endSkyBatching;
+            case "vignette" -> config.skipEmptyVignette;
+            case "soundfix" -> config.soundReloadBackoff && hasBooleanField("io.github.moehreag.soundfix.sounds.SoundEngine", "loaded");
+            case "namestrip" -> config.nameStripFastPath;
+            case "itemphysic" -> classExists("xyz.tryfle.oitemphysic.mixin.ItemEntityRendererMixin");
             default -> true;
         };
     }
@@ -49,11 +55,10 @@ public class PolydiumMixinPlugin implements IMixinConfigPlugin {
         }
     }
 
-    private static boolean argentumHasPrimitiveDirectRendering() {
+    private static boolean hasBooleanField(String className, String field) {
         try {
-            ClassNode node = MixinService.getService().getBytecodeProvider()
-                    .getClassNode("dev.rdh.argentum.impl.config.ArgentumConfig");
-            return node.fields.stream().anyMatch(f -> f.name.equals("directRendering") && f.desc.equals("Z"));
+            ClassNode node = MixinService.getService().getBytecodeProvider().getClassNode(className);
+            return node.fields.stream().anyMatch(f -> f.name.equals(field) && f.desc.equals("Z"));
         } catch (ClassNotFoundException | IOException e) {
             return false;
         }

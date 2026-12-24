@@ -1,3 +1,12 @@
+## Unreleased changes
+- The world border costs much less when it is too far away to see
+- Post effects such as blur do less redundant work
+- The End sky is drawn in one go when no shader pack is on, and the vignette is skipped while it is invisible
+- SoundFix waits 5 seconds before it tries a broken audio device again, instead of retrying every tick
+- Less work for each mob name check
+- Fix item physics (O-ItemPhysicLite) slowly using more memory with every dropped item
+- New `postPassSavings`, `endSkyBatching`, `skipEmptyVignette`, `soundReloadBackoff` and `nameStripFastPath` options in polydium.json, all on by default
+
 ## 1.4.47
 - Lower input delay with an FPS limit: mouse and keyboard are read again right before each frame starts
 - Less work per frame for sound position updates, the player wall check, the unused Twitch overlay, GUI scale, item and entity lighting, the tab list and empty particle passes
