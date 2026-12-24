@@ -3,9 +3,9 @@ package org.polyfrost.polydium.mixin.border;
 import com.llamalad7.mixinextras.injector.ModifyExpressionValue;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
-import net.minecraft.client.render.platform.GlStateManager;
-import net.minecraft.client.render.world.WorldRenderer;
-import net.minecraft.entity.Entity;
+import com.mojang.blaze3d.platform.GlStateManager;
+import net.minecraft.client.renderer.LevelRenderer;
+import net.minecraft.world.entity.Entity;
 import net.minecraft.world.border.WorldBorder;
 import org.lwjgl.opengl.GL11;
 import org.polyfrost.polydium.client.ShaderPacks;
@@ -15,7 +15,7 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
-@Mixin(WorldRenderer.class)
+@Mixin(LevelRenderer.class)
 public abstract class WorldRendererMixin {
     @Unique
     private double polydium$minX, polydium$maxX, polydium$minZ, polydium$maxZ;
@@ -51,7 +51,7 @@ public abstract class WorldRendererMixin {
 
     // An end this low leaves the wall loops empty. The color is read here because other mods can change it.
     // Shader packs can write their own alpha.
-    @ModifyExpressionValue(method = "renderWorldBorder", at = @At(value = "INVOKE", target = "Lnet/minecraft/util/math/MathHelper;ceil(D)I"), require = 2)
+    @ModifyExpressionValue(method = "renderWorldBorder", at = @At(value = "INVOKE", target = "Lnet/minecraft/util/Mth;ceil(D)I"), require = 2)
     private int polydium$skipInvisibleWalls(int end) {
         GlStateManager.Alpha test = GlStateManager.ALPHA_TEST;
         boolean invisible = test.state.enabled && test.func == GL11.GL_GREATER && GlStateManager.COLOR.a <= test.ref;

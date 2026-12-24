@@ -2,7 +2,7 @@ package org.polyfrost.polydium.mixin.lighting;
 
 import com.llamalad7.mixinextras.injector.v2.WrapWithCondition;
 import java.nio.FloatBuffer;
-import net.minecraft.client.render.platform.Lighting;
+import com.mojang.blaze3d.platform.Lighting;
 import org.lwjgl.opengl.GL11;
 import org.polyfrost.polydium.client.LightingState;
 import org.spongepowered.asm.mixin.Mixin;

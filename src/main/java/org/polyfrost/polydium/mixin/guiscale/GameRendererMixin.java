@@ -3,7 +3,7 @@ package org.polyfrost.polydium.mixin.guiscale;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.render.GameRenderer;
+import net.minecraft.client.renderer.GameRenderer;
 import net.minecraft.client.render.Window;
 import org.polyfrost.polydium.client.WindowCache;
 import org.spongepowered.asm.mixin.Mixin;

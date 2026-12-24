@@ -2,8 +2,9 @@ package org.polyfrost.polydium.mixin.glmirror;
 
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
+import com.llamalad7.mixinextras.injector.v2.WrapWithCondition;
 import dev.rdh.argentum.impl.render.environment.EndPortalRenderer;
-import net.minecraft.client.render.platform.GlStateManager;
+import com.mojang.blaze3d.platform.GlStateManager;
 import org.joml.Matrix4f;
 import org.lwjgl.opengl.GL11;
 import org.lwjgl.opengl.GL14;
@@ -17,8 +18,12 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 @Mixin(value = EndPortalRenderer.class, remap = false)
 public abstract class EndPortalRendererMixin {
-    @Shadow @Final private Matrix4f nextModelView;
-    @Shadow @Final private Matrix4f nextProjection;
+    @Shadow
+    @Final
+    private Matrix4f nextModelView;
+    @Shadow
+    @Final
+    private Matrix4f nextProjection;
 
     @Inject(method = "capture", at = @At(value = "INVOKE", target = "Ldev/rdh/argentum/impl/render/environment/EndPortalRenderer;readProjection()Z"))
     private void polydium$mirroredMatrices(CallbackInfoReturnable<Boolean> cir) {
@@ -26,8 +31,9 @@ public abstract class EndPortalRendererMixin {
         this.nextProjection.set(GlStateMirror.matrix(GlStateMirror.PROJECTION_MATRIX));
     }
 
-    @WrapOperation(method = "fixedFunction", at = @At(value = "INVOKE", target = "Ldev/rdh/argentum/impl/render/environment/EndPortalRenderer;readMatrix(ILorg/joml/Matrix4f;)V"), require = 2)
-    private void polydium$skipMatrixRead(EndPortalRenderer renderer, int parameter, Matrix4f out, Operation<Void> original) {
+    @WrapWithCondition(method = "fixedFunction", at = @At(value = "INVOKE", target = "Ldev/rdh/argentum/impl/render/environment/EndPortalRenderer;readMatrix(ILorg/joml/Matrix4f;)V"), require = 2)
+    private boolean polydium$skipMatrixRead(EndPortalRenderer renderer, int parameter, Matrix4f out) {
+        return false;
     }
 
     @WrapOperation(method = "flush", at = @At(value = "INVOKE", target = "Lorg/lwjgl/opengl/GL11;glGetInteger(I)I"))

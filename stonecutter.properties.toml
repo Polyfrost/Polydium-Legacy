@@ -1,0 +1,6 @@
+mod.id = "polydium"
+mod.name = "Polydium"
+mod.version = "1.4.47"
+
+publish.modrinth = "hbSfT032"
+publish.github = "Polyfrost/Polydium-Legacy"
