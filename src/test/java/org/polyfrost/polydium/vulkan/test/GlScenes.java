@@ -8,6 +8,7 @@ import static org.lwjgl.opengl.GL15.*;
 import static org.lwjgl.opengl.GL20.*;
 import static org.lwjgl.opengl.GL30.*;
 import static org.lwjgl.opengl.GL32.*;
+import static org.lwjgl.opengl.GL33.*;
 
 import java.nio.*;
 import org.lwjgl.BufferUtils;
@@ -46,7 +47,7 @@ public final class GlScenes {
             scene("onePlane", GlScenes::onePlane); scene("cull", GlScenes::cull); scene("lines", GlScenes::lines); scene("pushAttrib", GlScenes::pushAttrib);
             scene("reuploadMidFrame", GlScenes::reupload);
             scene("wideLines", GlScenes::wideLines); scene("points", GlScenes::points); scene("flat", GlScenes::flat);
-            scene("secondaryColor", GlScenes::secondaryColor); scene("phosphor", GlScenes::phosphor); scene("genericZero", GlScenes::genericZero); scene("timer", GlScenes::timer); scene("evaluator", GlScenes::evaluator); scene("restart", GlScenes::restart);
+            scene("secondaryColor", GlScenes::secondaryColor); scene("phosphor", GlScenes::phosphor); scene("genericZero", GlScenes::genericZero); scene("timer", GlScenes::timer); scene("manyQueries", GlScenes::manyQueries); scene("evaluator", GlScenes::evaluator); scene("restart", GlScenes::restart);
             Frames.present();
         }
         hang();
@@ -459,6 +460,27 @@ public final class GlScenes {
             if (ns < 0 || ns > 1_000_000_000L) { failures++; System.out.println("timer " + i + " returned " + ns); }
             glDeleteQueries(q[i]);
         }
+    }
+
+    static void manyQueries() {
+        int[] occlusion = new int[1000], time = new int[1000];
+        glColor3f(1, 0, 0);
+        for (int i = 0; i < occlusion.length; i++) {
+            occlusion[i] = glGenQueries();
+            time[i] = glGenQueries();
+            glBeginQuery(GL_ANY_SAMPLES_PASSED, occlusion[i]); quad(0, 0, 64, 64); glEndQuery(GL_ANY_SAMPLES_PASSED);
+            glQueryCounter(time[i], GL_TIMESTAMP);
+        }
+        int hidden = 0, untimed = 0;
+        for (int i = 0; i < occlusion.length; i++) {
+            if (glGetQueryObjecti(occlusion[i], GL_QUERY_RESULT) == 0) hidden++;
+            if (glGetQueryObjecti64(time[i], GL_QUERY_RESULT) == 0) untimed++;
+        }
+        checks += 2;
+        if (hidden != 0) { failures++; System.out.println("manyQueries: " + hidden + " of " + occlusion.length + " visible quads counted as hidden"); }
+        if (untimed != 0) { failures++; System.out.println("manyQueries: " + untimed + " of " + time.length + " timestamps are 0"); }
+        glDeleteQueries(occlusion);
+        glDeleteQueries(time);
     }
 
     static void evaluator() {

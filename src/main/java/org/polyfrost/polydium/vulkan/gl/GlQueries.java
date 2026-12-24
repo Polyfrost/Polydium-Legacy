@@ -23,11 +23,15 @@ public final class GlQueries {
 
     private static final class Pool {
         final int type;
-        long handle;
+        long[] handles = {};
         final ArrayDeque<Integer> free = new ArrayDeque<>();
 
         Pool(int type) {
             this.type = type;
+        }
+
+        long handle(int slot) {
+            return handles[slot / POOL_SIZE];
         }
     }
 
@@ -52,19 +56,21 @@ public final class GlQueries {
     }
 
     private static int slot(Pool pool) {
-        try (MemoryStack stack = MemoryStack.stackPush()) {
-            if (pool.handle == 0) {
-                LongBuffer out = stack.mallocLong(1);
-                Vk.check(VK12.vkCreateQueryPool(Vk.device, VkQueryPoolCreateInfo.calloc(stack).sType$Default().queryType(pool.type).queryCount(POOL_SIZE), null, out), "create a query pool");
-                pool.handle = out.get(0);
-                for (int i = 0; i < POOL_SIZE; i++) pool.free.add(i);
-            }
-        }
-        // shortcut: at most 256 queries in flight per type, grow the pool if a mod needs more
-        Integer slot = pool.free.poll();
-        if (slot == null) return -1;
-        VK12.vkResetQueryPool(Vk.device, pool.handle, slot, 1);
+        if (pool.free.isEmpty()) grow(pool);
+        int slot = pool.free.poll();
+        VK12.vkResetQueryPool(Vk.device, pool.handle(slot), slot % POOL_SIZE, 1);
         return slot;
+    }
+
+    private static void grow(Pool pool) {
+        int count = pool.handles.length;
+        try (MemoryStack stack = MemoryStack.stackPush()) {
+            LongBuffer out = stack.mallocLong(1);
+            Vk.check(VK12.vkCreateQueryPool(Vk.device, VkQueryPoolCreateInfo.calloc(stack).sType$Default().queryType(pool.type).queryCount(POOL_SIZE), null, out), "create a query pool");
+            pool.handles = Arrays.copyOf(pool.handles, count + 1);
+            pool.handles[count] = out.get(0);
+        }
+        for (int i = 0; i < POOL_SIZE; i++) pool.free.add(count * POOL_SIZE + i);
     }
 
     private static Pool pool(Query query) {
@@ -90,7 +96,7 @@ public final class GlQueries {
         int[] slots = Arrays.copyOf(query.slots, query.used);
         query.used = 0;
         Frames.defer(() -> {
-            for (int slot : slots) if (slot >= 0) pool.free.add(slot);
+            for (int slot : slots) pool.free.add(slot);
         });
     }
 
@@ -133,20 +139,20 @@ public final class GlQueries {
         int slot = slot(OCCLUSION);
         addSlot(occlusion, slot);
         boolean precise = occlusion.target == GL15C.GL_SAMPLES_PASSED && Vk.occlusionQueryPrecise;
-        if (slot >= 0) VK12.vkCmdBeginQuery(Frames.cmd, OCCLUSION.handle, slot, precise ? VK12.VK_QUERY_CONTROL_PRECISE_BIT : 0);
+        VK12.vkCmdBeginQuery(Frames.cmd, OCCLUSION.handle(slot), slot % POOL_SIZE, precise ? VK12.VK_QUERY_CONTROL_PRECISE_BIT : 0);
     }
 
     private static void endOcclusion() {
         Passes.end();
         int slot = occlusion.slots[occlusion.used - 1];
-        if (slot >= 0) VK12.vkCmdEndQuery(Frames.cmd, OCCLUSION.handle, slot);
+        VK12.vkCmdEndQuery(Frames.cmd, OCCLUSION.handle(slot), slot % POOL_SIZE);
         occlusion.serial = Frames.serial;
     }
 
     private static void timestamp(Query query) {
         int slot = slot(TIME);
         addSlot(query, slot);
-        if (slot >= 0) VK12.vkCmdWriteTimestamp(Frames.cmd, VK12.VK_PIPELINE_STAGE_BOTTOM_OF_PIPE_BIT, TIME.handle, slot);
+        VK12.vkCmdWriteTimestamp(Frames.cmd, VK12.VK_PIPELINE_STAGE_BOTTOM_OF_PIPE_BIT, TIME.handle(slot), slot % POOL_SIZE);
         query.serial = Frames.serial;
     }
 
@@ -186,25 +192,20 @@ public final class GlQueries {
             return false;
         }
         long total = 0;
-        boolean complete = true;
         try (MemoryStack stack = MemoryStack.stackPush()) {
             LongBuffer value = stack.mallocLong(1);
             long previous = 0;
             for (int i = 0; i < query.used; i++) {
-                if (query.slots[i] < 0) {
-                    complete = false;
-                    continue;
-                }
+                int slot = query.slots[i];
                 // MoltenVK can publish a timestamp after the submission it belongs to has completed.
                 int flags = VK12.VK_QUERY_RESULT_64_BIT | (wait ? VK12.VK_QUERY_RESULT_WAIT_BIT : 0);
-                int status = VK12.vkGetQueryPoolResults(Vk.device, pool(query).handle, query.slots[i], 1, value, 8, flags);
+                int status = VK12.vkGetQueryPoolResults(Vk.device, pool(query).handle(slot), slot % POOL_SIZE, 1, value, 8, flags);
                 if (status == VK12.VK_NOT_READY) return false;
                 Vk.check(status, "read a query");
                 total = query.target == GL33C.GL_TIME_ELAPSED ? value.get(0) - previous : query.target == GL33C.GL_TIMESTAMP ? value.get(0) : total + value.get(0);
                 previous = value.get(0);
             }
         }
-        if (!complete && query.target == GL33C.GL_TIME_ELAPSED) total = 0;
         query.result = pool(query) == TIME ? (long) (total * (double) Vk.timestampPeriod) : query.target == GL15C.GL_SAMPLES_PASSED ? total : total != 0 ? 1 : 0;
         query.ready = true;
         return true;
