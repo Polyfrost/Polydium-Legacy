@@ -31,6 +31,7 @@ public final class GlScenes {
         Configuration.OPENGL_EXPLICIT_INIT.set(true);
         GL.create(new FunctionProvider() { public long getFunctionAddress(ByteBuffer n) { return 1; } });
         GL.setCapabilities(Capabilities.get());
+        checks++; if (!GL.getCapabilities().GL_ARB_compatibility) { failures++; System.out.println("GL_ARB_compatibility missing"); }
         GlFramebuffers.resizeDefault(W, H);
         System.out.println(glGetString(GL_VENDOR) + " | " + glGetString(GL_RENDERER) + " | " + glGetString(GL_VERSION));
         int rounds = args.length > 0 ? Integer.parseInt(args[0]) : 3;
