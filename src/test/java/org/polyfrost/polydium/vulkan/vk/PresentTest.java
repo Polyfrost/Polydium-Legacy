@@ -115,7 +115,6 @@ public final class PresentTest {
     private static final class Hooks implements PolydiumVulkanHooks {
         int inline, worker, handedOff, taken, discarded, created, destroyed, images, wide, high;
         boolean allow = true, fail;
-        long presentMillis;
 
         @Override public boolean allowPresentThread() { return allow; }
         @Override public void frameHandedOff() { handedOff++; }
@@ -125,10 +124,6 @@ public final class PresentTest {
         }
         @Override public void beforeQueueSubmit(VkQueue queue, VkSubmitInfo2.Buffer submits, MemoryStack stack) {
             if (submits.get(0).pCommandBufferInfos() == null) discarded++;
-        }
-        @Override public void beforePresent(VkQueue queue, VkPresentInfoKHR info, MemoryStack stack) {
-            if (presentMillis == 0) return;
-            try { Thread.sleep(presentMillis); } catch (InterruptedException e) { throw new IllegalStateException(e); }
         }
         @Override public void afterPresent(VkQueue queue, VkPresentInfoKHR info, int result, MemoryStack stack) {
             if (Thread.currentThread().getName().equals("Polydium Present")) worker++;
@@ -251,14 +246,6 @@ public final class PresentTest {
         FramePath.reset();
         frames(140);
         check(HOOKS.worker > 60, "the present thread gets its turn without help");
-
-        pickWorker();
-        HOOKS.presentMillis = 20;
-        frames(11);
-        HOOKS.presentMillis = 0;
-        Field acquire = FramePath.class.getDeclaredField("windowAcquireNanos");
-        acquire.setAccessible(true);
-        check(acquire.getLong(null) > 100_000_000, "the wait for a slow present counts as blocked: " + acquire.getLong(null));
     }
 
     private static boolean uncapped() {

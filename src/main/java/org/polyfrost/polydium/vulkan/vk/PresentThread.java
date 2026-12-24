@@ -43,11 +43,7 @@ final class PresentThread {
 
     /** Waits until the present thread is done with its frame. Throws when that frame failed or the driver never returns. */
     static void drain() {
-        if (job != null) {
-            long start = System.nanoTime();
-            await();
-            FramePath.recordAcquire(System.nanoTime() - start);
-        }
+        if (job != null) await();
         Throwable thrown = failure;
         if (thrown == null) return;
         failure = null;
