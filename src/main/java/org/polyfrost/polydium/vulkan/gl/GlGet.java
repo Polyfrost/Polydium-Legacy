@@ -39,7 +39,7 @@ import org.polyfrost.polydium.vulkan.vk.Vk;
 /** State queries. */
 public final class GlGet {
     public static final String[] EXTENSIONS = {
-        "GL_ARB_base_instance", "GL_ARB_buffer_storage", "GL_ARB_copy_buffer", "GL_ARB_debug_output", "GL_ARB_draw_elements_base_vertex", "GL_ARB_draw_instanced",
+        "GL_ARB_base_instance", "GL_ARB_buffer_storage", "GL_ARB_compatibility", "GL_ARB_copy_buffer", "GL_ARB_debug_output", "GL_ARB_draw_elements_base_vertex", "GL_ARB_draw_instanced",
         "GL_ARB_fragment_shader", "GL_ARB_framebuffer_object", "GL_ARB_instanced_arrays", "GL_ARB_map_buffer_range", "GL_ARB_multi_draw_indirect",
         "GL_ARB_multitexture", "GL_ARB_occlusion_query", "GL_ARB_occlusion_query2", "GL_ARB_sampler_objects", "GL_ARB_shader_objects", "GL_ARB_sync",
         "GL_ARB_texture_env_combine", "GL_ARB_texture_non_power_of_two", "GL_ARB_texture_storage", "GL_ARB_timer_query", "GL_ARB_uniform_buffer_object",
