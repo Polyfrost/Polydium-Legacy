@@ -334,7 +334,7 @@ public final class EarlyVulkan {
         String exe = ProcessHandle.current().info().command().orElse(null);
         if (exe == null) return false;
         Process reg = new ProcessBuilder("reg", "query", "HKCU\\Software\\Microsoft\\DirectX\\UserGpuPreferences", "/v", exe).redirectErrorStream(true).start();
-        return new String(reg.getInputStream().readAllBytes()).contains("GpuPreference=1;");
+        return new String(reg.getInputStream().readAllBytes(), StandardCharsets.UTF_8).contains("GpuPreference=1;");
     }
 
     private static void carryPackGraphicsApi() throws IOException {

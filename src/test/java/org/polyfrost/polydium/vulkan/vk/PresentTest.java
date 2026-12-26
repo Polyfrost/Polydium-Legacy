@@ -141,6 +141,7 @@ public final class PresentTest {
     private static final Hooks HOOKS = new Hooks();
 
     /** Registers the hooks the way the loader does for a mod's entrypoint. */
+    // the loader keeps its entrypoints in private fields
     @SuppressWarnings("unchecked")
     private static void addHooks() throws Exception {
         Field field = FabricLoaderImpl.class.getDeclaredField("entrypointStorage");

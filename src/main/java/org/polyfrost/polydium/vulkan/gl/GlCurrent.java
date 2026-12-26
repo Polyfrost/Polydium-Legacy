@@ -812,7 +812,7 @@ public final class GlCurrent {
     }
 
     public static void nglVertexAttrib4uiv(int index, long p) {
-        attrib(index, memGetInt(p) & 0xFFFFFFFFL, memGetInt(p + 4) & 0xFFFFFFFFL, memGetInt(p + 8) & 0xFFFFFFFFL, memGetInt(p + 12) & 0xFFFFFFFFL);
+        attrib(index, (float) (memGetInt(p) & 0xFFFFFFFFL), (float) (memGetInt(p + 4) & 0xFFFFFFFFL), (float) (memGetInt(p + 8) & 0xFFFFFFFFL), (float) (memGetInt(p + 12) & 0xFFFFFFFFL));
     }
 
     public static void nglVertexAttrib4Nbv(int index, long p) {

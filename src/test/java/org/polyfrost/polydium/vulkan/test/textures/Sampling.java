@@ -200,7 +200,7 @@ final class Sampling {
         Main.check(kept && Passes.active, "pass survives uploads and rebinding");
         Main.same(expected, Main.read(SIZE, SIZE), 0, "texture created inside a pass");
 
-        depthCompare(fbo);
+        depthCompare();
         texelBuffer();
         volumesAndCubes();
         GlPrograms.glUseProgram(0);
@@ -210,7 +210,7 @@ final class Sampling {
         Main.noError("sampling");
     }
 
-    private static void depthCompare(int fbo) {
+    private static void depthCompare() {
         int depth = Main.texture(Main.T2D);
         ByteBuffer half = memAlloc(4);
         half.putFloat(0, 0.5f);

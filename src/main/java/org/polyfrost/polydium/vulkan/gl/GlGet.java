@@ -536,7 +536,7 @@ public final class GlGet {
             GlFixed.error(GL11C.GL_INVALID_VALUE);
             return 0;
         }
-        return ranges == null ? name(buffers[index]) : one(ranges[index]);
+        return ranges == null ? name(buffers[index]) : one((double) ranges[index]);
     }
 
     private static void put(float[] from, int at, int count, long out, boolean ints, boolean color) {

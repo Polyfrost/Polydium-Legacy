@@ -250,7 +250,7 @@ final class Pipelines {
             stages.get(0).sType$Default().stage(VK12.VK_SHADER_STAGE_VERTEX_BIT).module(program.vertexModule).pName(stack.UTF8("main"));
             if (topology == POINTS) {
                 VkSpecializationMapEntry.Buffer size = VkSpecializationMapEntry.calloc(1, stack).constantID(2).offset(0).size(4);
-                stages.get(0).pSpecializationInfo(VkSpecializationInfo.calloc(stack).pMapEntries(size).pData(stack.malloc(4).putFloat(0, Math.max(1, state >> 41 & 255))));
+                stages.get(0).pSpecializationInfo(VkSpecializationInfo.calloc(stack).pMapEntries(size).pData(stack.malloc(4).putFloat(0, (float) Math.max(1, state >> 41 & 255))));
             }
             VkSpecializationMapEntry.Buffer entries = VkSpecializationMapEntry.calloc(1, stack).constantID(0).offset(0).size(4);
             VkSpecializationInfo constants = VkSpecializationInfo.calloc(stack).pMapEntries(entries)

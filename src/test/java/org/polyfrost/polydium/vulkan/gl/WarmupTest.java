@@ -26,7 +26,7 @@ public final class WarmupTest {
         command.addAll(ManagementFactory.getRuntimeMXBean().getInputArguments());
         command.addAll(List.of("-cp", System.getProperty("java.class.path"), RedirectedMain.class.getName(), WarmupTest.class.getName(), "record"));
         if (new ProcessBuilder(command).inheritIO().start().waitFor() != 0) throw new AssertionError("the first session failed");
-        long recorded = Files.readAllLines(recipes).size() - 1;
+        int recorded = Files.readAllLines(recipes).size() - 1;
         Files.write(recipes, List.of("broken 0 1", "0:zz 0 0 0 0 0 0 0", ""), StandardOpenOption.APPEND);
 
         GlScenes.main(new String[]{"1"});

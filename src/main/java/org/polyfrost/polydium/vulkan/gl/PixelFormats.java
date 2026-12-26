@@ -37,6 +37,8 @@ public final class PixelFormats {
     private static final int ZERO = 4, ONE = 5;
 
     /**
+     * How a GL internal format is stored and read.
+     *
      * @param vk     format of the image. sRGB images are UNORM so that rendering, clears and copies stay raw as in GL.
      * @param view   format of the sampling view
      * @param base   GL base internal format

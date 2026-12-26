@@ -11,6 +11,7 @@ import java.nio.file.attribute.FileTime;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
+import java.util.Objects;
 import net.fabricmc.loader.api.ModContainer;
 import net.fabricmc.loader.api.metadata.ModMetadata;
 import net.fabricmc.loader.impl.FabricLoaderImpl;
@@ -241,7 +242,7 @@ public final class WindowTest {
 
     private static void finish(boolean vulkan, String notice) {
         EarlyVulkan.loadFinished(vulkan);
-        if (EarlyVulkan.switchedTo() != notice) throw new AssertionError("notice " + EarlyVulkan.switchedTo() + " instead of " + notice);
+        if (!Objects.equals(EarlyVulkan.switchedTo(), notice)) throw new AssertionError("notice " + EarlyVulkan.switchedTo() + " instead of " + notice);
     }
 
     private static void packs() throws Exception {

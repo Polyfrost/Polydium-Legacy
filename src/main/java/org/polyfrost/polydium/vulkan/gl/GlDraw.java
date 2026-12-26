@@ -376,6 +376,8 @@ public final class GlDraw {
         return false;
     }
 
+    // command buffers are compared by identity
+    @SuppressWarnings("ReferenceEquality")
     private static void variant(GlVertexArray vertices, int topology, boolean wide) {
         if (Frames.cmd != recorded || GlState.dirty == Dirty.ALL) reset();
         int mask = vertices.enabled;
@@ -425,6 +427,8 @@ public final class GlDraw {
         return program != null && program.linked;
     }
 
+    // command buffers are compared by identity
+    @SuppressWarnings("ReferenceEquality")
     private static boolean prepare(GlVertexArray vertices, int topology, int first, int count, boolean indexed) {
         variant(vertices, topology, false);
         if (!bindProgram()) return false;

@@ -7,6 +7,8 @@ import java.lang.foreign.MemorySegment;
 import java.lang.foreign.ValueLayout;
 
 /** Native copies of Java arrays for the array overloads of GL functions. Small ones reuse one scratch block. */
+// the segments cover blocks this class allocated itself
+@SuppressWarnings("restricted")
 public final class Arrays {
     private static final int SCRATCH_SIZE = 65536;
     private static final long SCRATCH = nmemAllocChecked(SCRATCH_SIZE);

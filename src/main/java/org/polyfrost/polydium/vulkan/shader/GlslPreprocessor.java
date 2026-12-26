@@ -5,6 +5,7 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 
@@ -146,7 +147,7 @@ final class GlslPreprocessor {
     /** Accepts "1f" and drops the double suffix: Metal has no doubles, they all become floats. */
     private static String number(String text, boolean hex) {
         if (hex) return text;
-        String lower = text.toLowerCase();
+        String lower = text.toLowerCase(Locale.ROOT);
         if (lower.endsWith("lf")) lower = lower.substring(0, lower.length() - 2);
         boolean suffix = lower.endsWith("f");
         if (suffix) lower = lower.substring(0, lower.length() - 1);

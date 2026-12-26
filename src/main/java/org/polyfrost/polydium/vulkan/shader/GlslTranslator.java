@@ -162,12 +162,10 @@ public final class GlslTranslator {
         double[] initial;
         int unit;
         final GlslShader.Uniform[] declared = new GlslShader.Uniform[3];
-        final GlslShader owner;
         /** Offset for data, first sampler or texel buffer number otherwise. */
         int index;
 
-        UniformEntry(GlslShader owner, GlslType type) {
-            this.owner = owner;
+        UniformEntry(GlslType type) {
             this.type = type;
         }
     }
@@ -180,7 +178,7 @@ public final class GlslTranslator {
         final Set<String> builtins = new HashSet<>();
         /** Fixed-function attributes in use, by {@link Attr} source. */
         final Map<Integer, String> attributes = new LinkedHashMap<>();
-        final Map<GlslType.Struct, String> structNames = new IdentityHashMap<>();
+        final IdentityHashMap<GlslType.Struct, String> structNames = new IdentityHashMap<>();
         final StringBuilder declarations = new StringBuilder();
         final StringBuilder body = new StringBuilder();
         final Set<Integer> fragmentData = new HashSet<>();
@@ -513,7 +511,7 @@ public final class GlslTranslator {
         for (GlslShader.Uniform uniform : stage.shader.uniforms.values()) {
             if (!stage.uses(uniform.name())) continue;
             GlslType type = uniform.type();
-            UniformEntry entry = uniforms.computeIfAbsent(uniform.name(), key -> new UniformEntry(stage.shader, type));
+            UniformEntry entry = uniforms.computeIfAbsent(uniform.name(), key -> new UniformEntry(type));
             if (!entry.type.sameAs(type)) throw new GlslException("ERROR: uniform '" + uniform.name() + "' has different types in the vertex and fragment shader\n");
             entry.declared[stage.slot] = uniform;
             if (entry.initial == null) entry.initial = uniform.initial();

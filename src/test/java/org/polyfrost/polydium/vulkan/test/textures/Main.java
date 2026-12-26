@@ -255,7 +255,7 @@ public final class Main {
         ByteBuffer first = random(size * size * 4);
         image(RGBA, size, size, BGRA, REV, first);
         for (int i = 0; i < model.length; i++) model[i] = swapRedBlue(first.getInt(i * 4));
-        int fbo = framebuffer();
+        framebuffer();
         GlFramebuffers.glFramebufferTexture2D(FBO, COLOR0, T2D, texture, 0);
         for (int round = 0; round < 40; round++) {
             for (int n = RANDOM.nextInt(60); n >= 0; n--) {
@@ -338,7 +338,7 @@ public final class Main {
         for (int i = 0; i < 64; i++) good &= back.getInt(i * 4) == data.getInt(i * 4);
         check(good, "1D image");
 
-        int fbo = framebuffer();
+        framebuffer();
         for (int[] target : new int[][]{{volume, 5}, {array, 6}}) {
             GlFramebuffers.glFramebufferTextureLayer(FBO, COLOR0, target[0], 0, target[1]);
             equal(0x8CD5, GlFramebuffers.glCheckFramebufferStatus(FBO), "layer framebuffer status");
@@ -456,7 +456,7 @@ public final class Main {
         ByteBuffer data = random(size * size * 4);
         image(0x8058, size, size, RGBA, UB, data);
         int[] model = ints(data, size * size);
-        int fbo = framebuffer();
+        framebuffer();
         GlFramebuffers.glFramebufferTexture2D(FBO, COLOR0, T2D, texture, 0);
         GlFramebuffers.nglGenRenderbuffers(1, OUT);
         int depth = memGetInt(OUT);
@@ -612,7 +612,7 @@ public final class Main {
     private static void pixelBuffers() {
         int size = 32, bytes = size * size * 4;
         ByteBuffer data = random(bytes + 64), back = memAlloc(bytes);
-        int unpack = buffer(0x88EC, bytes + 64, memAddress(data), 0x88E4);
+        buffer(0x88EC, bytes + 64, memAddress(data), 0x88E4);
         int texture = texture(T2D);
         for (int format : new int[]{RGBA, BGRA}) {
             GlTextures.nglTexImage2D(T2D, 0, 0x8058, size, size, 0, format, UB, 64);
@@ -620,7 +620,7 @@ public final class Main {
             equal(data.slice(64, bytes), back, "unpack buffer " + Integer.toHexString(format));
         }
         GlBuffers.glBindBuffer(0x88EC, 0);
-        int fbo = framebuffer();
+        framebuffer();
         GlFramebuffers.glFramebufferTexture2D(FBO, COLOR0, T2D, texture, 0);
         int pack = buffer(0x88EB, bytes, 0, 0x88E1);
         for (int format : new int[]{RGBA, BGRA, 0x8000}) {
@@ -656,7 +656,7 @@ public final class Main {
         int size = 16, rounds = 12;
         int source = texture(T2D);
         image(0x8058, size, size, RGBA, UB, null);
-        int fbo = framebuffer();
+        framebuffer();
         GlFramebuffers.glFramebufferTexture2D(FBO, COLOR0, T2D, source, 0);
         int[] copies = new int[rounds];
         int[][] expected = new int[rounds][];

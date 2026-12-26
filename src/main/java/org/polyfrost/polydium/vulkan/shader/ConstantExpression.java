@@ -9,6 +9,8 @@ final class ConstantExpression {
         {"||"}, {"^^"}, {"&&"}, {"|"}, {"^"}, {"&"}, {"==", "!="}, {"<", ">", "<=", ">="}, {"<<", ">>"}, {"+", "-"}, {"*", "/", "%"},
     };
 
+    // never serialized
+    @SuppressWarnings("serial")
     private static final class NotConstant extends RuntimeException {
         NotConstant() {
             super(null, null, false, false);
@@ -95,7 +97,7 @@ final class ConstantExpression {
             case "*" -> a * b;
             case "/" -> {
                 if (!floating && b == 0) throw new NotConstant();
-                yield floating ? a / b : (long) a / (long) b;
+                yield floating ? a / b : (double) (long) (a / b);
             }
             default -> {
                 if (b == 0) throw new NotConstant();

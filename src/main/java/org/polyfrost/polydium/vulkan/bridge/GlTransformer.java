@@ -8,6 +8,7 @@ import pl.tomgirl.pylon.fabric.MixinTransformerDelegate;
 final class GlTransformer<T extends TreeTransformer & IMixinTransformer> extends MixinTransformerDelegate<T> {
     private final GlRedirect redirect;
 
+    // the delegate is the transformer Fabric Loader keeps in an untyped field
     @SuppressWarnings("unchecked")
     GlTransformer(Object delegate, GlRedirect redirect) {
         this.delegate = (T) delegate;

@@ -284,8 +284,8 @@ public final class Passes {
         if (GlState.scissorTest) {
             left = Math.clamp(GlState.scissorX, 0, right);
             bottom = Math.clamp(GlState.scissorY, 0, top);
-            right = (int) Math.clamp((long) GlState.scissorX + GlState.scissorWidth, left, right);
-            top = (int) Math.clamp((long) GlState.scissorY + GlState.scissorHeight, bottom, top);
+            right = Math.clamp((long) GlState.scissorX + GlState.scissorWidth, left, right);
+            top = Math.clamp((long) GlState.scissorY + GlState.scissorHeight, bottom, top);
         }
         if (left >= right || bottom >= top) return;
         int outputCount = GlFramebuffers.formats(framebuffer.formatId).color().length;

@@ -680,6 +680,7 @@ public final class FixedTests {
         System.out.println("lists ok");
     }
 
+    // the caller knows the type of the field it asks for
     @SuppressWarnings("unchecked")
     private static <T> T hidden(Class<?> owner, String field, Object instance) {
         try {

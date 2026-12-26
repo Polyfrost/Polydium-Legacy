@@ -37,7 +37,8 @@ public final class GlBuffers {
     private record Storage(long buffer, long allocation, long mapped, long size) {
     }
 
-    @SuppressWarnings("unchecked")
+    // Java can't create arrays of a generic type
+    @SuppressWarnings({"unchecked", "rawtypes"})
     private static final ArrayDeque<Storage>[] POOL = new ArrayDeque[MAX_CLASS + 1];
 
     private static GlBuffer[] table = new GlBuffer[256];
