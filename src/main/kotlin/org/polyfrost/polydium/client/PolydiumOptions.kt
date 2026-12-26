@@ -31,6 +31,7 @@ object PolydiumOptions : ClientModInitializer, OptionStorage<PolydiumConfig> {
             group(
                 "world",
                 toggle("render_entities", "Entities", "Mobs, players, items and other entities in the world. Item frames Argentum bakes into terrain always draw.", PolydiumConfig::renderEntities),
+                slider("entity_distance", "Entity Distance", "How far away mobs, players, items and other entities are drawn, along with their name tags. Never draws them farther than vanilla. Does not affect bosses, block entities, or item frames Argentum bakes into terrain.", PolydiumConfig.ENTITY_DISTANCE_MAX, "Vanilla", PolydiumConfig::entityDistance, PolydiumConfig.ENTITY_DISTANCE_MIN, 8, " blocks"),
                 toggle("render_block_entities", "Block Entities", "Signs, banners, skulls and other block entities. Ones Argentum bakes into terrain always draw.", PolydiumConfig::renderBlockEntities),
                 toggle("render_world_border", "World Border", "The world border wall.", PolydiumConfig::renderWorldBorder),
             ),
@@ -67,13 +68,13 @@ object PolydiumOptions : ClientModInitializer, OptionStorage<PolydiumConfig> {
             .setBinding({ config, value -> property.set(config, value) }, { config -> property.get(config) })
             .build()
 
-    private fun slider(path: String, name: String, tooltip: String, max: Int, maxLabel: String, property: KMutableProperty1<PolydiumConfig, Int>): Option<Int> =
+    private fun slider(path: String, name: String, tooltip: String, max: Int, maxLabel: String, property: KMutableProperty1<PolydiumConfig, Int>, min: Int = 1, step: Int = 1, unit: String = "/s"): Option<Int> =
         OptionImpl.createBuilder(Int::class.java, this)
             .setId(OptionIdentifier.create("polydium", path).cast())
             .setName(TextComponent.literal(name))
             .setTooltip(TextComponent.literal(tooltip))
-            .setControl { SliderControl(it, 1, max, 1) { value -> TextComponent.literal(if (value == max) maxLabel else "$value/s") } }
-            .setBinding({ config, value -> property.set(config, value) }, { config -> property.get(config).coerceIn(1, max) })
+            .setControl { SliderControl(it, min, max, step) { value -> TextComponent.literal(if (value == max) maxLabel else "$value$unit") } }
+            .setBinding({ config, value -> property.set(config, value) }, { config -> property.get(config).coerceIn(min, max) })
             .build()
 
     override fun getData(): PolydiumConfig = PolydiumConfig.INSTANCE
