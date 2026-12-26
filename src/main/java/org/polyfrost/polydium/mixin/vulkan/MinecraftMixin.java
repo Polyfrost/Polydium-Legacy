@@ -1,7 +1,7 @@
 package org.polyfrost.polydium.mixin.vulkan;
 
 import net.minecraft.client.Minecraft;
-import net.minecraft.util.crash.CrashReport;
+import net.minecraft.CrashReport;
 import org.polyfrost.polydium.client.VulkanPrompt;
 import org.polyfrost.polydium.early.EarlyVulkan;
 import org.spongepowered.asm.mixin.Mixin;

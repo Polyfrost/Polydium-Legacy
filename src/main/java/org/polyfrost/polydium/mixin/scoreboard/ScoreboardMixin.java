@@ -1,8 +1,10 @@
 package org.polyfrost.polydium.mixin.scoreboard;
 
-import net.minecraft.scoreboard.Scoreboard;
-import net.minecraft.scoreboard.ScoreboardObjective;
+import net.minecraft.world.scores.Scoreboard;
+import net.minecraft.world.scores.Objective;
 import net.minecraft.scoreboard.ScoreboardScore;
+import org.jspecify.annotations.Nullable;
+import org.polyfrost.lint.annotations.AllowInjector;
 import org.spongepowered.asm.mixin.Final;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
@@ -23,24 +25,27 @@ import java.util.Map;
 public abstract class ScoreboardMixin {
     @Shadow
     @Final
-    private Map<String, Map<ScoreboardObjective, ScoreboardScore>> scores;
+    private Map<String, Map<Objective, ScoreboardScore>> scores;
 
     @Unique
-    private final Map<ScoreboardObjective, Map<String, ScoreboardScore>> polydium$scoresByObjective = new HashMap<>();
+    private final Map<Objective, Map<String, ScoreboardScore>> polydium$scoresByObjective = new HashMap<>();
 
     @Inject(method = "getScore", at = @At("RETURN"))
-    private void polydium$indexScore(String owner, ScoreboardObjective objective, CallbackInfoReturnable<ScoreboardScore> cir) {
+    private void polydium$indexScore(String owner, Objective objective, CallbackInfoReturnable<ScoreboardScore> cir) {
         polydium$scoresByObjective.computeIfAbsent(objective, o -> new HashMap<>()).put(owner, cir.getReturnValue());
     }
 
-    @Inject(method = "getScores(Lnet/minecraft/scoreboard/ScoreboardObjective;)Ljava/util/Collection;", at = @At("HEAD"), cancellable = true)
-    private void polydium$indexedScores(ScoreboardObjective objective, CallbackInfoReturnable<Collection<ScoreboardScore>> cir) {
+    // an index entry is stale once its score object was replaced
+    @SuppressWarnings("ReferenceEquality")
+    @AllowInjector.CancellableInject(reason = "Replaces the scan over all owners, which is all the method does")
+    @Inject(method = "getScores(Lnet/minecraft/world/scores/Objective;)Ljava/util/Collection;", at = @At("HEAD"), cancellable = true)
+    private void polydium$indexedScores(Objective objective, CallbackInfoReturnable<Collection<ScoreboardScore>> cir) {
         List<ScoreboardScore> list = new ArrayList<>();
         Map<String, ScoreboardScore> indexed = polydium$scoresByObjective.get(objective);
         if (indexed != null) {
-            for (Iterator<Map.Entry<String, ScoreboardScore>> it = indexed.entrySet().iterator(); it.hasNext(); ) {
+            for (Iterator<Map.Entry<String, ScoreboardScore>> it = indexed.entrySet().iterator(); it.hasNext();) {
                 Map.Entry<String, ScoreboardScore> entry = it.next();
-                Map<ScoreboardObjective, ScoreboardScore> owned = scores.get(entry.getKey());
+                Map<Objective, ScoreboardScore> owned = scores.get(entry.getKey());
                 if (owned != null && owned.get(objective) == entry.getValue()) {
                     list.add(entry.getValue());
                 } else {
@@ -53,11 +58,11 @@ public abstract class ScoreboardMixin {
     }
 
     @Inject(method = "removeScore", at = @At("HEAD"))
-    private void polydium$unindexScore(String owner, ScoreboardObjective objective, CallbackInfo ci) {
+    private void polydium$unindexScore(String owner, @Nullable Objective objective, CallbackInfo ci) {
         if (objective == null) {
-            Map<ScoreboardObjective, ScoreboardScore> owned = scores.get(owner);
+            Map<Objective, ScoreboardScore> owned = scores.get(owner);
             if (owned != null) {
-                for (ScoreboardObjective ownedObjective : owned.keySet()) {
+                for (Objective ownedObjective : owned.keySet()) {
                     polydium$unindex(owner, ownedObjective);
                 }
             }
@@ -67,7 +72,7 @@ public abstract class ScoreboardMixin {
     }
 
     @Unique
-    private void polydium$unindex(String owner, ScoreboardObjective objective) {
+    private void polydium$unindex(String owner, Objective objective) {
         Map<String, ScoreboardScore> indexed = polydium$scoresByObjective.get(objective);
         if (indexed != null && indexed.remove(owner) != null && indexed.isEmpty()) {
             polydium$scoresByObjective.remove(objective);
@@ -75,7 +80,7 @@ public abstract class ScoreboardMixin {
     }
 
     @Inject(method = "removeObjective", at = @At("HEAD"))
-    private void polydium$unindexObjective(ScoreboardObjective objective, CallbackInfo ci) {
+    private void polydium$unindexObjective(Objective objective, CallbackInfo ci) {
         polydium$scoresByObjective.remove(objective);
     }
 }

@@ -1,102 +1,67 @@
 plugins {
-    java
-    id("net.fabricmc.fabric-loom-remap") version("1.17.+")
-    id("ploceus") version("1.17.+")
-    id("me.modmuss50.mod-publish-plugin") version "2.2.0"
+    id("org.polyfrost.mod")
+    kotlin("jvm")
 }
 
-group = "org.polyfrost"
-version = providers.gradleProperty("mod_version").get()
-
-java.toolchain {
-    languageVersion = JavaLanguageVersion.of(25)
-}
-
-@Suppress("MayBeConstant")
-object Versions {
-    val minecraft = "1.8.9"
-    val feather = "2"
-    val fabric = "0.19.5"
-    val netty = "4.2.18.Final"
-    val argentum = "1.1.0"
-    val lwjgl = "3.4.3"
-    val pylon = "0.3.2"
-}
-
-loom {
-    accessWidenerPath = file("src/main/resources/polydium.accesswidener")
-    runs.named("client") {
-        jvmArguments.add("-Dmixin.debug.export=true")
+polyfrost {
+    // only while the Vulkan renderer is in development: it stays Java, and these checks are about style
+    lint {
+        javaPackages("org.polyfrost.polydium.api", "org.polyfrost.polydium.early", "org.polyfrost.polydium.vulkan")
+        disable(
+            "ArrayRecordComponent",
+            "AssignmentExpression",
+            "IncrementInForLoopAndHeader",
+            "MutablePublicArray",
+            "OperatorPrecedence",
+            "RefactorSwitch",
+            "RethrowReflectiveOperationExceptionAsLinkageError",
+            "ShortCircuitBoolean",
+            "StaticAssignmentOfThrowable",
+            "StringSplitter",
+            "ThreadPriorityCheck",
+            "TypeParameterUnusedInFormals",
+        )
     }
-}
-
-ploceus {
-    setIntermediaryGeneration(2)
-}
-
-repositories {
-    mavenCentral()
-    maven("https://maven.cloverclient.com/releases")
-    exclusiveContent {
-        forRepository { maven("https://api.modrinth.com/maven") }
-        filter { includeGroup("maven.modrinth") }
+    publishing {
+        // Polydium's Modrinth project also holds the 1.21+ uploads, which share this name
+        displayName = "{version}"
+        modrinth { requires("argentum", "pylon") }
     }
-    // Mojang's repository has these modules too, but not the natives for every platform.
-    exclusiveContent {
-        forRepository { mavenCentral() }
-        filter { listOf("vulkan", "vma", "shaderc").forEach { includeModule("org.lwjgl", "lwjgl-$it") } }
-    }
-}
-
-// Pylon brings LWJGL 3 under the same class names.
-listOf("compileClasspath", "runtimeClasspath", "testCompileClasspath", "testRuntimeClasspath").forEach { name ->
-    configurations.named(name) { exclude(group = "org.lwjgl.lwjgl") }
 }
 
 dependencies {
-    minecraft("com.mojang:minecraft:${Versions.minecraft}")
-    mappings(ploceus.featherMappings(Versions.feather))
-
-    modImplementation("net.fabricmc:fabric-loader:${Versions.fabric}")
-    val argentum = create("maven.modrinth:argentum:${Versions.argentum}")
-    modCompileOnly(argentum)
-    // Celeritas is only published inside Argentum's jar.
-    val argentumJar = configurations.detachedConfiguration(argentum)
-    compileOnly(zipTree(argentumJar.elements.map { it.single() }).matching { include("META-INF/jars/celeritas-common-*.jar") })
+    val argentum = "dev.rdh:argentum:1.1.0+63f3fb4"
+    modCompileOnly(argentum) { isTransitive = false }
+    modLocalRuntime(argentum) {
+        // dev-only mods that Argentum's POM lists as runtime dependencies
+        exclude(group = "com.terraformersmc")
+        exclude(group = "me.djtheredstoner")
+    }
+    compileOnly("org.embeddedt.celeritas:celeritas-common:2.6.0-dev.2") { isTransitive = false }
     compileOnly("org.joml:joml:1.10.8")
     testImplementation("org.joml:joml:1.10.8")
-
-    modImplementation("pl.tomgirl:pylon:${Versions.pylon}") { isTransitive = false }
-    listOf("vulkan", "vma", "shaderc").forEach { module ->
-        include(implementation("org.lwjgl:lwjgl-$module:${Versions.lwjgl}") { isTransitive = false })
-        val platforms = if (module == "vulkan") listOf("macos", "macos-arm64")
-            else listOf("windows", "windows-arm64", "linux", "linux-arm64", "macos", "macos-arm64")
-        platforms.forEach { include(runtimeOnly("org.lwjgl:lwjgl-$module:${Versions.lwjgl}:natives-$it") { isTransitive = false }) }
-    }
-
     listOf("resolver", "resolver-dns", "codec-dns").forEach {
-        compileOnly("io.netty:netty-$it:${Versions.netty}") { isTransitive = false }
+        compileOnly("io.netty:netty-$it:4.2.18.Final") { isTransitive = false }
+    }
+
+    listOf("vulkan", "vma", "shaderc").forEach { module ->
+        val lwjgl = "org.lwjgl:lwjgl-$module:3.4.3"
+        include(implementation(lwjgl) { isTransitive = false })
+        val platforms = if (module == "vulkan") {
+            listOf("macos", "macos-arm64")
+        } else {
+            listOf("windows", "windows-arm64", "linux", "linux-arm64", "macos", "macos-arm64")
+        }
+        platforms.forEach { include(runtimeOnly("$lwjgl:natives-$it") { isTransitive = false }) }
     }
 }
 
-tasks.assemble {
-    dependsOn("remapJar")
-}
-
-tasks.processResources {
-    val v = project.version
-    inputs.property("version", v)
-
-    filesMatching("fabric.mod.json") {
-        expand("version" to v)
-    }
+tasks.test {
+    // the mixin test would otherwise look for a GPU and remember the result in the user's own folders
+    systemProperty("polydium.vulkanEligible", false)
 }
 
 // The renderer suites are main classes that need a Vulkan driver, so `build` only compiles them.
-tasks.test {
-    enabled = false
-}
-
 val vulkanTest = tasks.register("vulkanTest") {
     group = "verification"
     description = "Runs the renderer suites on this machine's Vulkan driver."
@@ -123,25 +88,4 @@ mapOf(
         workingDir = temporaryDir
     }
     vulkanTest.configure { dependsOn(run) }
-}
-
-publishMods {
-    val modrinthToken = providers.gradleProperty("publish.modrinth.token")
-        .orElse(providers.gradleProperty("modrinth.token"))
-
-    file = tasks.remapJar.flatMap { it.archiveFile }
-    displayName = project.version.toString()
-    version = "v${project.version}"
-    changelog = rootProject.file("CHANGELOG.md").takeIf { it.exists() }?.readText() ?: "No changelog provided."
-    type = if ("beta" in project.version.toString()) BETA else STABLE
-    modLoaders.add("ornithe")
-    dryRun = !modrinthToken.isPresent
-
-    modrinth {
-        projectId = "hbSfT032"
-        accessToken = modrinthToken
-        minecraftVersions.add(Versions.minecraft)
-        environment = CLIENT_ONLY
-        requires("argentum", "pylon")
-    }
 }

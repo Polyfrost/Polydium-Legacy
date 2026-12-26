@@ -1,20 +1,21 @@
 package org.polyfrost.polydium.mixin.srv;
 
-import com.llamalad7.mixinextras.injector.wrapmethod.WrapMethod;
-import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import net.minecraft.client.network.ServerAddress;
 import org.polyfrost.polydium.client.SrvLookup;
 import org.spongepowered.asm.mixin.Mixin;
+import org.spongepowered.asm.mixin.injection.At;
+import org.spongepowered.asm.mixin.injection.Inject;
+import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 @Mixin(ServerAddress.class)
 public abstract class ServerAddressMixin {
-    @WrapMethod(method = "parseAddress")
-    private static String[] polydium$deferSrvLookup(String address, Operation<String[]> original) {
+    @Inject(method = "parseAddress", at = @At("HEAD"), cancellable = true)
+    private static void polydium$deferSrvLookup(String address, CallbackInfoReturnable<String[]> cir) {
         String[] deferred = SrvLookup.DEFERRED.get();
         if (deferred == null) {
-            return original.call(address);
+            return;
         }
         deferred[0] = address;
-        return new String[]{address, "25565"};
+        cir.setReturnValue(new String[]{address, "25565"});
     }
 }

@@ -24,7 +24,7 @@ public abstract class ArgentumWorldRendererMixin {
     /** Argentum throws its shaders away in both, and would build them again in the middle of the game. */
     @Inject(method = {"setWorld", "reload"}, at = @At("TAIL"))
     private void polydium$preloadShaders(CallbackInfo ci) {
-        if (Minecraft.getInstance().world == null) return;
+        if (Minecraft.getInstance().level == null) return;
         long begin = System.nanoTime();
         for (Object renderer : new Object[]{this.modelInstancer, this.cloudRenderer, this.endPortalRenderer}) {
             try {

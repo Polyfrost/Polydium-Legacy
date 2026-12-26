@@ -2,27 +2,26 @@ package org.polyfrost.polydium.mixin;
 
 import com.llamalad7.mixinextras.utils.MixinInternals;
 import java.io.IOException;
-import java.util.List;
 import java.util.Set;
 import org.objectweb.asm.tree.ClassNode;
+import org.polyfrost.mixin.PolyfrostMixinPlugin;
 import org.polyfrost.polydium.PolydiumConfig;
 import org.polyfrost.polydium.early.EarlyVulkan;
 import org.polyfrost.polydium.early.LunarGuard;
 import org.polyfrost.polydium.early.OperationInliner;
 import org.polyfrost.polydium.vulkan.bridge.VulkanLauncher;
 import org.spongepowered.asm.mixin.MixinEnvironment;
-import org.spongepowered.asm.mixin.extensibility.IMixinConfigPlugin;
-import org.spongepowered.asm.mixin.extensibility.IMixinInfo;
 import org.spongepowered.asm.mixin.transformer.ext.IExtension;
 import org.spongepowered.asm.mixin.transformer.ext.ITargetClassContext;
 import org.spongepowered.asm.service.MixinService;
 
-public class PolydiumMixinPlugin implements IMixinConfigPlugin {
+public class PolydiumMixinPlugin extends PolyfrostMixinPlugin {
     private static final String PACKAGE = "org.polyfrost.polydium.mixin.";
     private static boolean vulkan;
 
     @Override
     public boolean shouldApplyMixin(String targetClassName, String mixinClassName) {
+        if (!super.shouldApplyMixin(targetClassName, mixinClassName)) return false;
         if (EarlyVulkan.disabled(mixinClassName)) return false;
         PolydiumConfig config = PolydiumConfig.INSTANCE;
         String feature = mixinClassName.substring(PACKAGE.length(), mixinClassName.indexOf('.', PACKAGE.length()));
@@ -45,7 +44,13 @@ public class PolydiumMixinPlugin implements IMixinConfigPlugin {
             case "guiscale" -> config.guiScaleCaching;
             // Crash recovery and the prompt that offers Vulkan also have to work on OpenGL.
             case "vulkan" -> vulkan || mixinClassName.endsWith(".MinecraftMixin");
-            case "directrendering" -> argentumHasPrimitiveDirectRendering();
+            case "directrendering" -> hasBooleanField("dev.rdh.argentum.impl.config.ArgentumConfig", "directRendering");
+            case "postpass" -> config.postPassSavings;
+            case "endsky" -> config.endSkyBatching;
+            case "vignette" -> config.skipEmptyVignette;
+            case "soundfix" -> config.soundReloadBackoff && hasBooleanField("io.github.moehreag.soundfix.sounds.SoundEngine", "loaded");
+            case "namestrip" -> config.nameStripFastPath;
+            case "itemphysic" -> classExists("xyz.tryfle.oitemphysic.mixin.ItemEntityRendererMixin");
             default -> true;
         };
     }
@@ -59,11 +64,10 @@ public class PolydiumMixinPlugin implements IMixinConfigPlugin {
         }
     }
 
-    private static boolean argentumHasPrimitiveDirectRendering() {
+    private static boolean hasBooleanField(String className, String field) {
         try {
-            ClassNode node = MixinService.getService().getBytecodeProvider()
-                    .getClassNode("dev.rdh.argentum.impl.config.ArgentumConfig");
-            return node.fields.stream().anyMatch(f -> f.name.equals("directRendering") && f.desc.equals("Z"));
+            ClassNode node = MixinService.getService().getBytecodeProvider().getClassNode(className);
+            return node.fields.stream().anyMatch(f -> f.name.equals(field) && f.desc.equals("Z"));
         } catch (ClassNotFoundException | IOException e) {
             return false;
         }
@@ -71,16 +75,12 @@ public class PolydiumMixinPlugin implements IMixinConfigPlugin {
 
     @Override
     public void onLoad(String mixinPackage) {
+        super.onLoad(mixinPackage);
         LunarGuard.check();
         MixinInternals.registerExtension(new StartupProtection());
         if (!EarlyVulkan.disabled("OperationInliner")) MixinInternals.registerExtension(new OperationInliner("inline"));
         VulkanLauncher.install();
         vulkan = VulkanLauncher.active();
-    }
-
-    @Override
-    public String getRefMapperConfig() {
-        return null;
     }
 
     @Override
@@ -115,18 +115,5 @@ public class PolydiumMixinPlugin implements IMixinConfigPlugin {
         @Override
         public void export(MixinEnvironment environment, String name, boolean force, ClassNode node) {
         }
-    }
-
-    @Override
-    public List<String> getMixins() {
-        return null;
-    }
-
-    @Override
-    public void preApply(String targetClassName, ClassNode targetClass, String mixinClassName, IMixinInfo mixinInfo) {
-    }
-
-    @Override
-    public void postApply(String targetClassName, ClassNode targetClass, String mixinClassName, IMixinInfo mixinInfo) {
     }
 }

@@ -6,6 +6,8 @@ import org.polyfrost.polydium.early.EarlyVulkan;
 import org.polyfrost.polydium.vulkan.bridge.VulkanLauncher;
 
 /** Offers Vulkan once and tells the player when the graphics API changed. */
+// Java while the renderer is in development
+@SuppressWarnings("PreferKotlin")
 public final class VulkanPrompt {
     private static boolean loaded;
 
@@ -22,10 +24,10 @@ public final class VulkanPrompt {
         if (switchedTo == null && !EarlyVulkan.promptPending() || minecraft.player == null || minecraft.screen != null) return;
         if (switchedTo != null) {
             EarlyVulkan.switchShown();
-            minecraft.openScreen(switchNotice(switchedTo.equals("vulkan")));
+            minecraft.setScreen(switchNotice(switchedTo.equals("vulkan")));
         } else {
             EarlyVulkan.promptDone();
-            if (!VulkanLauncher.active()) minecraft.openScreen(prompt());
+            if (!VulkanLauncher.active()) minecraft.setScreen(prompt());
         }
     }
 

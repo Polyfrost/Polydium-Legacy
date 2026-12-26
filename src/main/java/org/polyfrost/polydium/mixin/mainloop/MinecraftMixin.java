@@ -4,11 +4,12 @@ import com.llamalad7.mixinextras.injector.v2.WrapWithCondition;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.entity.living.player.LocalClientPlayerEntity;
-import net.minecraft.client.render.GameRenderer;
-import net.minecraft.client.sound.system.SoundManager;
+import net.minecraft.client.player.LocalPlayer;
+import net.minecraft.client.renderer.GameRenderer;
+import net.minecraft.client.sounds.SoundManager;
 import net.minecraft.client.twitch.TwitchStream;
-import net.minecraft.entity.living.player.PlayerEntity;
+import net.minecraft.world.entity.player.Player;
+import org.jspecify.annotations.Nullable;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
@@ -24,7 +25,7 @@ public abstract class MinecraftMixin {
     private long polydium$lastListenerUpdate = System.nanoTime() - LISTENER_INTERVAL_NANOS;
 
     @Unique
-    private LocalClientPlayerEntity polydium$wallPlayer;
+    private @Nullable LocalPlayer polydium$wallPlayer;
 
     @Unique
     private int polydium$wallTick;
@@ -36,21 +37,23 @@ public abstract class MinecraftMixin {
     private boolean polydium$inWall;
 
     // Every update queues two commands and interrupts the sound thread.
-    @WrapWithCondition(method = "runGame", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/sound/system/SoundManager;updateListener(Lnet/minecraft/entity/living/player/PlayerEntity;F)V"))
-    private boolean polydium$limitListenerUpdates(SoundManager soundManager, PlayerEntity player, float tickDelta) {
+    @WrapWithCondition(method = "runGame", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/sounds/SoundManager;updateListener(Lnet/minecraft/world/entity/player/Player;F)V"))
+    private boolean polydium$limitListenerUpdates(SoundManager soundManager, @Nullable Player player, float tickDelta) {
         long now = System.nanoTime();
         if (now - this.polydium$lastListenerUpdate < LISTENER_INTERVAL_NANOS) return false;
         this.polydium$lastListenerUpdate = now;
         return true;
     }
 
-    @WrapOperation(method = "runGame", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/entity/living/player/LocalClientPlayerEntity;isInWall()Z"))
-    private boolean polydium$inWallOncePerTick(LocalClientPlayerEntity player, Operation<Boolean> original) {
-        if (player != this.polydium$wallPlayer || player.ticks != this.polydium$wallTick
+    // the cached player is compared by instance
+    @SuppressWarnings("ReferenceEquality")
+    @WrapOperation(method = "runGame", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/player/LocalPlayer;isInWall()Z"))
+    private boolean polydium$inWallOncePerTick(LocalPlayer player, Operation<Boolean> original) {
+        if (player != this.polydium$wallPlayer || player.tickCount != this.polydium$wallTick
                 || player.x != this.polydium$wallX || player.y != this.polydium$wallY || player.z != this.polydium$wallZ) {
             this.polydium$inWall = original.call(player);
             this.polydium$wallPlayer = player;
-            this.polydium$wallTick = player.ticks;
+            this.polydium$wallTick = player.tickCount;
             this.polydium$wallX = player.x;
             this.polydium$wallY = player.y;
             this.polydium$wallZ = player.z;
@@ -59,13 +62,13 @@ public abstract class MinecraftMixin {
     }
 
     // The cached player holds the old world, so drop it when the world goes away.
-    @Inject(method = "setWorld(Lnet/minecraft/client/world/ClientWorld;Ljava/lang/String;)V", at = @At("HEAD"))
+    @Inject(method = "setWorld(Lnet/minecraft/client/multiplayer/ClientLevel;Ljava/lang/String;)V", at = @At("HEAD"))
     private void polydium$forgetWallPlayer(CallbackInfo ci) {
         this.polydium$wallPlayer = null;
     }
 
     // The Twitch integration no longer works, but its overlay still pays for a GUI setup and a depth clear.
-    @WrapWithCondition(method = "runGame", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/render/GameRenderer;renderStreamOverlay(F)V"))
+    @WrapWithCondition(method = "runGame", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/renderer/GameRenderer;renderStreamOverlay(F)V"))
     private boolean polydium$skipStreamOverlay(GameRenderer renderer, float tickDelta) {
         return false;
     }

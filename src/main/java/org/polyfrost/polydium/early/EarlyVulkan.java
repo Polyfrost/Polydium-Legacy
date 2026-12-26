@@ -28,12 +28,15 @@ import net.fabricmc.loader.api.FabricLoader;
 import net.fabricmc.loader.api.ModContainer;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
+import org.jspecify.annotations.NullUnmarked;
 import org.lwjgl.system.APIUtil;
 import org.lwjgl.system.JNI;
 import org.lwjgl.system.SharedLibrary;
 import org.polyfrost.polydium.vulkan.vk.Vk;
 
 /** Chooses the graphics API of a launch and remembers how Vulkan did, in small files under {@code <gameDir>/polydium}. */
+// null annotations are left out while the renderer is in development
+@NullUnmarked
 public final class EarlyVulkan {
     private static final Logger LOGGER = LogManager.getLogger("Polydium");
 

@@ -1,6 +1,6 @@
 package org.polyfrost.polydium.mixin.hud;
 
-import net.minecraft.client.render.platform.GlStateManager;
+import com.mojang.blaze3d.platform.GlStateManager;
 import org.lwjgl.opengl.GL11;
 import org.polyfrost.polydium.client.HudCache;
 import org.spongepowered.asm.mixin.Mixin;
