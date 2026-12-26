@@ -46,7 +46,7 @@ final class VulkanScreen extends Screen {
         this.lines = this.font.split(this.text, Math.min(this.width - 50, this.maxTextWidth));
         this.imageHeight = this.image == null ? 0 : Math.min(this.maxImageHeight, this.height / 3);
         int buttonsTop = this.font.lineHeight * (this.lines.size() + 1) + SPACING * 3 + this.imageHeight
-            + (this.note == null ? 0 : this.font.lineHeight + SPACING);
+                + (this.note == null ? 0 : this.font.lineHeight + SPACING);
         this.top = Math.max(0, (this.height - buttonsTop - BUTTON_HEIGHT) / 2);
         int left = (this.width - this.choices.length * (BUTTON_WIDTH + SPACING) + SPACING) / 2;
         for (int i = 0; i < this.choices.length; i++) {

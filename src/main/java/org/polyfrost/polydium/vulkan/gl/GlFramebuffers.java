@@ -242,7 +242,8 @@ public final class GlFramebuffers {
                 return;
             }
             if ((!depth || framebuffer.depth == texture) && (!stencil || framebuffer.stencil == texture)
-                && framebuffer.depthLevel == level && framebuffer.depthLayer == layer) return;
+                    && framebuffer.depthLevel == level && framebuffer.depthLayer == layer)
+                return;
             if (depth) framebuffer.depth = texture;
             if (stencil) framebuffer.stencil = texture;
             if (texture != null) {
@@ -410,13 +411,13 @@ public final class GlFramebuffers {
         int color = framebuffer.name == 0 && attachment >= GL11C.GL_FRONT_LEFT && attachment <= GL11C.GL_BACK ? 0 : attachment - GL30C.GL_COLOR_ATTACHMENT0;
         boolean isColor = color >= 0 && color < GlFramebuffer.MAX_COLOR;
         GlTexture texture = isColor ? framebuffer.color[color]
-            : attachment == GL30C.GL_STENCIL_ATTACHMENT || attachment == GL11C.GL_STENCIL ? framebuffer.stencil : framebuffer.depth;
+                : attachment == GL30C.GL_STENCIL_ATTACHMENT || attachment == GL11C.GL_STENCIL ? framebuffer.stencil : framebuffer.depth;
         int level = isColor ? framebuffer.colorLevel[color] : framebuffer.depthLevel;
         int layer = isColor ? framebuffer.colorLayer[color] : framebuffer.depthLayer;
         PixelFormats.Format format = texture == null ? null : texture.format;
         memPutInt(out, switch (name) {
             case GL30C.GL_FRAMEBUFFER_ATTACHMENT_OBJECT_TYPE -> texture == null ? GL11C.GL_NONE : framebuffer.name == 0 ? GL30C.GL_FRAMEBUFFER_DEFAULT
-                : texture.target == GL30C.GL_RENDERBUFFER ? GL30C.GL_RENDERBUFFER : GL11C.GL_TEXTURE;
+                    : texture.target == GL30C.GL_RENDERBUFFER ? GL30C.GL_RENDERBUFFER : GL11C.GL_TEXTURE;
             case GL30C.GL_FRAMEBUFFER_ATTACHMENT_OBJECT_NAME -> texture == null ? 0 : texture.name;
             case GL30C.GL_FRAMEBUFFER_ATTACHMENT_TEXTURE_LEVEL -> level;
             case GL30C.GL_FRAMEBUFFER_ATTACHMENT_TEXTURE_CUBE_MAP_FACE ->
@@ -561,7 +562,7 @@ public final class GlFramebuffers {
         if (GlLists.recording && GlLists.add(() -> glClear(mask))) return;
         for (int i = 0; i < 4; i++) CLEAR[i] = Float.floatToRawIntBits(GlState.clearColor[i]);
         Passes.clear((mask & GL11C.GL_COLOR_BUFFER_BIT) != 0 ? 255 : 0, (mask & GL11C.GL_DEPTH_BUFFER_BIT) != 0, (mask & GL11C.GL_STENCIL_BUFFER_BIT) != 0,
-            CLEAR, GlState.clearDepth, GlState.clearStencil);
+                CLEAR, GlState.clearDepth, GlState.clearStencil);
     }
 
     public static void nglClearBufferfv(int buffer, int index, long value) {
@@ -650,7 +651,7 @@ public final class GlFramebuffers {
                 if (target == null) continue;
                 int at = draw.drawBuffers[i];
                 PixelTransfer.blit(source, read.colorLevel[read.readBuffer], read.colorLayer[read.readBuffer], target, draw.colorLevel[at], draw.colorLayer[at],
-                    sx0, sy0, sx1, sy1, dx0, dy0, dx1, dy1, PixelFormats.COLOR, filter == GL11C.GL_LINEAR, true);
+                        sx0, sy0, sx1, sy1, dx0, dy0, dx1, dy1, PixelFormats.COLOR, filter == GL11C.GL_LINEAR, true);
             }
         }
         if ((planes & PixelFormats.DEPTH) != 0 && (depthAttachment(read) == null || depthAttachment(draw) == null)) planes &= ~PixelFormats.DEPTH;
@@ -718,8 +719,8 @@ public final class GlFramebuffers {
         int planes = !depth && !stencil ? PixelFormats.COLOR : stencil ? PixelFormats.STENCIL : format == GL30C.GL_DEPTH_STENCIL ? target.format.planes() : PixelFormats.DEPTH;
         int left = Math.round(rasterX), bottom = Math.round(rasterY);
         PixelTransfer.blit(image, 0, 0, target, planes == PixelFormats.COLOR ? framebuffer.colorLevel[at] : framebuffer.depthLevel,
-            planes == PixelFormats.COLOR ? framebuffer.colorLayer[at] : framebuffer.depthLayer,
-            0, 0, width, height, left, bottom, left + Math.round(width * zoomX), bottom + Math.round(height * zoomY), planes, false, true);
+                planes == PixelFormats.COLOR ? framebuffer.colorLayer[at] : framebuffer.depthLayer,
+                0, 0, width, height, left, bottom, left + Math.round(width * zoomX), bottom + Math.round(height * zoomY), planes, false, true);
         GlTextures.release(image);
     }
 

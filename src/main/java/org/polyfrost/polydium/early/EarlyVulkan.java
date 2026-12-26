@@ -84,7 +84,7 @@ public final class EarlyVulkan {
         // The window marks the start again, so a crash of another mod before that doesn't count against Vulkan.
         markVulkanStart(false);
         promptPending = markerState() == null && !exists("vulkan-prompt") && Boolean.TRUE.equals(vulkanEligible())
-            && probeGuarded() && unavailableReason == null;
+                && probeGuarded() && unavailableReason == null;
         return vulkan;
     }
 
@@ -192,8 +192,8 @@ public final class EarlyVulkan {
         String previous = expected != null && expected.startsWith("any:") ? expected.substring("any:".length()) : null;
         boolean unknown = expected == null || previous != null;
         boolean switched = unknown
-            ? (backendChanged || requested != null && !requested.equals(backend)) && !backend.equals(previous)
-            : !expected.equals(backend);
+                ? (backendChanged || requested != null && !requested.equals(backend)) && !backend.equals(previous)
+                : !expected.equals(backend);
         if (!switched) {
             write("expected-backend", backend);
         } else {

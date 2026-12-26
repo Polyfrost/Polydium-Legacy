@@ -69,7 +69,7 @@ public final class PixelTransfer {
             case GL12C.GL_PACK_SKIP_IMAGES -> PACK + SKIP_IMAGES;
             case GL12C.GL_PACK_IMAGE_HEIGHT -> PACK + IMAGE_HEIGHT;
             default -> name >= GL11C.GL_UNPACK_SWAP_BYTES && name <= GL11C.GL_UNPACK_ALIGNMENT ? name - GL11C.GL_UNPACK_SWAP_BYTES
-                : name >= GL11C.GL_PACK_SWAP_BYTES && name <= GL11C.GL_PACK_ALIGNMENT ? PACK + name - GL11C.GL_PACK_SWAP_BYTES : -1;
+                    : name >= GL11C.GL_PACK_SWAP_BYTES && name <= GL11C.GL_PACK_ALIGNMENT ? PACK + name - GL11C.GL_PACK_SWAP_BYTES : -1;
         };
     }
 
@@ -148,7 +148,7 @@ public final class PixelTransfer {
 
     /** Buffer to image copy. {@code main} forces the main command buffer because the source was written there. */
     private static void copyIn(GlTexture texture, int plane, int level, int x, int y, int z, int width, int height, int depth,
-                               long buffer, long offset, int rowLength, int imageHeight, boolean main) {
+            long buffer, long offset, int rowLength, int imageHeight, boolean main) {
         boolean volume = texture.target == GL12C.GL_TEXTURE_3D;
         if (main || texture.lastUsed >= Frames.serial) {
             VkCommandBuffer cmd = Passes.transfer(texture);
@@ -160,7 +160,8 @@ public final class PixelTransfer {
             return;
         }
         if (regionCount != 0 && (regionTexture != texture || regionBuffer != buffer || regionCount == MAX_REGIONS
-            || overlaps(plane, level, x, y, z, width, height, depth))) flush();
+                || overlaps(plane, level, x, y, z, width, height, depth)))
+            flush();
         int box = regionCount * 8;
         REGION_BOXES[box] = plane;
         REGION_BOXES[box + 1] = level;
@@ -180,14 +181,15 @@ public final class PixelTransfer {
         int[] boxes = REGION_BOXES;
         for (int i = regionCount * 8 - 8; i >= 0; i -= 8) {
             if (boxes[i] == plane && boxes[i + 1] == level && x < boxes[i + 3] && boxes[i + 2] < x + width && y < boxes[i + 5] && boxes[i + 4] < y + height
-                && z < boxes[i + 7] && boxes[i + 6] < z + depth) return true;
+                    && z < boxes[i + 7] && boxes[i + 6] < z + depth)
+                return true;
         }
         return false;
     }
 
     private static boolean covers(GlTexture texture, int level, int x, int y, int z, int width, int height, int depth) {
         return x == 0 && y == 0 && z == 0 && width == Math.max(1, texture.width >> level) && height == Math.max(1, texture.height >> level)
-            && depth == slices(texture, level);
+                && depth == slices(texture, level);
     }
 
     /** Array layers, or slices of a 3D level. */
@@ -197,7 +199,7 @@ public final class PixelTransfer {
 
     private static boolean outside(GlTexture texture, int level, int x, int y, int z, int width, int height, int depth) {
         return level < 0 || level >= texture.levels || x < 0 || y < 0 || z < 0 || width < 0 || height < 0 || depth < 0
-            || x + width > Math.max(1, texture.width >> level) || y + height > Math.max(1, texture.height >> level) || z + depth > slices(texture, level);
+                || x + width > Math.max(1, texture.width >> level) || y + height > Math.max(1, texture.height >> level) || z + depth > slices(texture, level);
     }
 
     /** Forgets or records the pending clear of planes that are about to be written. */
@@ -242,7 +244,7 @@ public final class PixelTransfer {
         GlBuffer source = GlState.pixelUnpackBuffer;
         if (source == null && pixels == 0) return;
         int planes = !depthFormat ? PixelFormats.COLOR : format == GL11C.GL_STENCIL_INDEX ? PixelFormats.STENCIL
-            : format == GL11C.GL_DEPTH_COMPONENT ? PixelFormats.DEPTH : image.planes();
+                : format == GL11C.GL_DEPTH_COMPONENT ? PixelFormats.DEPTH : image.planes();
         planes &= image.planes();
         if (planes == 0) {
             error(GL11C.GL_INVALID_OPERATION);
@@ -258,7 +260,7 @@ public final class PixelTransfer {
         boolean swap = STORE[SWAP_BYTES] != 0 && typeSize > 1;
         if (depthFormat) {
             uploadDepth(texture, planes, level, x, y, z, width, height, depth, format, type, swap, row, slice,
-                (source == null ? pixels : GlBuffers.readable(source) + pixels) + start);
+                    (source == null ? pixels : GlBuffers.readable(source) + pixels) + start);
             return;
         }
         int imageOrder = PixelFormats.storageOrder(texture), imageType = PixelFormats.storageType(texture.vkFormat);
@@ -266,7 +268,7 @@ public final class PixelTransfer {
         if (source != null) {
             long offset = source.offset + pixels + start;
             boolean direct = sameLayout(order, type, swap, imageOrder, imageType) && row % texel == 0 && slice % row == 0
-                && offset % texel == 0 && (offset & 3) == 0;
+                    && offset % texel == 0 && (offset & 3) == 0;
             if (direct) {
                 if (pixels + start + slice * (depth - 1) + row * (height - 1) + (long) width * texel > source.size) {
                     error(GL11C.GL_INVALID_OPERATION);
@@ -292,7 +294,7 @@ public final class PixelTransfer {
         long staging = Ring.alloc(tightRow * height * depth, 16);
         long buffer = Ring.buffer, offset = Ring.offset;
         PixelConvert.convert(pixels + start, order, type, swap, row, slice, staging, imageOrder, imageType, false, tightRow, tightRow * height,
-            width, height, depth, false, image.integer());
+                width, height, depth, false, image.integer());
         copyIn(texture, PixelFormats.COLOR, level, x, y, z, width, height, depth, buffer, offset, 0, 0, false);
     }
 
@@ -302,7 +304,7 @@ public final class PixelTransfer {
     }
 
     private static void uploadDepth(GlTexture texture, int planes, int level, int x, int y, int z, int width, int height, int depth,
-                                    int format, int type, boolean swap, long row, long slice, long pixels) {
+            int format, int type, boolean swap, long row, long slice, long pixels) {
         long count = (long) width * height * depth;
         if (format != GL30C.GL_DEPTH_STENCIL) {
             boolean stencil = planes == PixelFormats.STENCIL;
@@ -310,7 +312,7 @@ public final class PixelTransfer {
             long staging = Ring.alloc(count * texel, 16);
             long buffer = Ring.buffer, offset = Ring.offset;
             PixelConvert.convert(pixels, PixelFormats.RED, type, swap, row, slice, staging, PixelFormats.RED, stencil ? GL11C.GL_UNSIGNED_BYTE : GL11C.GL_FLOAT, false,
-                (long) width * texel, (long) width * texel * height, width, height, depth, false, stencil);
+                    (long) width * texel, (long) width * texel * height, width, height, depth, false, stencil);
             copyIn(texture, planes, level, x, y, z, width, height, depth, buffer, offset, 0, 0, false);
             return;
         }
@@ -356,7 +358,7 @@ public final class PixelTransfer {
     }
 
     private static void copyOut(GlTexture texture, int plane, int level, int x, int y, int z, int width, int height, int depth,
-                                long buffer, long offset, int rowLength, int imageHeight) {
+            long buffer, long offset, int rowLength, int imageHeight) {
         Passes.flushClear(texture);
         VkCommandBuffer cmd = Passes.transfer(texture);
         try (MemoryStack stack = MemoryStack.stackPush()) {
@@ -364,8 +366,8 @@ public final class PixelTransfer {
             region(region, offset, rowLength, imageHeight, plane, texture.target == GL12C.GL_TEXTURE_3D, level, x, y, z, width, height, depth);
             VK12.nvkCmdCopyImageToBuffer(cmd, texture.image, VK12.VK_IMAGE_LAYOUT_GENERAL, buffer, 1, region);
             VkMemoryBarrier2.Buffer barrier = VkMemoryBarrier2.calloc(1, stack).sType$Default()
-                .srcStageMask(KHRSynchronization2.VK_PIPELINE_STAGE_2_ALL_TRANSFER_BIT_KHR).srcAccessMask(KHRSynchronization2.VK_ACCESS_2_TRANSFER_WRITE_BIT_KHR)
-                .dstStageMask(KHRSynchronization2.VK_PIPELINE_STAGE_2_HOST_BIT_KHR).dstAccessMask(KHRSynchronization2.VK_ACCESS_2_HOST_READ_BIT_KHR);
+                    .srcStageMask(KHRSynchronization2.VK_PIPELINE_STAGE_2_ALL_TRANSFER_BIT_KHR).srcAccessMask(KHRSynchronization2.VK_ACCESS_2_TRANSFER_WRITE_BIT_KHR)
+                    .dstStageMask(KHRSynchronization2.VK_PIPELINE_STAGE_2_HOST_BIT_KHR).dstAccessMask(KHRSynchronization2.VK_ACCESS_2_HOST_READ_BIT_KHR);
             VulkanSync.pipelineBarrier(cmd, VkDependencyInfo.calloc(stack).sType$Default().pMemoryBarriers(barrier));
         }
     }
@@ -433,7 +435,7 @@ public final class PixelTransfer {
     }
 
     private static boolean downloadDirect(GlTexture texture, int level, int x, int y, int z, int width, int height, int depth, int format, int order, int type, boolean swap,
-                                          long row, long slice, GlBuffer target, long pixels) {
+            long row, long slice, GlBuffer target, long pixels) {
         boolean depthOnly = format == GL11C.GL_DEPTH_COMPONENT && type == GL11C.GL_FLOAT && !swap;
         if (!depthOnly && texture.format.planes() != PixelFormats.COLOR) return false;
         int texel = depthOnly ? 4 : PixelFormats.texelSize(texture);
@@ -446,7 +448,7 @@ public final class PixelTransfer {
             if (!sameLayout(order, type, swap, PixelFormats.storageOrder(texture), storageType)) {
                 int bytes = PixelConvert.byteOrder(order, type, swap);
                 boolean swizzled = depth == 1 && (texture.vkFormat == VK12.VK_FORMAT_R8G8B8A8_UNORM && bytes == PixelFormats.BGRA
-                    || texture.vkFormat == VK12.VK_FORMAT_B8G8R8A8_UNORM && bytes == PixelFormats.RGBA);
+                        || texture.vkFormat == VK12.VK_FORMAT_B8G8R8A8_UNORM && bytes == PixelFormats.RGBA);
                 if (!swizzled) return false;
                 source = new GlTexture(0);
                 source.target = GL11C.GL_TEXTURE_2D;
@@ -462,7 +464,7 @@ public final class PixelTransfer {
     }
 
     private static void downloadTo(GlTexture texture, int level, int x, int y, int z, int width, int height, int depth, int format, int order, int type, boolean swap,
-                                   long pixels, long row, long slice) {
+            long pixels, long row, long slice) {
         long count = (long) width * height * depth;
         if (format == GL30C.GL_DEPTH_STENCIL) {
             reserveReads(count * 5);
@@ -499,7 +501,7 @@ public final class PixelTransfer {
         finishReads();
         boolean opaque = texture.format.base() == GL11C.GL_RGB && PixelFormats.count(sourceOrder) == 4;
         PixelConvert.convert(readAddress, sourceOrder, sourceType, false, (long) width * texel, (long) width * texel * height,
-            pixels, order, type, swap, row, slice, width, height, depth, opaque, texture.format.integer() || stencil);
+                pixels, order, type, swap, row, slice, width, height, depth, opaque, texture.format.integer() || stencil);
     }
 
     static void downloadCompressed(GlTexture texture, int level, long pixels) {
@@ -519,7 +521,7 @@ public final class PixelTransfer {
 
     /** Copies a rectangle with scaling, flipping and format conversion, clipped to both images. Corners as in glBlitFramebuffer. */
     static void blit(GlTexture source, int sourceLevel, int sourceLayer, GlTexture target, int targetLevel, int targetLayer,
-                     int sx0, int sy0, int sx1, int sy1, int dx0, int dy0, int dx1, int dy1, int planes, boolean linear, boolean scissor) {
+            int sx0, int sy0, int sx1, int sy1, int dx0, int dy0, int dx1, int dy1, int planes, boolean linear, boolean scissor) {
         if (sx0 == sx1 || sy0 == sy1 || dx0 == dx1 || dy0 == dy1) return;
         if (planes == PixelFormats.COLOR && source.format.integer() != target.format.integer()) {
             error(GL11C.GL_INVALID_OPERATION);
@@ -550,13 +552,15 @@ public final class PixelTransfer {
 
         boolean plain = cs1 - cs0 == cx1 - cx0 && ct1 - ct0 == cy1 - cy0;
         if (!alphaFits(source, target) && planes == PixelFormats.COLOR) {
-            if (plain) copyThroughClient(source, sourceLevel, sourceLayer, target, targetLevel, targetLayer, Math.min(cs0, cs1), Math.min(ct0, ct1), Math.min(cx0, cx1), Math.min(cy0, cy1),
-                Math.abs(cx1 - cx0), Math.abs(cy1 - cy0));
-            else Vk.LOGGER.warn("Scaled copy between texture formats {} and {} is not supported", source.internalFormat, target.internalFormat);
+            if (plain)
+                copyThroughClient(source, sourceLevel, sourceLayer, target, targetLevel, targetLayer, Math.min(cs0, cs1), Math.min(ct0, ct1), Math.min(cx0, cx1), Math.min(cy0, cy1),
+                        Math.abs(cx1 - cx0), Math.abs(cy1 - cy0));
+            else
+                Vk.LOGGER.warn("Scaled copy between texture formats {} and {} is not supported", source.internalFormat, target.internalFormat);
             return;
         }
         if (source == target && sourceLevel == targetLevel && sourceLayer == targetLayer && Math.min(cs0, cs1) < Math.max(cx0, cx1) && Math.min(cx0, cx1) < Math.max(cs0, cs1)
-            && Math.min(ct0, ct1) < Math.max(cy0, cy1) && Math.min(cy0, cy1) < Math.max(ct0, ct1)) {
+                && Math.min(ct0, ct1) < Math.max(cy0, cy1) && Math.min(cy0, cy1) < Math.max(ct0, ct1)) {
             int width = Math.abs(cs1 - cs0), height = Math.abs(ct1 - ct0), x = Math.min(cs0, cs1), y = Math.min(ct0, ct1);
             GlTexture copy = new GlTexture(0);
             copy.target = GL11C.GL_TEXTURE_2D;
@@ -568,14 +572,14 @@ public final class PixelTransfer {
         }
         Passes.flushClear(source);
         boolean everything = planes == target.format.planes() && target.layers == 1 && target.depth == 1
-            && Math.abs(cx1 - cx0) == targetWidth && Math.abs(cy1 - cy0) == targetHeight;
+                && Math.abs(cx1 - cx0) == targetWidth && Math.abs(cy1 - cy0) == targetHeight;
         beforeWrite(target, planes, everything);
         VkCommandBuffer cmd = Passes.transfer(source);
         Passes.transition(cmd, target, VK12.VK_IMAGE_LAYOUT_GENERAL);
         target.lastUsed = Frames.serial;
         if (planes != PixelFormats.COLOR && source.vkFormat != target.vkFormat) {
             depthThroughBuffer(cmd, source, sourceLevel, sourceLayer, target, targetLevel, targetLayer, Math.min(cs0, cs1), Math.min(ct0, ct1), Math.min(cx0, cx1), Math.min(cy0, cy1),
-                Math.abs(cx1 - cx0), Math.abs(cy1 - cy0), plain, planes);
+                    Math.abs(cx1 - cx0), Math.abs(cy1 - cy0), plain, planes);
             return;
         }
         boolean sourceVolume = source.target == GL12C.GL_TEXTURE_3D, targetVolume = target.target == GL12C.GL_TEXTURE_3D;
@@ -599,7 +603,7 @@ public final class PixelTransfer {
             region.dstOffsets(1).set(cx1, cy1, targetVolume ? targetLayer + 1 : 1);
             boolean smooth = linear && !source.format.integer() && planes == PixelFormats.COLOR;
             VK12.vkCmdBlitImage(cmd, source.image, VK12.VK_IMAGE_LAYOUT_GENERAL, target.image, VK12.VK_IMAGE_LAYOUT_GENERAL, region,
-                smooth ? VK12.VK_FILTER_LINEAR : VK12.VK_FILTER_NEAREST);
+                    smooth ? VK12.VK_FILTER_LINEAR : VK12.VK_FILTER_NEAREST);
         }
     }
 
@@ -614,7 +618,7 @@ public final class PixelTransfer {
     }
 
     private static void copyThroughClient(GlTexture source, int sourceLevel, int sourceLayer, GlTexture target, int targetLevel, int targetLayer,
-                                          int sx, int sy, int dx, int dy, int width, int height) {
+            int sx, int sy, int dx, int dy, int width, int height) {
         int[] store = STORE.clone();
         GlBuffer pack = GlState.pixelPackBuffer, unpack = GlState.pixelUnpackBuffer;
         System.arraycopy(new int[]{0, 0, 0, 0, 0, 4, 0, 0, 0, 0, 0, 0, 0, 4, 0, 0}, 0, STORE, 0, 16);
@@ -630,7 +634,7 @@ public final class PixelTransfer {
 
     /** Vulkan does not copy between depth formats, but the depth plane of both is 32-bit float in a buffer. */
     private static void depthThroughBuffer(VkCommandBuffer cmd, GlTexture source, int sourceLevel, int sourceLayer, GlTexture target, int targetLevel, int targetLayer,
-                                           int sx, int sy, int dx, int dy, int width, int height, boolean plain, int planes) {
+            int sx, int sy, int dx, int dy, int width, int height, boolean plain, int planes) {
         if (!plain || (planes & PixelFormats.DEPTH) == 0) {
             Vk.LOGGER.warn("Scaled depth blit between different depth formats is not supported");
             return;
@@ -661,7 +665,7 @@ public final class PixelTransfer {
         Passes.flushClear(texture);
         VkCommandBuffer cmd = texture.lastUsed < Frames.serial ? uploadCmd(texture) : Passes.transfer(texture);
         boolean linear = !texture.format.integer() && (PixelFormats.features(texture.vkFormat) & VK12.VK_FORMAT_FEATURE_SAMPLED_IMAGE_FILTER_LINEAR_BIT) != 0
-            && texture.format.planes() == PixelFormats.COLOR;
+                && texture.format.planes() == PixelFormats.COLOR;
         try (MemoryStack stack = MemoryStack.stackPush()) {
             VkImageBlit.Buffer region = VkImageBlit.calloc(1, stack);
             for (int level = texture.baseLevel + 1; level < levels; level++) {
@@ -670,7 +674,7 @@ public final class PixelTransfer {
                 region.srcOffsets(1).set(Math.max(1, texture.width >> level - 1), Math.max(1, texture.height >> level - 1), Math.max(1, texture.depth >> level - 1));
                 region.dstOffsets(1).set(Math.max(1, texture.width >> level), Math.max(1, texture.height >> level), Math.max(1, texture.depth >> level));
                 VK12.vkCmdBlitImage(cmd, texture.image, VK12.VK_IMAGE_LAYOUT_GENERAL, texture.image, VK12.VK_IMAGE_LAYOUT_GENERAL, region,
-                    linear ? VK12.VK_FILTER_LINEAR : VK12.VK_FILTER_NEAREST);
+                        linear ? VK12.VK_FILTER_LINEAR : VK12.VK_FILTER_NEAREST);
                 Frames.fullBarrier(cmd);
                 texture.definedLevels |= 1 << level;
             }

@@ -19,7 +19,7 @@ public final class GlRedirect {
     private static final String OURS = "org/polyfrost/polydium/vulkan/";
     private static final String BRIDGE = OURS + "bridge/";
     private static final List<String> IMPLEMENTATIONS = List.of("GlFixed", "Matrices", "GlImmediate", "GlCurrent", "GlLists", "GlAttribs", "GlGet", "GlTextures",
-        "GlFramebuffers", "GlPrograms", "GlBuffers", "GlArrays", "GlDraw", "GlQueries", "GlSync", "PixelTransfer", "GlEvaluators");
+            "GlFramebuffers", "GlPrograms", "GlBuffers", "GlArrays", "GlDraw", "GlQueries", "GlSync", "PixelTransfer", "GlEvaluators");
     private static final String[] SUFFIXES = {"ARB", "EXT", "APPLE", "KHR", "OES", "ATI", "NV"};
 
     /** Name and descriptor to the class that implements it. */
@@ -35,7 +35,7 @@ public final class GlRedirect {
                     @Override
                     public MethodVisitor visitMethod(int access, String method, String desc, String signature, String[] exceptions) {
                         boolean entry = (access & (Opcodes.ACC_PUBLIC | Opcodes.ACC_STATIC)) == (Opcodes.ACC_PUBLIC | Opcodes.ACC_STATIC)
-                            && (method.startsWith("gl") || method.startsWith("ngl"));
+                                && (method.startsWith("gl") || method.startsWith("ngl"));
                         if (entry) {
                             String previous = targets.put(method + desc, owner);
                             if (previous != null) throw new IllegalStateException(method + desc + " is defined in " + previous + " and " + owner);

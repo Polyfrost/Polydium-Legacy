@@ -12,10 +12,10 @@ import java.util.Set;
 /** Runs the GLSL preprocessor, so that later stages see plain tokens without directives, macros or comments. */
 final class GlslPreprocessor {
     private static final String[] EXTENSIONS = {
-        "GL_ARB_explicit_attrib_location", "GL_ARB_explicit_uniform_location", "GL_ARB_shader_texture_lod", "GL_ARB_shading_language_420pack",
-        "GL_ARB_texture_rectangle", "GL_ARB_uniform_buffer_object", "GL_ARB_draw_instanced", "GL_ARB_shader_bit_encoding", "GL_ARB_gpu_shader5",
-        "GL_ARB_shader_storage_buffer_object", "GL_ARB_fragment_coord_conventions", "GL_ARB_separate_shader_objects", "GL_ARB_shader_draw_parameters",
-        "GL_ARB_shading_language_packing", "GL_ARB_texture_query_lod", "GL_EXT_gpu_shader4", "GL_EXT_texture_array", "GL_EXT_draw_instanced",
+            "GL_ARB_explicit_attrib_location", "GL_ARB_explicit_uniform_location", "GL_ARB_shader_texture_lod", "GL_ARB_shading_language_420pack",
+            "GL_ARB_texture_rectangle", "GL_ARB_uniform_buffer_object", "GL_ARB_draw_instanced", "GL_ARB_shader_bit_encoding", "GL_ARB_gpu_shader5",
+            "GL_ARB_shader_storage_buffer_object", "GL_ARB_fragment_coord_conventions", "GL_ARB_separate_shader_objects", "GL_ARB_shader_draw_parameters",
+            "GL_ARB_shading_language_packing", "GL_ARB_texture_query_lod", "GL_EXT_gpu_shader4", "GL_EXT_texture_array", "GL_EXT_draw_instanced",
     };
 
     private record Macro(List<String> parameters, List<Token> body) {
@@ -112,7 +112,7 @@ final class GlslPreprocessor {
     static List<Token> tokenize(String text, int line) throws GlslException {
         List<Token> out = new ArrayList<>();
         int n = text.length();
-        for (int i = 0; i < n; ) {
+        for (int i = 0; i < n;) {
             char c = text.charAt(i);
             int start = i;
             if (c <= ' ' || c == '\u00a0' || c == '\ufeff') {
@@ -261,7 +261,7 @@ final class GlslPreprocessor {
                 List<List<Token>> arguments = new ArrayList<>();
                 List<Token> argument = new ArrayList<>();
                 int depth = 0;
-                for (i++; ; i++) {
+                for (i++;; i++) {
                     if (i >= tokens.size()) throw error(token.line(), "unterminated call of macro " + token.text());
                     Token part = tokens.get(i);
                     if (part.is("(") && depth++ == 0) continue;

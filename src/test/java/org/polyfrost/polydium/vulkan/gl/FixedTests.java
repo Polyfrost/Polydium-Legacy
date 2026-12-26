@@ -169,8 +169,9 @@ public final class FixedTests {
         Matrix3d normal = new Matrix3d(modelview).invert().transpose();
         double largest = 1;
         for (int c = 0; c < 3; c++) for (int r = 0; r < 3; r++) largest = Math.max(largest, Math.abs(normal.get(c, r)));
-        for (int c = 0; c < 3; c++) for (int r = 0; r < 3; r++)
-            check(Math.abs(memGetFloat(OUT + 128 + c * 16L + r * 4L) - normal.get(c, r)) <= 1e-3 * largest, "normal matrix");
+        for (int c = 0; c < 3; c++)
+            for (int r = 0; r < 3; r++)
+                check(Math.abs(memGetFloat(OUT + 128 + c * 16L + r * 4L) - normal.get(c, r)) <= 1e-3 * largest, "normal matrix");
     }
 
     /** Every static field of the state classes, arrays flattened. */
@@ -202,10 +203,10 @@ public final class FixedTests {
     }
 
     private static final int[] CAPS = {GL11.GL_BLEND, GL11.GL_ALPHA_TEST, GL11.GL_DEPTH_TEST, GL11.GL_CULL_FACE, GL11.GL_LIGHTING, GL11.GL_LIGHT0, GL11.GL_LIGHT0 + 5,
-        GL11.GL_COLOR_MATERIAL, GL11.GL_FOG, GL12.GL_RESCALE_NORMAL, GL11.GL_NORMALIZE, GL11.GL_SCISSOR_TEST, GL11.GL_STENCIL_TEST, GL11.GL_POLYGON_OFFSET_FILL,
-        GL11.GL_POLYGON_OFFSET_LINE, GL11.GL_COLOR_LOGIC_OP, GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_1D, GL11.GL_TEXTURE_GEN_S, GL11.GL_TEXTURE_GEN_Q, GL11.GL_CLIP_PLANE0,
-        GL11.GL_CLIP_PLANE0 + 4, GL11.GL_LINE_SMOOTH, GL11.GL_POINT_SMOOTH, GL11.GL_LINE_STIPPLE, GL20.GL_POINT_SPRITE, GL14.GL_COLOR_SUM, GL11.GL_DITHER,
-        GL11.GL_POLYGON_STIPPLE, GL11.GL_POLYGON_SMOOTH, GL13.GL_MULTISAMPLE, GL13.GL_SAMPLE_ALPHA_TO_COVERAGE, GL30C.GL_FRAMEBUFFER_SRGB};
+            GL11.GL_COLOR_MATERIAL, GL11.GL_FOG, GL12.GL_RESCALE_NORMAL, GL11.GL_NORMALIZE, GL11.GL_SCISSOR_TEST, GL11.GL_STENCIL_TEST, GL11.GL_POLYGON_OFFSET_FILL,
+            GL11.GL_POLYGON_OFFSET_LINE, GL11.GL_COLOR_LOGIC_OP, GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_1D, GL11.GL_TEXTURE_GEN_S, GL11.GL_TEXTURE_GEN_Q, GL11.GL_CLIP_PLANE0,
+            GL11.GL_CLIP_PLANE0 + 4, GL11.GL_LINE_SMOOTH, GL11.GL_POINT_SMOOTH, GL11.GL_LINE_STIPPLE, GL20.GL_POINT_SPRITE, GL14.GL_COLOR_SUM, GL11.GL_DITHER,
+            GL11.GL_POLYGON_STIPPLE, GL11.GL_POLYGON_SMOOTH, GL13.GL_MULTISAMPLE, GL13.GL_SAMPLE_ALPHA_TO_COVERAGE, GL30C.GL_FRAMEBUFFER_SRGB};
 
     private static void vector(float range) {
         for (int i = 0; i < 4; i++) memPutFloat(OUT + i * 4L, number(range));
@@ -218,7 +219,8 @@ public final class FixedTests {
         Matrices.glTranslatef(1, number(3), 2);
         for (int unit = 0; unit < 4; unit++) {
             GlState.activeTexture = unit;
-            for (int cap : CAPS) if (RANDOM.nextBoolean()) GlFixed.glEnable(cap); else GlFixed.glDisable(cap);
+            for (int cap : CAPS) if (RANDOM.nextBoolean()) GlFixed.glEnable(cap);
+            else GlFixed.glDisable(cap);
             GlFixed.glTexEnvi(GL11.GL_TEXTURE_ENV, GL11.GL_TEXTURE_ENV_MODE, pick(GL11.GL_MODULATE, GL11.GL_REPLACE, GL13.GL_COMBINE, GL11.GL_ADD));
             GlFixed.glTexEnvi(GL11.GL_TEXTURE_ENV, GL13.GL_COMBINE_RGB, pick(GL11.GL_MODULATE, GL11.GL_REPLACE, GL13.GL_INTERPOLATE));
             GlFixed.glTexEnvi(GL11.GL_TEXTURE_ENV, GL13.GL_SOURCE1_RGB, pick(GL11.GL_TEXTURE, GL13.GL_CONSTANT, GL13.GL_PRIMARY_COLOR));
@@ -416,8 +418,8 @@ public final class FixedTests {
     /** Every state that drivers without extended dynamic state bake has to give a key of its own. */
     public static void rasterKeys() {
         Runnable[] changes = {() -> {}, () -> GlState.depthMask = false, () -> GlState.depthFunc = GL11.GL_GREATER,
-            () -> GlState.stencilFail = GL11.GL_ZERO, () -> GlState.stencilPass = GL11.GL_ZERO, () -> GlState.stencilDepthFail = GL11.GL_ZERO, () -> GlState.stencilFunc = GL11.GL_LESS,
-            () -> GlState.stencilBackFail = GL11.GL_ZERO, () -> GlState.stencilBackPass = GL11.GL_ZERO, () -> GlState.stencilBackDepthFail = GL11.GL_ZERO, () -> GlState.stencilBackFunc = GL11.GL_LESS};
+                () -> GlState.stencilFail = GL11.GL_ZERO, () -> GlState.stencilPass = GL11.GL_ZERO, () -> GlState.stencilDepthFail = GL11.GL_ZERO, () -> GlState.stencilFunc = GL11.GL_LESS,
+                () -> GlState.stencilBackFail = GL11.GL_ZERO, () -> GlState.stencilBackPass = GL11.GL_ZERO, () -> GlState.stencilBackDepthFail = GL11.GL_ZERO, () -> GlState.stencilBackFunc = GL11.GL_LESS};
         Set<Long> keys = new HashSet<>();
         int count = 0;
         for (int topology = 0; topology < 5; topology++) for (int cull = 0; cull < 4; cull++) for (int front = 0; front < 2; front++) for (int tests = 0; tests < 4; tests++) {
@@ -427,7 +429,7 @@ public final class FixedTests {
         for (Runnable change : changes) {
             boolean mask = GlState.depthMask;
             int[] old = {GlState.depthFunc, GlState.stencilFail, GlState.stencilPass, GlState.stencilDepthFail, GlState.stencilFunc,
-                GlState.stencilBackFail, GlState.stencilBackPass, GlState.stencilBackDepthFail, GlState.stencilBackFunc};
+                    GlState.stencilBackFail, GlState.stencilBackPass, GlState.stencilBackDepthFail, GlState.stencilBackFunc};
             change.run();
             long raster = Pipelines.packRaster(6, 0, 0, true, true), key = Pipelines.intern(raster);
             check(key == Pipelines.intern(raster), "raster key is stable");
@@ -464,7 +466,7 @@ public final class FixedTests {
     public static void getters() {
         GlFixed.glBlendFuncSeparate(GL11.GL_SRC_ALPHA, GL11.GL_ONE_MINUS_SRC_ALPHA, GL11.GL_ONE, GL11.GL_ZERO);
         check(integer(GL14.GL_BLEND_SRC_RGB) == GL11.GL_SRC_ALPHA && integer(GL14.GL_BLEND_DST_RGB) == GL11.GL_ONE_MINUS_SRC_ALPHA
-            && integer(GL14.GL_BLEND_SRC_ALPHA) == GL11.GL_ONE && integer(GL14.GL_BLEND_DST_ALPHA) == GL11.GL_ZERO, "blend func");
+                && integer(GL14.GL_BLEND_SRC_ALPHA) == GL11.GL_ONE && integer(GL14.GL_BLEND_DST_ALPHA) == GL11.GL_ZERO, "blend func");
         GlFixed.glViewport(1, 2, 300, 400);
         integer(GL11.GL_VIEWPORT);
         check(memGetInt(OUT) == 1 && memGetInt(OUT + 4) == 2 && memGetInt(OUT + 8) == 300 && memGetInt(OUT + 12) == 400, "viewport");
@@ -519,9 +521,9 @@ public final class FixedTests {
         for (int i = 0; i < GlGet.EXTENSIONS.length; i++) check(memUTF8(GlGet.nglGetStringi(GL11.GL_EXTENSIONS, i)).equals(GlGet.EXTENSIONS[i]), "extension");
         // Queried by mods, taken from their class files.
         int[] used = {0xb00, 0xb21, 0xb22, 0xb44, 0xb50, 0xb54, 0xb60, 0xb62, 0xb63, 0xb64, 0xb65, 0xb66, 0xb71, 0xb72, 0xb74, 0xb90, 0xba0, 0xba2, 0xba6, 0xba7, 0xbc0,
-            0xbc1, 0xbc2, 0xbe2, 0xbf0, 0xbf1, 0xbf2, 0xc10, 0xc11, 0xc22, 0xc23, 0xc60, 0xd05, 0xd33, 0xd35, 0xd56, 0xd57, 0xde1, 0x2a00, 0x8009, 0x8037, 0x8038, 0x8069,
-            0x809e, 0x809f, 0x80c8, 0x80c9, 0x80ca, 0x80cb, 0x821e, 0x82e8, 0x8450, 0x84e0, 0x84e2, 0x84f6, 0x85b5, 0x8824, 0x8825, 0x883d, 0x8869, 0x8872, 0x8894, 0x88ed,
-            0x88ef, 0x88ff, 0x8b49, 0x8b4c, 0x8b8d, 0x8ca6, 0x8caa, 0x8db9, 0x8e72};
+                0xbc1, 0xbc2, 0xbe2, 0xbf0, 0xbf1, 0xbf2, 0xc10, 0xc11, 0xc22, 0xc23, 0xc60, 0xd05, 0xd33, 0xd35, 0xd56, 0xd57, 0xde1, 0x2a00, 0x8009, 0x8037, 0x8038, 0x8069,
+                0x809e, 0x809f, 0x80c8, 0x80c9, 0x80ca, 0x80cb, 0x821e, 0x82e8, 0x8450, 0x84e0, 0x84e2, 0x84f6, 0x85b5, 0x8824, 0x8825, 0x883d, 0x8869, 0x8872, 0x8894, 0x88ed,
+                0x88ef, 0x88ff, 0x8b49, 0x8b4c, 0x8b8d, 0x8ca6, 0x8caa, 0x8db9, 0x8e72};
         for (int name : used) {
             integer(name);
             noError("glGetInteger(0x" + Integer.toHexString(name) + ")");

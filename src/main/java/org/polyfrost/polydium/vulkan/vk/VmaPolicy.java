@@ -35,8 +35,8 @@ public final class VmaPolicy {
 
     private static int createDedicatedIfLarge(final long allocator, final long bytes, final int flags, final IntUnaryOperator create) {
         if (bytes < ((flags & Vma.VMA_ALLOCATION_CREATE_HOST_ACCESS_SEQUENTIAL_WRITE_BIT) != 0 ? MAPPED_DEDICATED_MIN_BYTES : DEDICATED_MIN_BYTES)
-            || (flags & (Vma.VMA_ALLOCATION_CREATE_DEDICATED_MEMORY_BIT | Vma.VMA_ALLOCATION_CREATE_HOST_ACCESS_RANDOM_BIT)) != 0
-            || nearAllocationLimit(allocator)) {
+                || (flags & (Vma.VMA_ALLOCATION_CREATE_DEDICATED_MEMORY_BIT | Vma.VMA_ALLOCATION_CREATE_HOST_ACCESS_RANDOM_BIT)) != 0
+                || nearAllocationLimit(allocator)) {
             return create.applyAsInt(flags);
         }
         int result = create.applyAsInt(flags | Vma.VMA_ALLOCATION_CREATE_DEDICATED_MEMORY_BIT);

@@ -46,7 +46,7 @@ public final class PixelFormats {
      * @param block  bytes per 4x4 block for compressed formats, else 0
      */
     public record Format(int internal, int vk, int view, int base, int planes, boolean integer, int block,
-                         int red, int green, int blue, int alpha, int depthBits, int stencilBits) {
+            int red, int green, int blue, int alpha, int depthBits, int stencilBits) {
         int texelBits() {
             return block != 0 ? block / 2 : red + green + blue + alpha + depthBits + stencilBits;
         }
@@ -121,7 +121,7 @@ public final class PixelFormats {
     private static Format depth(int internal, int bits, boolean stencil) {
         int vk = stencil ? VK12.VK_FORMAT_D32_SFLOAT_S8_UINT : VK12.VK_FORMAT_D32_SFLOAT;
         return new Format(internal, vk, vk, stencil ? GL30C.GL_DEPTH_STENCIL : GL11C.GL_DEPTH_COMPONENT, stencil ? DEPTH | STENCIL : DEPTH, false, 0,
-            0, 0, 0, 0, bits, stencil ? 8 : 0);
+                0, 0, 0, 0, bits, stencil ? 8 : 0);
     }
 
     private static Format create(int f) {
@@ -174,7 +174,8 @@ public final class PixelFormats {
             case ARBTextureFloat.GL_INTENSITY16F_ARB -> color(f, VK12.VK_FORMAT_R16_SFLOAT, GL11.GL_INTENSITY, 16, 0, 0, 0);
             case ARBTextureFloat.GL_INTENSITY32F_ARB -> color(f, VK12.VK_FORMAT_R32_SFLOAT, GL11.GL_INTENSITY, 32, 0, 0, 0);
             case 2, GL11.GL_LUMINANCE_ALPHA, GL11.GL_LUMINANCE8_ALPHA8, GL11.GL_LUMINANCE4_ALPHA4, GL11.GL_LUMINANCE6_ALPHA2, GL13.GL_COMPRESSED_LUMINANCE_ALPHA,
-                 GL21.GL_SLUMINANCE_ALPHA, GL21.GL_SLUMINANCE8_ALPHA8 -> color(f, VK12.VK_FORMAT_R8G8_UNORM, GL11.GL_LUMINANCE_ALPHA, 8, 0, 0, 8);
+                    GL21.GL_SLUMINANCE_ALPHA, GL21.GL_SLUMINANCE8_ALPHA8 ->
+                color(f, VK12.VK_FORMAT_R8G8_UNORM, GL11.GL_LUMINANCE_ALPHA, 8, 0, 0, 8);
             case GL11.GL_LUMINANCE12_ALPHA4, GL11.GL_LUMINANCE12_ALPHA12, GL11.GL_LUMINANCE16_ALPHA16 ->
                 color(f, VK12.VK_FORMAT_R16G16_UNORM, GL11.GL_LUMINANCE_ALPHA, 16, 0, 0, 16);
             case ARBTextureFloat.GL_LUMINANCE_ALPHA16F_ARB -> color(f, VK12.VK_FORMAT_R16G16_SFLOAT, GL11.GL_LUMINANCE_ALPHA, 16, 0, 0, 16);
@@ -277,7 +278,7 @@ public final class PixelFormats {
             case GL11C.GL_RED, GL11.GL_LUMINANCE, GL11.GL_INTENSITY -> RED;
             case GL30C.GL_RG -> RG;
             default -> texture.vkFormat == VK12.VK_FORMAT_B8G8R8A8_UNORM ? BGRA
-                : texture.vkFormat == VK12.VK_FORMAT_B10G11R11_UFLOAT_PACK32 || texture.vkFormat == VK12.VK_FORMAT_E5B9G9R9_UFLOAT_PACK32 ? RGB : RGBA;
+                    : texture.vkFormat == VK12.VK_FORMAT_B10G11R11_UFLOAT_PACK32 || texture.vkFormat == VK12.VK_FORMAT_E5B9G9R9_UFLOAT_PACK32 ? RGB : RGBA;
         };
     }
 
@@ -285,11 +286,14 @@ public final class PixelFormats {
     static int storageType(int vk) {
         return switch (vk) {
             case VK12.VK_FORMAT_R8_SNORM, VK12.VK_FORMAT_R8G8_SNORM, VK12.VK_FORMAT_R8G8B8A8_SNORM,
-                 VK12.VK_FORMAT_R8_SINT, VK12.VK_FORMAT_R8G8_SINT, VK12.VK_FORMAT_R8G8B8A8_SINT -> GL11C.GL_BYTE;
+                    VK12.VK_FORMAT_R8_SINT, VK12.VK_FORMAT_R8G8_SINT, VK12.VK_FORMAT_R8G8B8A8_SINT ->
+                GL11C.GL_BYTE;
             case VK12.VK_FORMAT_R16_UNORM, VK12.VK_FORMAT_R16G16_UNORM, VK12.VK_FORMAT_R16G16B16A16_UNORM,
-                 VK12.VK_FORMAT_R16_UINT, VK12.VK_FORMAT_R16G16_UINT, VK12.VK_FORMAT_R16G16B16A16_UINT -> GL11C.GL_UNSIGNED_SHORT;
+                    VK12.VK_FORMAT_R16_UINT, VK12.VK_FORMAT_R16G16_UINT, VK12.VK_FORMAT_R16G16B16A16_UINT ->
+                GL11C.GL_UNSIGNED_SHORT;
             case VK12.VK_FORMAT_R16_SNORM, VK12.VK_FORMAT_R16G16_SNORM, VK12.VK_FORMAT_R16G16B16A16_SNORM,
-                 VK12.VK_FORMAT_R16_SINT, VK12.VK_FORMAT_R16G16_SINT, VK12.VK_FORMAT_R16G16B16A16_SINT -> GL11C.GL_SHORT;
+                    VK12.VK_FORMAT_R16_SINT, VK12.VK_FORMAT_R16G16_SINT, VK12.VK_FORMAT_R16G16B16A16_SINT ->
+                GL11C.GL_SHORT;
             case VK12.VK_FORMAT_R16_SFLOAT, VK12.VK_FORMAT_R16G16_SFLOAT, VK12.VK_FORMAT_R16G16B16A16_SFLOAT -> GL30C.GL_HALF_FLOAT;
             case VK12.VK_FORMAT_R32_SFLOAT, VK12.VK_FORMAT_R32G32_SFLOAT, VK12.VK_FORMAT_R32G32B32A32_SFLOAT -> GL11C.GL_FLOAT;
             case VK12.VK_FORMAT_R32_UINT, VK12.VK_FORMAT_R32G32_UINT, VK12.VK_FORMAT_R32G32B32A32_UINT -> GL11C.GL_UNSIGNED_INT;
@@ -330,10 +334,12 @@ public final class PixelFormats {
         return switch (type) {
             case GL11C.GL_UNSIGNED_BYTE, GL11C.GL_BYTE, GL12C.GL_UNSIGNED_BYTE_3_3_2, GL12C.GL_UNSIGNED_BYTE_2_3_3_REV -> 1;
             case GL11C.GL_UNSIGNED_SHORT, GL11C.GL_SHORT, GL30C.GL_HALF_FLOAT, GL12C.GL_UNSIGNED_SHORT_5_6_5, GL12C.GL_UNSIGNED_SHORT_5_6_5_REV,
-                 GL12C.GL_UNSIGNED_SHORT_4_4_4_4, GL12C.GL_UNSIGNED_SHORT_4_4_4_4_REV, GL12C.GL_UNSIGNED_SHORT_5_5_5_1, GL12C.GL_UNSIGNED_SHORT_1_5_5_5_REV -> 2;
+                    GL12C.GL_UNSIGNED_SHORT_4_4_4_4, GL12C.GL_UNSIGNED_SHORT_4_4_4_4_REV, GL12C.GL_UNSIGNED_SHORT_5_5_5_1, GL12C.GL_UNSIGNED_SHORT_1_5_5_5_REV ->
+                2;
             case GL11C.GL_UNSIGNED_INT, GL11C.GL_INT, GL11C.GL_FLOAT, GL12C.GL_UNSIGNED_INT_8_8_8_8, GL12C.GL_UNSIGNED_INT_8_8_8_8_REV,
-                 GL12C.GL_UNSIGNED_INT_10_10_10_2, GL12C.GL_UNSIGNED_INT_2_10_10_10_REV, GL30C.GL_UNSIGNED_INT_24_8,
-                 GL30C.GL_UNSIGNED_INT_10F_11F_11F_REV, GL30C.GL_UNSIGNED_INT_5_9_9_9_REV -> 4;
+                    GL12C.GL_UNSIGNED_INT_10_10_10_2, GL12C.GL_UNSIGNED_INT_2_10_10_10_REV, GL30C.GL_UNSIGNED_INT_24_8,
+                    GL30C.GL_UNSIGNED_INT_10F_11F_11F_REV, GL30C.GL_UNSIGNED_INT_5_9_9_9_REV ->
+                4;
             case GL30C.GL_FLOAT_32_UNSIGNED_INT_24_8_REV -> 8;
             default -> 0;
         };
@@ -342,7 +348,8 @@ public final class PixelFormats {
     static boolean packed(int type) {
         return switch (type) {
             case GL11C.GL_UNSIGNED_BYTE, GL11C.GL_BYTE, GL11C.GL_UNSIGNED_SHORT, GL11C.GL_SHORT, GL30C.GL_HALF_FLOAT,
-                 GL11C.GL_UNSIGNED_INT, GL11C.GL_INT, GL11C.GL_FLOAT -> false;
+                    GL11C.GL_UNSIGNED_INT, GL11C.GL_INT, GL11C.GL_FLOAT ->
+                false;
             default -> true;
         };
     }

@@ -151,7 +151,7 @@ public final class GlImmediate {
             int had = from.size(attribute);
             for (int c = 0; c < to.size(attribute); c++) {
                 float value = c < had ? memGetFloat(source + from.offsets[attribute] + c * 4L)
-                    : had > 0 || attribute == Attr.VERTEX ? c == 3 ? 1f : 0f : GlCurrent.get(attribute, c);
+                        : had > 0 || attribute == Attr.VERTEX ? c == 3 ? 1f : 0f : GlCurrent.get(attribute, c);
                 memPutFloat(target + to.offsets[attribute] + c * 4L, value);
             }
         }

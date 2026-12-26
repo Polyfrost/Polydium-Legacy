@@ -328,7 +328,8 @@ public final class GlFixed {
             case GL31C.GL_PRIMITIVE_RESTART -> primitiveRestart;
             case GL43C.GL_PRIMITIVE_RESTART_FIXED_INDEX -> primitiveRestartFixedIndex;
             case GL11.GL_VERTEX_ARRAY, GL11.GL_NORMAL_ARRAY, GL11.GL_COLOR_ARRAY, GL11.GL_TEXTURE_COORD_ARRAY,
-                 GL14.GL_FOG_COORDINATE_ARRAY, GL14.GL_SECONDARY_COLOR_ARRAY -> GlArrays.isClientStateEnabled(cap);
+                    GL14.GL_FOG_COORDINATE_ARRAY, GL14.GL_SECONDARY_COLOR_ARRAY ->
+                GlArrays.isClientStateEnabled(cap);
             case GL11.GL_INDEX_ARRAY, GL11.GL_EDGE_FLAG_ARRAY -> false;
             default -> {
                 int bit = otherBit(cap);
@@ -826,7 +827,8 @@ public final class GlFixed {
                 float[] m = Matrices.modelview;
                 float w = light[3];
                 if (!put(light, 0, m[0] * a + m[4] * b + m[8] * c + m[12] * d, m[1] * a + m[5] * b + m[9] * c + m[13] * d,
-                    m[2] * a + m[6] * b + m[10] * c + m[14] * d, m[3] * a + m[7] * b + m[11] * c + m[15] * d)) return;
+                        m[2] * a + m[6] * b + m[10] * c + m[14] * d, m[3] * a + m[7] * b + m[11] * c + m[15] * d))
+                    return;
                 // Directional and positional lights use different shaders.
                 if (w == 0f != (light[3] == 0f)) GlState.dirty |= Dirty.PROGRAM;
             }
@@ -1126,7 +1128,7 @@ public final class GlFixed {
         float[] i = INVERSE;
         if (!Matrices.invert(Matrices.modelview, i)) return put(target, at, a, b, c, d);
         return put(target, at, a * i[0] + b * i[1] + c * i[2] + d * i[3], a * i[4] + b * i[5] + c * i[6] + d * i[7],
-            a * i[8] + b * i[9] + c * i[10] + d * i[11], a * i[12] + b * i[13] + c * i[14] + d * i[15]);
+                a * i[8] + b * i[9] + c * i[10] + d * i[11], a * i[12] + b * i[13] + c * i[14] + d * i[15]);
     }
 
     public static void glTexGenf(int coordinate, int name, float value) {

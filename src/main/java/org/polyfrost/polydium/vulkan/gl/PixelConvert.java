@@ -26,18 +26,18 @@ final class PixelConvert {
      * @param integer keep integer values instead of mapping them to 0..1
      */
     static void convert(long source, int sourceOrder, int sourceType, boolean sourceSwap, long sourceRow, long sourceImage,
-                        long target, int targetOrder, int targetType, boolean targetSwap, long targetRow, long targetImage,
-                        int width, int height, int depth, boolean opaque, boolean integer) {
+            long target, int targetOrder, int targetType, boolean targetSwap, long targetRow, long targetImage,
+            int width, int height, int depth, boolean opaque, boolean integer) {
         int stored = storedOrder(sourceOrder), sourceBytes = byteOrder(stored, sourceType, sourceSwap);
         int targetBytes = byteOrder(targetOrder, targetType, targetSwap);
         int sourcePixel = PixelFormats.pixelSize(sourceOrder, sourceType);
         int targetPixel = PixelFormats.pixelSize(targetOrder, targetType);
         boolean same = sourceBytes != 0 ? sourceBytes == targetBytes
-            : stored == targetOrder && sourceType == targetType && !sourceSwap && !targetSwap;
+                : stored == targetOrder && sourceType == targetType && !sourceSwap && !targetSwap;
         // Alpha is the last byte of both common orders; everything else that must be opaque takes the general path.
         boolean copy = same && !opaque;
         boolean bytes4 = sourceBytes != 0 && targetBytes != 0 && PixelFormats.count(sourceBytes) == 4 && PixelFormats.count(targetBytes) == 4
-            && lastIsAlpha(sourceBytes) && lastIsAlpha(targetBytes);
+                && lastIsAlpha(sourceBytes) && lastIsAlpha(targetBytes);
         boolean bytes3to4 = sourceBytes != 0 && targetBytes != 0 && PixelFormats.count(sourceBytes) == 3 && lastIsAlpha(targetBytes) && PixelFormats.count(targetBytes) == 4;
         boolean bytes4to3 = sourceBytes != 0 && targetBytes != 0 && PixelFormats.count(targetBytes) == 3 && lastIsAlpha(sourceBytes) && PixelFormats.count(sourceBytes) == 4;
         long rowBytes = (long) width * sourcePixel;
@@ -110,7 +110,7 @@ final class PixelConvert {
     }
 
     private static void general(long from, int sourceOrder, int sourceType, boolean sourceSwap, int sourcePixel,
-                                long to, int targetOrder, int targetType, boolean targetSwap, int targetPixel, int width, boolean opaque, boolean integer) {
+            long to, int targetOrder, int targetType, boolean targetSwap, int targetPixel, int width, boolean opaque, boolean integer) {
         for (int x = 0; x < width; x++) {
             decode(from + (long) x * sourcePixel, sourceOrder, sourceType, sourceSwap, integer);
             if (opaque) PIXEL[3] = 1;
@@ -135,7 +135,8 @@ final class PixelConvert {
     private static boolean reversed(int type) {
         return switch (type) {
             case GL12C.GL_UNSIGNED_BYTE_2_3_3_REV, GL12C.GL_UNSIGNED_SHORT_5_6_5_REV, GL12C.GL_UNSIGNED_SHORT_4_4_4_4_REV,
-                 GL12C.GL_UNSIGNED_SHORT_1_5_5_5_REV, GL12C.GL_UNSIGNED_INT_8_8_8_8_REV, GL12C.GL_UNSIGNED_INT_2_10_10_10_REV -> true;
+                    GL12C.GL_UNSIGNED_SHORT_1_5_5_5_REV, GL12C.GL_UNSIGNED_INT_8_8_8_8_REV, GL12C.GL_UNSIGNED_INT_2_10_10_10_REV ->
+                true;
             default -> false;
         };
     }

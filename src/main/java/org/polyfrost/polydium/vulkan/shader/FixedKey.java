@@ -84,7 +84,7 @@ final class FixedKey {
     private long unit(int arrays, int unit) {
         int enabled = GlState.textureEnabled[unit];
         int slot = (enabled & 1 << GlState.T_CUBE) != 0 ? GlState.T_CUBE : (enabled & 1 << GlState.T_3D) != 0 ? GlState.T_3D
-            : (enabled & 1 << GlState.T_RECT) != 0 ? GlState.T_RECT : (enabled & 1 << GlState.T_2D) != 0 ? GlState.T_2D : GlState.T_1D;
+                : (enabled & 1 << GlState.T_RECT) != 0 ? GlState.T_RECT : (enabled & 1 << GlState.T_2D) != 0 ? GlState.T_2D : GlState.T_1D;
         // An incomplete texture turns texturing off for its unit.
         GlTexture texture = GlState.textures[unit * GlState.TARGETS + slot];
         if (texture == null || texture.width == 0) return 0;
@@ -122,7 +122,7 @@ final class FixedKey {
             int argument = i < 3 ? argumentCount(combine(env[1])) : argumentCount(combine(env[2]));
             int source = env[3 + i];
             key |= bits(i % 3 >= argument ? 0 : source == 0x1702 ? 0 : source == 0x8576 ? 1 : source == 0x8577 ? 2 : source == 0x8578 ? 3
-                : source >= 0x84C0 && source < 0x84C4 ? 4 + source - 0x84C0 : 0, 3);
+                    : source >= 0x84C0 && source < 0x84C4 ? 4 + source - 0x84C0 : 0, 3);
             int operand = env[9 + i];
             // 0 color, 1 one minus color, 2 alpha, 3 one minus alpha.
             key |= bits(i % 3 >= argument ? 0 : operand == 0x0300 ? 0 : operand == 0x0301 ? 1 : operand == 0x0303 ? 3 : 2, 2);

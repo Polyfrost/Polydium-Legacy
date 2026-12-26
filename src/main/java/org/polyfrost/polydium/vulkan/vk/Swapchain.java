@@ -85,7 +85,7 @@ public final class Swapchain {
     static void queuePresent() {
         try (MemoryStack stack = MemoryStack.stackPush()) {
             VkPresentInfoKHR info = VkPresentInfoKHR.calloc(stack).sType$Default().pWaitSemaphores(stack.longs(presentSemaphores[presenting]))
-                .swapchainCount(1).pSwapchains(stack.longs(swapchain)).pImageIndices(stack.ints(presenting));
+                    .swapchainCount(1).pSwapchains(stack.longs(swapchain)).pImageIndices(stack.ints(presenting));
             VulkanHooks.beforePresent(Vk.queue, info, stack);
             int result = KHRSwapchain.vkQueuePresentKHR(Vk.queue, info);
             VulkanHooks.afterPresent(Vk.queue, info, result, stack);
@@ -152,8 +152,8 @@ public final class Swapchain {
         early = -1;
         try (MemoryStack stack = MemoryStack.stackPush()) {
             VkSubmitInfo2.Buffer info = VkSubmitInfo2.calloc(1, stack).sType$Default()
-                .pWaitSemaphoreInfos(VkSemaphoreSubmitInfo.calloc(1, stack).sType$Default().semaphore(takeSemaphore())
-                    .stageMask(KHRSynchronization2.VK_PIPELINE_STAGE_2_ALL_COMMANDS_BIT_KHR));
+                    .pWaitSemaphoreInfos(VkSemaphoreSubmitInfo.calloc(1, stack).sType$Default().semaphore(takeSemaphore())
+                            .stageMask(KHRSynchronization2.VK_PIPELINE_STAGE_2_ALL_COMMANDS_BIT_KHR));
             VulkanHooks.beforeQueueSubmit(Vk.queue, info, stack);
             Vk.check(VulkanSync.queueSubmit(Vk.queue, info, 0), "discard a swapchain image");
         }
@@ -173,15 +173,15 @@ public final class Swapchain {
         VK12.vkCmdBlitImage(cmd, source.image, VK12.VK_IMAGE_LAYOUT_GENERAL, image, VK12.VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, region, VK12.VK_FILTER_NEAREST);
         source.lastUsed = Frames.serial;
         barrier(stack, cmd, image, VK12.VK_ACCESS_TRANSFER_WRITE_BIT, 0,
-            VK12.VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, layout);
+                VK12.VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, layout);
     }
 
     private static void barrier(MemoryStack stack, VkCommandBuffer cmd, long image, long from, long to, int oldLayout, int newLayout) {
         VkImageMemoryBarrier2.Buffer barrier = VkImageMemoryBarrier2.calloc(1, stack).sType$Default()
-            .srcStageMask(KHRSynchronization2.VK_PIPELINE_STAGE_2_ALL_TRANSFER_BIT_KHR).srcAccessMask(from)
-            .dstStageMask(KHRSynchronization2.VK_PIPELINE_STAGE_2_ALL_TRANSFER_BIT_KHR).dstAccessMask(to)
-            .oldLayout(oldLayout).newLayout(newLayout)
-            .srcQueueFamilyIndex(VK12.VK_QUEUE_FAMILY_IGNORED).dstQueueFamilyIndex(VK12.VK_QUEUE_FAMILY_IGNORED).image(image);
+                .srcStageMask(KHRSynchronization2.VK_PIPELINE_STAGE_2_ALL_TRANSFER_BIT_KHR).srcAccessMask(from)
+                .dstStageMask(KHRSynchronization2.VK_PIPELINE_STAGE_2_ALL_TRANSFER_BIT_KHR).dstAccessMask(to)
+                .oldLayout(oldLayout).newLayout(newLayout)
+                .srcQueueFamilyIndex(VK12.VK_QUEUE_FAMILY_IGNORED).dstQueueFamilyIndex(VK12.VK_QUEUE_FAMILY_IGNORED).image(image);
         barrier.subresourceRange().set(VK12.VK_IMAGE_ASPECT_COLOR_BIT, 0, 1, 0, 1);
         VulkanSync.pipelineBarrier(cmd, VkDependencyInfo.calloc(stack).sType$Default().pImageMemoryBarriers(barrier));
     }
@@ -214,9 +214,9 @@ public final class Swapchain {
         int count = Math.max(3, capabilities.minImageCount()) + (uncapped ? 1 : 0);
         if (capabilities.maxImageCount() != 0) count = Math.min(count, capabilities.maxImageCount());
         VkSwapchainCreateInfoKHR info = VkSwapchainCreateInfoKHR.calloc(stack).sType$Default().surface(Vk.surface).minImageCount(count)
-            .imageFormat(format).imageColorSpace(KHRSurface.VK_COLOR_SPACE_SRGB_NONLINEAR_KHR).imageArrayLayers(1)
-            .imageUsage(VK12.VK_IMAGE_USAGE_TRANSFER_DST_BIT).preTransform(capabilities.currentTransform())
-            .compositeAlpha(KHRSurface.VK_COMPOSITE_ALPHA_OPAQUE_BIT_KHR).presentMode(mode).clipped(true);
+                .imageFormat(format).imageColorSpace(KHRSurface.VK_COLOR_SPACE_SRGB_NONLINEAR_KHR).imageArrayLayers(1)
+                .imageUsage(VK12.VK_IMAGE_USAGE_TRANSFER_DST_BIT).preTransform(capabilities.currentTransform())
+                .compositeAlpha(KHRSurface.VK_COMPOSITE_ALPHA_OPAQUE_BIT_KHR).presentMode(mode).clipped(true);
         info.imageExtent().set(width, height);
         LongBuffer handle = stack.mallocLong(1);
         VulkanHooks.beforeCreateSwapchain(Vk.device, info, stack);
@@ -251,7 +251,8 @@ public final class Swapchain {
             for (int i = 0; i < count.get(0); i++) {
                 int candidate = formats.get(i).format();
                 if (formats.get(i).colorSpace() == KHRSurface.VK_COLOR_SPACE_SRGB_NONLINEAR_KHR
-                    && (candidate == VK12.VK_FORMAT_B8G8R8A8_UNORM || candidate == VK12.VK_FORMAT_R8G8B8A8_UNORM)) return candidate;
+                        && (candidate == VK12.VK_FORMAT_B8G8R8A8_UNORM || candidate == VK12.VK_FORMAT_R8G8B8A8_UNORM))
+                    return candidate;
             }
         }
         throw new IllegalStateException("The window has no 8-bit sRGB swapchain format");

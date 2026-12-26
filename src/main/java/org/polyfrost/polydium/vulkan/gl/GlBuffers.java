@@ -153,7 +153,7 @@ public final class GlBuffers {
         buffer.usage = usage;
         boolean host = Vk.unifiedMemory || usage != GL15C.GL_STATIC_DRAW || size <= 4096;
         boolean fits = buffer.allocation != 0 && buffer.capacity >= size && buffer.capacity <= Math.max(size * 4, 1 << MIN_CLASS)
-            && buffer.mapped != 0 == host && !buffer.hostCached;
+                && buffer.mapped != 0 == host && !buffer.hostCached;
         if (!fits || busy(buffer)) {
             release(buffer);
             attach(buffer, size, host, false);
@@ -187,12 +187,12 @@ public final class GlBuffers {
     /** Buffer to buffer copy, placed before the frame's draws when nothing drew from the destination yet. */
     private static void copy(long source, long sourceOffset, GlBuffer sourceObject, GlBuffer target, long offset, long size) {
         boolean early = target.lastUsed < Frames.serial && target.gpuWritten < Frames.serial
-            && (sourceObject == null || sourceObject.gpuWritten < Frames.serial);
+                && (sourceObject == null || sourceObject.gpuWritten < Frames.serial);
         VkCommandBuffer cmd;
         if (early) {
             cmd = Frames.uploadCmd();
             boolean overlaps = target.uploadSerial == Frames.serial && target.uploadEpoch == epoch
-                && offset < target.uploadEnd && offset + size > target.uploadStart;
+                    && offset < target.uploadEnd && offset + size > target.uploadStart;
             boolean readsUpload = sourceObject != null && sourceObject.uploadSerial == Frames.serial && sourceObject.uploadEpoch == epoch;
             if (overlaps || readsUpload) {
                 Frames.fullBarrier(cmd);
@@ -466,7 +466,7 @@ public final class GlBuffers {
         buffer.mapAccess = access;
         if (read) waitForWrites(buffer);
         boolean direct = (access & (GL30C.GL_MAP_UNSYNCHRONIZED_BIT | GL44C.GL_MAP_PERSISTENT_BIT)) != 0
-            || (access & GL30C.GL_MAP_WRITE_BIT) == 0 || !busy(buffer);
+                || (access & GL30C.GL_MAP_WRITE_BIT) == 0 || !busy(buffer);
         if (direct) return buffer.mapped + offset;
         buffer.clientMap = nmemAlloc(length);
         if ((access & GL30C.GL_MAP_INVALIDATE_RANGE_BIT) == 0) memCopy(buffer.mapped + offset, buffer.clientMap, length);

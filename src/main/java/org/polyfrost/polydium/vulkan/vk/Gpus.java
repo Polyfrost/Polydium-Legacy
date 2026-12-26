@@ -9,7 +9,7 @@ import org.lwjgl.vulkan.VK14;
 public final class Gpus {
     private static final int AMD = 0x1002, NVIDIA = 0x10DE, INTEL = 0x8086;
     private static final Pattern DISCRETE = Pattern.compile("nvidia|geforce|arc (pro )?(a\\d{2,3}|b[5-9]\\d{1,2})"
-        + "|radeont? rx(?! ?vega)|radeont? rx vega( 56| 64|$)|radeon vii|vega frontier|radeon (ai )?pro (wx? ?\\d{4}|r\\d{4})");
+            + "|radeont? rx(?! ?vega)|radeont? rx vega( 56| 64|$)|radeon vii|vega frontier|radeon (ai )?pro (wx? ?\\d{4}|r\\d{4})");
 
     private Gpus() {
     }

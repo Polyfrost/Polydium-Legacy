@@ -117,7 +117,7 @@ public final class GlState {
     static {
         for (int i = 0; i < FIXED_UNITS; i++) {
             texEnv[i] = new int[]{0x2100, 0x2100, 0x2100, 0x1702, 0x8578, 0x8576, 0x1702, 0x8578, 0x8576,
-                0x0300, 0x0300, 0x0302, 0x0302, 0x0302, 0x0302, 1, 1};
+                    0x0300, 0x0300, 0x0302, 0x0302, 0x0302, 0x0302, 1, 1};
             texGenMode[i] = new int[]{0x2400, 0x2400, 0x2400, 0x2400};
             texGenPlanes[i][0] = texGenPlanes[i][16] = 1f;
             texGenPlanes[i][5] = texGenPlanes[i][21] = 1f;

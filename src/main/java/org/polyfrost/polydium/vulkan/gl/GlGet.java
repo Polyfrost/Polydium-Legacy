@@ -39,12 +39,12 @@ import org.polyfrost.polydium.vulkan.vk.Vk;
 /** State queries. */
 public final class GlGet {
     public static final String[] EXTENSIONS = {
-        "GL_ARB_base_instance", "GL_ARB_buffer_storage", "GL_ARB_compatibility", "GL_ARB_copy_buffer", "GL_ARB_debug_output", "GL_ARB_draw_elements_base_vertex", "GL_ARB_draw_instanced",
-        "GL_ARB_fragment_shader", "GL_ARB_framebuffer_object", "GL_ARB_instanced_arrays", "GL_ARB_map_buffer_range", "GL_ARB_multi_draw_indirect",
-        "GL_ARB_multitexture", "GL_ARB_occlusion_query", "GL_ARB_occlusion_query2", "GL_ARB_sampler_objects", "GL_ARB_shader_objects", "GL_ARB_sync",
-        "GL_ARB_texture_env_combine", "GL_ARB_texture_non_power_of_two", "GL_ARB_texture_storage", "GL_ARB_timer_query", "GL_ARB_uniform_buffer_object",
-        "GL_ARB_vertex_array_object", "GL_ARB_vertex_buffer_object", "GL_ARB_vertex_shader", "GL_EXT_blend_func_separate", "GL_EXT_framebuffer_blit",
-        "GL_EXT_framebuffer_object", "GL_EXT_texture_filter_anisotropic", "GL_KHR_debug", "GL_NV_fog_distance"};
+            "GL_ARB_base_instance", "GL_ARB_buffer_storage", "GL_ARB_compatibility", "GL_ARB_copy_buffer", "GL_ARB_debug_output", "GL_ARB_draw_elements_base_vertex", "GL_ARB_draw_instanced",
+            "GL_ARB_fragment_shader", "GL_ARB_framebuffer_object", "GL_ARB_instanced_arrays", "GL_ARB_map_buffer_range", "GL_ARB_multi_draw_indirect",
+            "GL_ARB_multitexture", "GL_ARB_occlusion_query", "GL_ARB_occlusion_query2", "GL_ARB_sampler_objects", "GL_ARB_shader_objects", "GL_ARB_sync",
+            "GL_ARB_texture_env_combine", "GL_ARB_texture_non_power_of_two", "GL_ARB_texture_storage", "GL_ARB_timer_query", "GL_ARB_uniform_buffer_object",
+            "GL_ARB_vertex_array_object", "GL_ARB_vertex_buffer_object", "GL_ARB_vertex_shader", "GL_EXT_blend_func_separate", "GL_EXT_framebuffer_blit",
+            "GL_EXT_framebuffer_object", "GL_EXT_texture_filter_anisotropic", "GL_KHR_debug", "GL_NV_fog_distance"};
 
     private static final double[] VALUES = new double[16];
     /** The values are colors or depths, which become integers by stretching -1..1 over the int range. */
@@ -363,7 +363,8 @@ public final class GlGet {
             case NVFogDistance.GL_FOG_DISTANCE_MODE_NV -> one(GlState.fogDistanceMode);
             case GL11.GL_FOG_HINT -> one(GlState.fogHint == 0 ? GL11C.GL_DONT_CARE : GlState.fogHint);
             case GL11.GL_PERSPECTIVE_CORRECTION_HINT, GL11.GL_POINT_SMOOTH_HINT, GL11C.GL_LINE_SMOOTH_HINT, GL11C.GL_POLYGON_SMOOTH_HINT,
-                 GL14.GL_GENERATE_MIPMAP_HINT, GL20C.GL_FRAGMENT_SHADER_DERIVATIVE_HINT -> one(GlFixed.hints[GlFixed.hintIndex(name)]);
+                    GL14.GL_GENERATE_MIPMAP_HINT, GL20C.GL_FRAGMENT_SHADER_DERIVATIVE_HINT ->
+                one(GlFixed.hints[GlFixed.hintIndex(name)]);
             case GL11.GL_LIGHT_MODEL_AMBIENT -> color(GlState.lightModelAmbient);
             case GL11.GL_LIGHT_MODEL_TWO_SIDE -> one(GlState.lightModelTwoSide);
             case GL11.GL_LIGHT_MODEL_LOCAL_VIEWER -> one(GlState.lightModelLocalViewer);
@@ -437,10 +438,12 @@ public final class GlGet {
                 yield one(format == null ? 0 : format.stencilBits());
             }
             case GL11.GL_ACCUM_RED_BITS, GL11.GL_ACCUM_GREEN_BITS, GL11.GL_ACCUM_BLUE_BITS, GL11.GL_ACCUM_ALPHA_BITS, GL11.GL_INDEX_BITS,
-                 GL13C.GL_SAMPLES, GL13C.GL_SAMPLE_BUFFERS -> one(0);
+                    GL13C.GL_SAMPLES, GL13C.GL_SAMPLE_BUFFERS ->
+                one(0);
 
             case GL11C.GL_MAX_TEXTURE_SIZE, GL13C.GL_MAX_CUBE_MAP_TEXTURE_SIZE, GL30C.GL_MAX_RENDERBUFFER_SIZE, GL31C.GL_MAX_RECTANGLE_TEXTURE_SIZE,
-                 GL43C.GL_MAX_FRAMEBUFFER_WIDTH, GL43C.GL_MAX_FRAMEBUFFER_HEIGHT -> one(Vk.maxTextureSize);
+                    GL43C.GL_MAX_FRAMEBUFFER_WIDTH, GL43C.GL_MAX_FRAMEBUFFER_HEIGHT ->
+                one(Vk.maxTextureSize);
             case GL11C.GL_MAX_VIEWPORT_DIMS -> two(Vk.maxTextureSize, Vk.maxTextureSize);
             case GL12C.GL_MAX_3D_TEXTURE_SIZE, GL30C.GL_MAX_ARRAY_TEXTURE_LAYERS -> one(2048);
             case GL31C.GL_MAX_TEXTURE_BUFFER_SIZE -> one(1 << 26);
@@ -483,7 +486,8 @@ public final class GlGet {
             case GL30.GL_CLAMP_VERTEX_COLOR, GL30.GL_CLAMP_FRAGMENT_COLOR, GL30C.GL_CLAMP_READ_COLOR -> one(GL30C.GL_FIXED_ONLY);
             case GL11.GL_ZOOM_X, GL11.GL_ZOOM_Y, GL11.GL_RED_SCALE, GL11.GL_GREEN_SCALE, GL11.GL_BLUE_SCALE, GL11.GL_ALPHA_SCALE, GL11.GL_DEPTH_SCALE -> one(1);
             case GL11.GL_RED_BIAS, GL11.GL_GREEN_BIAS, GL11.GL_BLUE_BIAS, GL11.GL_ALPHA_BIAS, GL11.GL_DEPTH_BIAS, GL11.GL_MAP_COLOR, GL11.GL_MAP_STENCIL,
-                 GL11.GL_INDEX_SHIFT, GL11.GL_INDEX_OFFSET -> one(0);
+                    GL11.GL_INDEX_SHIFT, GL11.GL_INDEX_OFFSET ->
+                one(0);
             default -> {
                 int store = PixelTransfer.storeIndex(name);
                 if (store >= 0) yield one(PixelTransfer.STORE[store]);

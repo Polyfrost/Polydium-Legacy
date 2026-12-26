@@ -43,8 +43,8 @@ public final class RenderPasses {
             return;
         }
         info.pNext(VkPipelineRenderingCreateInfoKHR.calloc(stack).sType$Default()
-            .colorAttachmentCount(formats.color().length).pColorAttachmentFormats(stack.ints(formats.color()))
-            .depthAttachmentFormat(formats.depth()).stencilAttachmentFormat(formats.stencil()));
+                .colorAttachmentCount(formats.color().length).pColorAttachmentFormats(stack.ints(formats.color()))
+                .depthAttachmentFormat(formats.depth()).stencilAttachmentFormat(formats.stencil()));
     }
 
     /** Does what vkCmdBeginRendering does with {@code info}. */
@@ -79,11 +79,11 @@ public final class RenderPasses {
             long renderPass = get(key, GlFramebuffers.formats(formatId));
             LongBuffer out = stack.mallocLong(1);
             Vk.check(VK12.vkCreateFramebuffer(Vk.device, VkFramebufferCreateInfo.calloc(stack).sType$Default().renderPass(renderPass).pAttachments(views.flip())
-                .width(info.renderArea().extent().width()).height(info.renderArea().extent().height()).layers(1), null, out), "create a framebuffer");
+                    .width(info.renderArea().extent().width()).height(info.renderArea().extent().height()).layers(1), null, out), "create a framebuffer");
             long framebuffer = out.get(0);
             Frames.defer(() -> VK12.vkDestroyFramebuffer(Vk.device, framebuffer, null));
             VK12.vkCmdBeginRenderPass(cmd, VkRenderPassBeginInfo.calloc(stack).sType$Default().renderPass(renderPass).framebuffer(framebuffer)
-                .renderArea(info.renderArea()).pClearValues(clears), VK12.VK_SUBPASS_CONTENTS_INLINE);
+                    .renderArea(info.renderArea()).pClearValues(clears), VK12.VK_SUBPASS_CONTENTS_INLINE);
         }
     }
 
@@ -111,7 +111,7 @@ public final class RenderPasses {
                 attachment(attachments.get(used++), formats.color()[i], VK12.VK_IMAGE_LAYOUT_GENERAL, (key >> i & 1) != 0, false);
             }
             VkSubpassDescription.Buffer subpass = VkSubpassDescription.calloc(1, stack).pipelineBindPoint(VK12.VK_PIPELINE_BIND_POINT_GRAPHICS)
-                .colorAttachmentCount(count).pColorAttachments(colors);
+                    .colorAttachmentCount(count).pColorAttachments(colors);
             int depth = Math.max(formats.depth(), formats.stencil());
             if (depth != 0) {
                 int layout = (key & DEPTH_GENERAL) != 0 ? VK12.VK_IMAGE_LAYOUT_GENERAL : VK12.VK_IMAGE_LAYOUT_DEPTH_STENCIL_ATTACHMENT_OPTIMAL;
@@ -120,7 +120,7 @@ public final class RenderPasses {
             }
             LongBuffer out = stack.mallocLong(1);
             Vk.check(VK12.vkCreateRenderPass(Vk.device, VkRenderPassCreateInfo.calloc(stack).sType$Default().pAttachments(attachments.limit(used)).pSubpasses(subpass), null, out),
-                "create a render pass");
+                    "create a render pass");
             return out.get(0);
         }
     }
@@ -128,7 +128,7 @@ public final class RenderPasses {
     /** Keeps the layout, because {@link Passes} records every transition itself. */
     private static void attachment(VkAttachmentDescription info, int format, int layout, boolean clear, boolean clearStencil) {
         info.format(format).samples(VK12.VK_SAMPLE_COUNT_1_BIT).initialLayout(layout).finalLayout(layout)
-            .loadOp(clear ? VK12.VK_ATTACHMENT_LOAD_OP_CLEAR : VK12.VK_ATTACHMENT_LOAD_OP_LOAD).storeOp(VK12.VK_ATTACHMENT_STORE_OP_STORE)
-            .stencilLoadOp(clearStencil ? VK12.VK_ATTACHMENT_LOAD_OP_CLEAR : VK12.VK_ATTACHMENT_LOAD_OP_LOAD).stencilStoreOp(VK12.VK_ATTACHMENT_STORE_OP_STORE);
+                .loadOp(clear ? VK12.VK_ATTACHMENT_LOAD_OP_CLEAR : VK12.VK_ATTACHMENT_LOAD_OP_LOAD).storeOp(VK12.VK_ATTACHMENT_STORE_OP_STORE)
+                .stencilLoadOp(clearStencil ? VK12.VK_ATTACHMENT_LOAD_OP_CLEAR : VK12.VK_ATTACHMENT_LOAD_OP_LOAD).stencilStoreOp(VK12.VK_ATTACHMENT_STORE_OP_STORE);
     }
 }

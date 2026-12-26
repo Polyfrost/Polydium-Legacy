@@ -15,8 +15,8 @@ import org.polyfrost.polydium.early.EarlyVulkan;
 
 public final class VulkanHooks {
     private static final PolydiumVulkanHooks[] HOOKS = FabricLoader.getInstance()
-        .getEntrypoints(PolydiumVulkanHooks.ENTRYPOINT, PolydiumVulkanHooks.class)
-        .toArray(PolydiumVulkanHooks[]::new);
+            .getEntrypoints(PolydiumVulkanHooks.ENTRYPOINT, PolydiumVulkanHooks.class)
+            .toArray(PolydiumVulkanHooks[]::new);
 
     private static final boolean PRESENT_THREAD = !EarlyVulkan.disabled("PresentThread");
 

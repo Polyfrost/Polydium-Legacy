@@ -687,7 +687,7 @@ public final class GlPrograms {
     private static int elements(Program program, int location, int count, int rows, int columns, int kind) {
         if (location == -1) return 0;
         if (program == null || program.linked == null || location < 0 || location >= program.uniforms.length || program.uniforms[location] == null
-            || program.kinds[location] != kind && (program.kinds[location] != BOOL || columns > 1) || program.rows[location] != rows || program.columns[location] != columns || count > 1 && program.uniforms[location].arrayStride() == 0 && program.uniforms[location].size() == 1) {
+                || program.kinds[location] != kind && (program.kinds[location] != BOOL || columns > 1) || program.rows[location] != rows || program.columns[location] != columns || count > 1 && program.uniforms[location].arrayStride() == 0 && program.uniforms[location].size() == 1) {
             error(GL11C.GL_INVALID_OPERATION);
             return 0;
         }
@@ -805,8 +805,8 @@ public final class GlPrograms {
         for (int c = 0; c < columns; c++) {
             for (int r = 0; r < rows; r++, out += size) {
                 int bits = uniform.kind() == LinkedShaders.SAMPLER ? program.linked.samplerUnits[program.offsets[location]]
-                    : uniform.kind() == LinkedShaders.TEXEL_BUFFER ? program.linked.texelBufferUnits[program.offsets[location]]
-                    : MemoryUtil.memGetInt(program.linked.uniforms + program.offsets[location] + c * 16L + r * 4L);
+                        : uniform.kind() == LinkedShaders.TEXEL_BUFFER ? program.linked.texelBufferUnits[program.offsets[location]]
+                        : MemoryUtil.memGetInt(program.linked.uniforms + program.offsets[location] + c * 16L + r * 4L);
                 double value = kind == FLOAT ? Float.intBitsToFloat(bits) : kind == UINT ? Integer.toUnsignedLong(bits) : bits;
                 if (wanted == 4) MemoryUtil.memPutDouble(out, value);
                 else if (wanted == FLOAT) MemoryUtil.memPutFloat(out, (float) value);

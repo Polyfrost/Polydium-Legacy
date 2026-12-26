@@ -14,7 +14,8 @@ public final class RedirectedMain {
         ClassLoader parent = RedirectedMain.class.getClassLoader();
         GlRedirect redirect = new GlRedirect(n -> parent.getResourceAsStream(n + ".class"));
         ClassLoader loader = new ClassLoader(parent) {
-            @Override protected Class<?> loadClass(String name, boolean resolve) throws ClassNotFoundException {
+            @Override
+            protected Class<?> loadClass(String name, boolean resolve) throws ClassNotFoundException {
                 synchronized (getClassLoadingLock(name)) {
                     Class<?> c = findLoadedClass(name);
                     if (c != null) return c;
@@ -24,7 +25,9 @@ public final class RedirectedMain {
                         byte[] b = in.readAllBytes();
                         if (name.startsWith("org.lwjgl.opengl.")) b = redirect.transform(b);
                         return defineClass(name, b, 0, b.length);
-                    } catch (IOException e) { throw new ClassNotFoundException(name, e); }
+                    } catch (IOException e) {
+                        throw new ClassNotFoundException(name, e);
+                    }
                 }
             }
         };

@@ -33,22 +33,22 @@ public final class GlslShader {
     private static final Map<String, Integer> KEYWORDS = new HashMap<>();
     /** Function names of GLSL 450 that older shaders use for their own variables or functions. */
     private static final Set<String> FUNCTIONS = Set.of("texture", "textureLod", "textureProj", "textureGrad", "textureSize", "textureOffset",
-        "texelFetch", "textureGather", "textureProjLod", "textureProjGrad", "textureLodOffset", "textureQueryLod", "textureQueryLevels", "textureSamples");
+            "texelFetch", "textureGather", "textureProjLod", "textureProjGrad", "textureLodOffset", "textureQueryLod", "textureQueryLevels", "textureSamples");
     private static final Set<String> QUALIFIERS = Set.of("attribute", "varying", "uniform", "buffer", "in", "out", "inout", "const", "flat", "smooth",
-        "noperspective", "centroid", "sample", "patch", "invariant", "precise", "highp", "mediump", "lowp", "coherent", "volatile", "restrict",
-        "readonly", "writeonly", "shared", "layout");
+            "noperspective", "centroid", "sample", "patch", "invariant", "precise", "highp", "mediump", "lowp", "coherent", "volatile", "restrict",
+            "readonly", "writeonly", "shared", "layout");
 
     static {
         String[][] words = {
-            {"130", "flat smooth noperspective uint uvec2 uvec3 uvec4 switch case default isampler1D isampler2D isampler3D usampler1D usampler2D usampler3D"},
-            {"140", "layout"},
-            {"400", "sample patch subroutine precise dvec2 dvec3 dvec4 double"},
-            {"420", "coherent volatile restrict readonly writeonly atomic_uint image1D image2D image3D imageCube image2DArray imageBuffer resource"},
-            {"430", "buffer shared"},
-            {"999", "input output common partition active filter sizeof cast namespace using asm class union enum typedef template this goto inline noinline "
-                + "public static extern external interface long short half fixed superp hvec2 hvec3 hvec4 fvec2 fvec3 fvec4 "
-                + "sampler samplerShadow texture1D texture2D texture3D textureCube texture1DArray texture2DArray textureBuffer texture2DRect texture2DMS "
-                + "subpassInput noise1 noise2 noise3 noise4 shadow1D shadow2D"},
+                {"130", "flat smooth noperspective uint uvec2 uvec3 uvec4 switch case default isampler1D isampler2D isampler3D usampler1D usampler2D usampler3D"},
+                {"140", "layout"},
+                {"400", "sample patch subroutine precise dvec2 dvec3 dvec4 double"},
+                {"420", "coherent volatile restrict readonly writeonly atomic_uint image1D image2D image3D imageCube image2DArray imageBuffer resource"},
+                {"430", "buffer shared"},
+                {"999", "input output common partition active filter sizeof cast namespace using asm class union enum typedef template this goto inline noinline "
+                        + "public static extern external interface long short half fixed superp hvec2 hvec3 hvec4 fvec2 fvec3 fvec4 "
+                        + "sampler samplerShadow texture1D texture2D texture3D textureCube texture1DArray texture2DArray textureBuffer texture2DRect texture2DMS "
+                        + "subpassInput noise1 noise2 noise3 noise4 shadow1D shadow2D"},
         };
         for (String[] group : words) for (String word : group[1].split(" ")) KEYWORDS.put(word, Integer.parseInt(group[0]));
     }
@@ -115,8 +115,10 @@ public final class GlslShader {
             Token token = tokens.get(i);
             if (token.is("{") || token.is("(")) depth++;
             else if (token.is("}") || token.is(")")) depth--;
-            else if (depth == 0 && i > 0 && token.ident() && tokens.get(i - 1).ident() && tokens.get(i + 1).is("(")
-                && !tokens.get(i - 1).is("layout") && !token.is("layout")) functions.add(token.text());
+            else
+                if (depth == 0 && i > 0 && token.ident() && tokens.get(i - 1).ident() && tokens.get(i + 1).is("(")
+                        && !tokens.get(i - 1).is("layout") && !token.is("layout"))
+                    functions.add(token.text());
         }
     }
 
@@ -299,7 +301,7 @@ public final class GlslShader {
                 boolean unsized = next(0, "[") && next(1, "]");
                 int[] dimensions = join(dimensions(null), outer);
                 out.add(new BlockField(name.text(), rename(name.text(), false), new GlslType(scalar(typeName.text()), dimensions, structs.get(typeName.text())),
-                    layout + qualifiers.interpolation() + qualifiers.memory(), unsized));
+                        layout + qualifiers.interpolation() + qualifiers.memory(), unsized));
             } while (next(0, ",") && at++ >= 0);
             expect(";");
         }
@@ -375,7 +377,7 @@ public final class GlslShader {
             if (!plain && !name.text().startsWith("gl_")) {
                 String emit = rename(name.text(), false);
                 if (uniform) uniforms.putIfAbsent(name.text(), new Uniform(name.text(), emit, full, initial, qualifiers.layout));
-                else (input ? inputs : outputs).putIfAbsent(name.text(), new Variable(name.text(), emit, full, qualifiers.layout, qualifiers.interpolation()));
+                else(input ? inputs : outputs).putIfAbsent(name.text(), new Variable(name.text(), emit, full, qualifiers.layout, qualifiers.interpolation()));
             }
             if (next(0, ",")) {
                 at++;

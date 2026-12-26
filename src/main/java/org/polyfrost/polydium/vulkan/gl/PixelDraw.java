@@ -30,11 +30,11 @@ import org.polyfrost.polydium.vulkan.vk.Vk;
 /** Clears with a partial color or stencil write mask, which vkCmdClearAttachments cannot do, drawn as a rectangle. */
 final class PixelDraw {
     private static final String VERTEX = """
-        #version 450
-        void main() {
-            gl_Position = vec4(vec2(gl_VertexIndex << 1 & 2, gl_VertexIndex & 2) * 2.0 - 1.0, 0.0, 1.0);
-        }
-        """;
+            #version 450
+            void main() {
+                gl_Position = vec4(vec2(gl_VertexIndex << 1 & 2, gl_VertexIndex & 2) * 2.0 - 1.0, 0.0, 1.0);
+            }
+            """;
 
     private static long layout, vertex;
     private static final HashMap<Integer, Long> PIPELINES = new HashMap<>();
@@ -82,20 +82,20 @@ final class PixelDraw {
             VkPipelineDepthStencilStateCreateInfo depthStencil = VkPipelineDepthStencilStateCreateInfo.calloc(stack).sType$Default().stencilTestEnable(stencil).maxDepthBounds(1f);
             for (VkStencilOpState side : new VkStencilOpState[]{depthStencil.front(), depthStencil.back()}) {
                 side.failOp(VK12.VK_STENCIL_OP_REPLACE).passOp(VK12.VK_STENCIL_OP_REPLACE).depthFailOp(VK12.VK_STENCIL_OP_REPLACE)
-                    .compareOp(VK12.VK_COMPARE_OP_ALWAYS).compareMask(255);
+                        .compareOp(VK12.VK_COMPARE_OP_ALWAYS).compareMask(255);
             }
             VkGraphicsPipelineCreateInfo.Buffer info = VkGraphicsPipelineCreateInfo.calloc(1, stack).sType$Default()
-                .pStages(stages)
-                .pVertexInputState(VkPipelineVertexInputStateCreateInfo.calloc(stack).sType$Default())
-                .pInputAssemblyState(VkPipelineInputAssemblyStateCreateInfo.calloc(stack).sType$Default().topology(VK12.VK_PRIMITIVE_TOPOLOGY_TRIANGLE_LIST))
-                .pViewportState(VkPipelineViewportStateCreateInfo.calloc(stack).sType$Default().viewportCount(1).scissorCount(1))
-                .pRasterizationState(VkPipelineRasterizationStateCreateInfo.calloc(stack).sType$Default().lineWidth(1f))
-                .pMultisampleState(VkPipelineMultisampleStateCreateInfo.calloc(stack).sType$Default().rasterizationSamples(1))
-                .pDepthStencilState(depthStencil)
-                .pColorBlendState(VkPipelineColorBlendStateCreateInfo.calloc(stack).sType$Default().attachmentCount(colors).pAttachments(blends))
-                .pDynamicState(VkPipelineDynamicStateCreateInfo.calloc(stack).sType$Default().pDynamicStates(stack.ints(
-                    VK12.VK_DYNAMIC_STATE_VIEWPORT, VK12.VK_DYNAMIC_STATE_SCISSOR, VK12.VK_DYNAMIC_STATE_STENCIL_WRITE_MASK, VK12.VK_DYNAMIC_STATE_STENCIL_REFERENCE)))
-                .layout(layout);
+                    .pStages(stages)
+                    .pVertexInputState(VkPipelineVertexInputStateCreateInfo.calloc(stack).sType$Default())
+                    .pInputAssemblyState(VkPipelineInputAssemblyStateCreateInfo.calloc(stack).sType$Default().topology(VK12.VK_PRIMITIVE_TOPOLOGY_TRIANGLE_LIST))
+                    .pViewportState(VkPipelineViewportStateCreateInfo.calloc(stack).sType$Default().viewportCount(1).scissorCount(1))
+                    .pRasterizationState(VkPipelineRasterizationStateCreateInfo.calloc(stack).sType$Default().lineWidth(1f))
+                    .pMultisampleState(VkPipelineMultisampleStateCreateInfo.calloc(stack).sType$Default().rasterizationSamples(1))
+                    .pDepthStencilState(depthStencil)
+                    .pColorBlendState(VkPipelineColorBlendStateCreateInfo.calloc(stack).sType$Default().attachmentCount(colors).pAttachments(blends))
+                    .pDynamicState(VkPipelineDynamicStateCreateInfo.calloc(stack).sType$Default().pDynamicStates(stack.ints(
+                            VK12.VK_DYNAMIC_STATE_VIEWPORT, VK12.VK_DYNAMIC_STATE_SCISSOR, VK12.VK_DYNAMIC_STATE_STENCIL_WRITE_MASK, VK12.VK_DYNAMIC_STATE_STENCIL_REFERENCE)))
+                    .layout(layout);
             RenderPasses.describe(stack, info, formatId, GlFramebuffers.formats(formatId));
             Vk.check(VK12.vkCreateGraphicsPipelines(Vk.device, 0, info, null, out), "create a clear pipeline");
             VK12.vkDestroyShaderModule(Vk.device, fragment, null);

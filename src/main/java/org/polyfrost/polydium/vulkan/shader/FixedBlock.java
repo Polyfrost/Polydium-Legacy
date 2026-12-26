@@ -7,35 +7,35 @@ import org.polyfrost.polydium.vulkan.gl.Matrices;
 /** The std140 block at binding 0: fixed-function state that shaders read. GLSL declaration and writer side by side. */
 final class FixedBlock {
     private static final int FOG = 0, RASTER = 32, ENV_COLOR = 48, TEXTURE_MATRIX = 112, TEXCOORD = 624, CLIP_PLANE = 720, MATERIAL = 816,
-        LIGHT_MODEL = 896, LIGHT = 912, LIGHT_SIZE = 128, TEXGEN = 1936;
+            LIGHT_MODEL = 896, LIGHT = 912, LIGHT_SIZE = 128, TEXGEN = 1936;
     static final int SIZE = 2448;
 
     static final String[] MEMBERS = {"pd_FogState", "pd_Raster", "pd_EnvColor", "pd_TextureMatrix", "pd_CurrentTexCoord", "pd_ClipPlane", "pd_Material",
-        "pd_LightModel", "pd_LightSource", "pd_TexGen"};
+            "pd_LightModel", "pd_LightSource", "pd_TexGen"};
 
     /** pd_Raster is viewport width, viewport height, line width, point size. */
     static final String DECLARATION = """
-        struct pd_FogParameters { vec4 color; float density, start, end, scale; };
-        struct pd_MaterialParameters { vec4 emission, ambient, diffuse, specular; float shininess; };
-        struct pd_LightModelParameters { vec4 ambient; };
-        struct pd_LightSourceParameters {
-            vec4 ambient, diffuse, specular, position, halfVector;
-            vec3 spotDirection;
-            float spotExponent, spotCutoff, spotCosCutoff, constantAttenuation, linearAttenuation, quadraticAttenuation;
-        };
-        layout(std140, set = 0, binding = 0) uniform pd_Fixed {
-            pd_FogParameters pd_FogState;
-            vec4 pd_Raster;
-            vec4 pd_EnvColor[4];
-            mat4 pd_TextureMatrix[8];
-            vec4 pd_CurrentTexCoord[6];
-            vec4 pd_ClipPlane[6];
-            pd_MaterialParameters pd_Material;
-            pd_LightModelParameters pd_LightModel;
-            pd_LightSourceParameters pd_LightSource[8];
-            vec4 pd_TexGen[32];
-        };
-        """;
+            struct pd_FogParameters { vec4 color; float density, start, end, scale; };
+            struct pd_MaterialParameters { vec4 emission, ambient, diffuse, specular; float shininess; };
+            struct pd_LightModelParameters { vec4 ambient; };
+            struct pd_LightSourceParameters {
+                vec4 ambient, diffuse, specular, position, halfVector;
+                vec3 spotDirection;
+                float spotExponent, spotCutoff, spotCosCutoff, constantAttenuation, linearAttenuation, quadraticAttenuation;
+            };
+            layout(std140, set = 0, binding = 0) uniform pd_Fixed {
+                pd_FogParameters pd_FogState;
+                vec4 pd_Raster;
+                vec4 pd_EnvColor[4];
+                mat4 pd_TextureMatrix[8];
+                vec4 pd_CurrentTexCoord[6];
+                vec4 pd_ClipPlane[6];
+                pd_MaterialParameters pd_Material;
+                pd_LightModelParameters pd_LightModel;
+                pd_LightSourceParameters pd_LightSource[8];
+                vec4 pd_TexGen[32];
+            };
+            """;
 
     private FixedBlock() {
     }

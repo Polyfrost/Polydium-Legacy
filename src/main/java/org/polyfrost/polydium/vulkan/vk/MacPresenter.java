@@ -218,17 +218,17 @@ public final class MacPresenter {
         try (MemoryStack stack = MemoryStack.stackPush()) {
             LongBuffer out = stack.mallocLong(1);
             VkImageCreateInfo info = VkImageCreateInfo.calloc(stack).sType$Default()
-                .pNext(VkImportMetalIOSurfaceInfoEXT.calloc(stack).sType$Default().ioSurface(surfaces[index]))
-                .imageType(VK12.VK_IMAGE_TYPE_2D).format(VK12.VK_FORMAT_B8G8R8A8_UNORM).mipLevels(1).arrayLayers(1)
-                .samples(VK12.VK_SAMPLE_COUNT_1_BIT).tiling(VK12.VK_IMAGE_TILING_OPTIMAL).usage(VK12.VK_IMAGE_USAGE_TRANSFER_DST_BIT);
+                    .pNext(VkImportMetalIOSurfaceInfoEXT.calloc(stack).sType$Default().ioSurface(surfaces[index]))
+                    .imageType(VK12.VK_IMAGE_TYPE_2D).format(VK12.VK_FORMAT_B8G8R8A8_UNORM).mipLevels(1).arrayLayers(1)
+                    .samples(VK12.VK_SAMPLE_COUNT_1_BIT).tiling(VK12.VK_IMAGE_TILING_OPTIMAL).usage(VK12.VK_IMAGE_USAGE_TRANSFER_DST_BIT);
             info.extent().set(width, height, 1);
             Vk.check(VK12.vkCreateImage(Vk.device, info, null, out), "import a macOS surface");
             images[index] = out.get(0);
             VkMemoryRequirements needs = VkMemoryRequirements.malloc(stack);
             VK12.vkGetImageMemoryRequirements(Vk.device, images[index], needs);
             Vk.check(VK12.vkAllocateMemory(Vk.device, VkMemoryAllocateInfo.calloc(stack).sType$Default()
-                .pNext(VkMemoryDedicatedAllocateInfo.calloc(stack).sType$Default().image(images[index]))
-                .allocationSize(needs.size()).memoryTypeIndex(Integer.numberOfTrailingZeros(needs.memoryTypeBits())), null, out), "allocate a macOS surface");
+                    .pNext(VkMemoryDedicatedAllocateInfo.calloc(stack).sType$Default().image(images[index]))
+                    .allocationSize(needs.size()).memoryTypeIndex(Integer.numberOfTrailingZeros(needs.memoryTypeBits())), null, out), "allocate a macOS surface");
             memory[index] = out.get(0);
             Vk.check(VK12.vkBindImageMemory(Vk.device, images[index], memory[index], 0), "bind a macOS surface");
         }

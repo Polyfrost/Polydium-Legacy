@@ -17,9 +17,15 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 @Mixin(value = ArgentumWorldRenderer.class, remap = false)
 public abstract class ArgentumWorldRendererMixin {
-    @Shadow @Final private ModelInstancer modelInstancer;
-    @Shadow @Final private ArgentumCloudRenderer cloudRenderer;
-    @Shadow @Final private EndPortalRenderer endPortalRenderer;
+    @Shadow
+    @Final
+    private ModelInstancer modelInstancer;
+    @Shadow
+    @Final
+    private ArgentumCloudRenderer cloudRenderer;
+    @Shadow
+    @Final
+    private EndPortalRenderer endPortalRenderer;
 
     /** Argentum throws its shaders away in both, and would build them again in the middle of the game. */
     @Inject(method = {"setWorld", "reload"}, at = @At("TAIL"))

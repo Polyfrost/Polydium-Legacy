@@ -135,7 +135,7 @@ final class FixedShaders {
         result.usesFixed = usesFixed(vertex) || usesFixed(fragment);
         result.usesMatrices = usesMatrices(vertex);
         result.vertex = "#version 450\n" + GlslTranslator.PUSH_CONSTANTS + (usesFixed(vertex) ? FixedBlock.DECLARATION : "") + (usesMatrices(vertex) ? GlslTranslator.MATRICES : "")
-            + inputs + varyingsOut + (clipPlanes != 0 ? "out float gl_ClipDistance[" + Integer.bitCount(clipPlanes) + "];\n" : "") + "invariant gl_Position;\nvoid main() {\n" + vertex + "}\n";
+                + inputs + varyingsOut + (clipPlanes != 0 ? "out float gl_ClipDistance[" + Integer.bitCount(clipPlanes) + "];\n" : "") + "invariant gl_Position;\nvoid main() {\n" + vertex + "}\n";
         StringBuilder samplers = new StringBuilder();
         for (Unit unit : units) {
             String type = switch (unit.slot) {
@@ -155,7 +155,7 @@ final class FixedShaders {
             result.samplers.add(new LinkedShaders.Resource("pd_texture" + unit.index, target, unit.index));
         }
         result.fragment = "#version 450\n" + GlslTranslator.PUSH_CONSTANTS + (usesFixed(fragment) ? FixedBlock.DECLARATION : "") + samplers + varyingsIn
-            + "layout(location = 0) out vec4 pd_FragColor;\n" + GlslTranslator.ALPHA_TEST + "void main() {\n" + fragment + "}\n";
+                + "layout(location = 0) out vec4 pd_FragColor;\n" + GlslTranslator.ALPHA_TEST + "void main() {\n" + fragment + "}\n";
         return result;
     }
 
@@ -242,19 +242,19 @@ final class FixedShaders {
     /** Expands a segment into a screen-space quad and picks the interpolation factor of this corner for all attributes. */
     private String wideLine(String position) {
         StringBuilder out = new StringBuilder("vec4 clip0 = pd_Mvp * " + position + "s, clip1 = pd_Mvp * " + position + "e;\n" + """
-            bool end = gl_VertexIndex == 1 || gl_VertexIndex >= 4;
-            float side = gl_VertexIndex == 2 || gl_VertexIndex == 3 || gl_VertexIndex == 5 ? 1.0 : -1.0;
-            float near0 = clip0.z + clip0.w, near1 = clip1.z + clip1.w;
-            float t0 = near0 < 0.0 && near1 > 0.0 ? near0 / (near0 - near1) : 0.0;
-            float t1 = near1 < 0.0 && near0 > 0.0 ? near0 / (near0 - near1) : 1.0;
-            vec4 from = mix(clip0, clip1, t0), to = mix(clip0, clip1, t1);
-            vec2 direction = (to.xy / to.w - from.xy / from.w) * pd_Raster.xy;
-            float size = length(direction);
-            direction = size > 0.0 ? direction / size : vec2(1.0, 0.0);
-            float t = end ? t1 : t0;
-            gl_Position = end ? to : from;
-            gl_Position.xy += vec2(-direction.y, direction.x) * side * max(pd_Raster.z, 1.0) / pd_Raster.xy * gl_Position.w;
-            """);
+                bool end = gl_VertexIndex == 1 || gl_VertexIndex >= 4;
+                float side = gl_VertexIndex == 2 || gl_VertexIndex == 3 || gl_VertexIndex == 5 ? 1.0 : -1.0;
+                float near0 = clip0.z + clip0.w, near1 = clip1.z + clip1.w;
+                float t0 = near0 < 0.0 && near1 > 0.0 ? near0 / (near0 - near1) : 0.0;
+                float t1 = near1 < 0.0 && near0 > 0.0 ? near0 / (near0 - near1) : 1.0;
+                vec4 from = mix(clip0, clip1, t0), to = mix(clip0, clip1, t1);
+                vec2 direction = (to.xy / to.w - from.xy / from.w) * pd_Raster.xy;
+                float size = length(direction);
+                direction = size > 0.0 ? direction / size : vec2(1.0, 0.0);
+                float t = end ? t1 : t0;
+                gl_Position = end ? to : from;
+                gl_Position.xy += vec2(-direction.y, direction.x) * side * max(pd_Raster.z, 1.0) / pd_Raster.xy * gl_Position.w;
+                """);
         for (String[] attribute : attributes) {
             out.append(attribute[0]).append(' ').append(attribute[1]).append(" = mix(").append(attribute[1]).append("s, ").append(attribute[1]).append("e, t);\n");
         }
@@ -275,13 +275,13 @@ final class FixedShaders {
             out.append("{\n");
             if (near) {
                 out.append("vec3 l = ").append(light).append(".position.xyz / ").append(light).append(".position.w - eye;\nfloat d = length(l);\nl /= d;\n")
-                    .append("float f = 1.0 / (").append(light).append(".constantAttenuation + d * (").append(light).append(".linearAttenuation + d * ").append(light).append(".quadraticAttenuation));\n");
+                        .append("float f = 1.0 / (").append(light).append(".constantAttenuation + d * (").append(light).append(".linearAttenuation + d * ").append(light).append(".quadraticAttenuation));\n");
             } else {
                 out.append("vec3 l = normalize(").append(light).append(".position.xyz);\n");
             }
             if ((spot >> i & 1) != 0) {
                 out.append("float s = dot(-l, normalize(").append(light).append(".spotDirection));\n").append(near ? "f *= " : "float f = ")
-                    .append("s < ").append(light).append(".spotCosCutoff ? 0.0 : pow(max(s, 1e-6), ").append(light).append(".spotExponent);\n");
+                        .append("s < ").append(light).append(".spotCosCutoff ? 0.0 : pow(max(s, 1e-6), ").append(light).append(".spotExponent);\n");
             }
             String factor = near || (spot >> i & 1) != 0 ? " * f" : "";
             out.append("float nl = max(dot(n, l), 0.0);\nambient += ").append(light).append(".ambient.rgb").append(factor).append(";\ndiffuse += ").append(light).append(".diffuse.rgb * nl").append(factor).append(";\n");
@@ -305,7 +305,7 @@ final class FixedShaders {
                 out.append("vec3 r").append(unit.index).append(" = reflect(normalize(eye), normal);\n");
                 if (unit.generates(3, 3)) {
                     out.append("vec3 m").append(unit.index).append(" = r").append(unit.index).append(" + vec3(0.0, 0.0, 1.0);\nvec2 sphere").append(unit.index)
-                        .append(" = m").append(unit.index).append(".xy / (2.0 * length(m").append(unit.index).append(")) + 0.5;\n");
+                            .append(" = m").append(unit.index).append(".xy / (2.0 * length(m").append(unit.index).append(")) + 0.5;\n");
                 }
             }
             for (int i = 0; i < 4; i++) {

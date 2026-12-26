@@ -111,7 +111,7 @@ public final class Vk {
         Ring.init();
         Frames.init();
         LOGGER.info("Vulkan on {} using {}, {} and {}", deviceName, dynamicRendering ? "dynamic rendering" : "render passes",
-            pushDescriptors ? "push descriptors" : "descriptor sets", VulkanSync.sync2 ? "synchronization2" : "legacy barriers");
+                pushDescriptors ? "push descriptors" : "descriptor sets", VulkanSync.sync2 ? "synchronization2" : "legacy barriers");
         PipelineWarmup.start();
     }
 
@@ -146,11 +146,11 @@ public final class Vk {
             if (available.contains("VK_EXT_debug_utils") || layers != null) enabled.add("VK_EXT_debug_utils");
         }
         VkInstanceCreateInfo info = VkInstanceCreateInfo.calloc(stack).sType$Default()
-            .flags(portability ? 1 : 0)
-            .pApplicationInfo(VkApplicationInfo.calloc(stack).sType$Default()
-                .pApplicationName(stack.UTF8("Minecraft 1.8.9")).pEngineName(stack.UTF8("Polydium")).apiVersion(VK12.VK_API_VERSION_1_2))
-            .ppEnabledExtensionNames(strings(stack, enabled))
-            .ppEnabledLayerNames(layers);
+                .flags(portability ? 1 : 0)
+                .pApplicationInfo(VkApplicationInfo.calloc(stack).sType$Default()
+                        .pApplicationName(stack.UTF8("Minecraft 1.8.9")).pEngineName(stack.UTF8("Polydium")).apiVersion(VK12.VK_API_VERSION_1_2))
+                .ppEnabledExtensionNames(strings(stack, enabled))
+                .ppEnabledLayerNames(layers);
         if (window != 0) VulkanHooks.beforeCreateInstance(info, stack);
         PointerBuffer handle = stack.mallocPointer(1);
         check(VK12.vkCreateInstance(info, null, handle), "create the instance");
@@ -168,9 +168,9 @@ public final class Vk {
             });
             LongBuffer out = stack.mallocLong(1);
             check(EXTDebugUtils.vkCreateDebugUtilsMessengerEXT(instance, VkDebugUtilsMessengerCreateInfoEXT.calloc(stack).sType$Default()
-                .messageSeverity(EXTDebugUtils.VK_DEBUG_UTILS_MESSAGE_SEVERITY_ERROR_BIT_EXT | EXTDebugUtils.VK_DEBUG_UTILS_MESSAGE_SEVERITY_WARNING_BIT_EXT)
-                .messageType(EXTDebugUtils.VK_DEBUG_UTILS_MESSAGE_TYPE_VALIDATION_BIT_EXT)
-                .pfnUserCallback(messengerCallback), null, out), "create the debug messenger");
+                    .messageSeverity(EXTDebugUtils.VK_DEBUG_UTILS_MESSAGE_SEVERITY_ERROR_BIT_EXT | EXTDebugUtils.VK_DEBUG_UTILS_MESSAGE_SEVERITY_WARNING_BIT_EXT)
+                    .messageType(EXTDebugUtils.VK_DEBUG_UTILS_MESSAGE_TYPE_VALIDATION_BIT_EXT)
+                    .pfnUserCallback(messengerCallback), null, out), "create the debug messenger");
             messenger = out.get(0);
         }
     }
@@ -288,7 +288,7 @@ public final class Vk {
         VkPhysicalDeviceSynchronization2FeaturesKHR sync2 = VkPhysicalDeviceSynchronization2FeaturesKHR.calloc(stack).sType$Default();
         VkPhysicalDeviceExtendedDynamicStateFeaturesEXT dynamic1 = VkPhysicalDeviceExtendedDynamicStateFeaturesEXT.calloc(stack).sType$Default();
         VkPhysicalDeviceFeatures2 features = VkPhysicalDeviceFeatures2.calloc(stack).sType$Default()
-            .pNext(features11).pNext(features12);
+                .pNext(features11).pNext(features12);
         Set<String> enabled = new HashSet<>();
         if (!LEGACY && available.contains("VK_KHR_dynamic_rendering")) {
             enabled.add("VK_KHR_dynamic_rendering");
@@ -357,9 +357,9 @@ public final class Vk {
         features11.protectedMemory(false);
 
         VkDeviceQueueCreateInfo.Buffer queues = VkDeviceQueueCreateInfo.calloc(1, stack).sType$Default()
-            .queueFamilyIndex(queueFamily).pQueuePriorities(stack.floats(1f));
+                .queueFamilyIndex(queueFamily).pQueuePriorities(stack.floats(1f));
         VkDeviceCreateInfo info = VkDeviceCreateInfo.calloc(stack).sType$Default().pNext(features.address())
-            .pQueueCreateInfos(queues).ppEnabledExtensionNames(strings(stack, enabled));
+                .pQueueCreateInfos(queues).ppEnabledExtensionNames(strings(stack, enabled));
         // The probe runs before mixins can apply, when loading classes of other mods would break them.
         if (surface != 0) VulkanHooks.beforeCreateDevice(physicalDevice, info, stack);
         PointerBuffer handle = stack.mallocPointer(1);
@@ -373,7 +373,7 @@ public final class Vk {
         VmaVulkanFunctions functions = VmaVulkanFunctions.calloc(stack).set(instance, device);
         PointerBuffer handle = stack.mallocPointer(1);
         check(Vma.vmaCreateAllocator(VmaAllocatorCreateInfo.calloc(stack).instance(instance).physicalDevice(physicalDevice).device(device)
-            .vulkanApiVersion(VK12.VK_API_VERSION_1_2).preferredLargeHeapBlockSize(VmaPolicy.BLOCK_BYTES).pVulkanFunctions(functions), handle), "create the allocator");
+                .vulkanApiVersion(VK12.VK_API_VERSION_1_2).preferredLargeHeapBlockSize(VmaPolicy.BLOCK_BYTES).pVulkanFunctions(functions), handle), "create the allocator");
         vma = handle.get(0);
         Memory.init();
     }

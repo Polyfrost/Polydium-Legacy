@@ -118,11 +118,11 @@ public final class Main {
 
     /** internal format, base, bits (negative = float, 0 = see code), signed */
     private static final Object[][] INTERNAL = {
-        {0x1908, "RGBA", 8}, {0x8058, "RGBA", 8}, {4, "RGBA", 8}, {0x1907, "RGB", 8}, {0x8051, "RGB", 8}, {0x8C43, "RGBA", 8}, {0x8C41, "RGB", 8},
-        {0x1909, "L", 8}, {0x8040, "L", 8}, {0x1906, "A", 8}, {0x803C, "A", 8}, {0x190A, "LA", 8}, {0x8045, "LA", 8}, {0x8049, "I", 8}, {0x804B, "I", 8},
-        {0x1903, "R", 8}, {0x8229, "R", 8}, {0x822B, "RG", 8}, {0x805B, "RGBA", 16}, {0x8054, "RGB", 16}, {0x822A, "R", 16}, {0x822C, "RG", 16}, {0x8042, "L", 16}, {0x803E, "A", 16},
-        {0x881A, "RGBA", -11}, {0x881B, "RGB", -11}, {0x8814, "RGBA", -24}, {0x8815, "RGB", -24}, {0x822D, "R", -11}, {0x822E, "R", -24}, {0x822F, "RG", -11}, {0x8230, "RG", -24},
-        {0x881C, "A", -11}, {0x881E, "L", -11}, {0x8059, "RGBA", 10}, {0x8C3A, "RGB", -6}, {0x8C3D, "RGB", -9}, {0x8F97, "RGBA", 7}, {0x8F9B, "RGBA", 15}, {0x8F94, "R", 7}};
+            {0x1908, "RGBA", 8}, {0x8058, "RGBA", 8}, {4, "RGBA", 8}, {0x1907, "RGB", 8}, {0x8051, "RGB", 8}, {0x8C43, "RGBA", 8}, {0x8C41, "RGB", 8},
+            {0x1909, "L", 8}, {0x8040, "L", 8}, {0x1906, "A", 8}, {0x803C, "A", 8}, {0x190A, "LA", 8}, {0x8045, "LA", 8}, {0x8049, "I", 8}, {0x804B, "I", 8},
+            {0x1903, "R", 8}, {0x8229, "R", 8}, {0x822B, "RG", 8}, {0x805B, "RGBA", 16}, {0x8054, "RGB", 16}, {0x822A, "R", 16}, {0x822C, "RG", 16}, {0x8042, "L", 16}, {0x803E, "A", 16},
+            {0x881A, "RGBA", -11}, {0x881B, "RGB", -11}, {0x8814, "RGBA", -24}, {0x8815, "RGB", -24}, {0x822D, "R", -11}, {0x822E, "R", -24}, {0x822F, "RG", -11}, {0x8230, "RG", -24},
+            {0x881C, "A", -11}, {0x881E, "L", -11}, {0x8059, "RGBA", 10}, {0x8C3A, "RGB", -6}, {0x8C3D, "RGB", -9}, {0x8F97, "RGBA", 7}, {0x8F9B, "RGBA", 15}, {0x8F94, "R", 7}};
     private static final int[] CLIENT = {RGBA, BGRA, 0x1907, 0x80E0, 0x8000, 0x1903, 0x1904, 0x1905, 0x1906, 0x8227, 0x1909, 0x190A};
 
     private static double store(double value, int bits, boolean signed) {
@@ -200,7 +200,7 @@ public final class Main {
 
     private static void integerFormats() {
         int[][] formats = {{0x8D7C, 0x8D99, 0x1401}, {0x8D8E, 0x8D99, 0x1400}, {0x8D76, 0x8D99, 0x1403}, {0x8D88, 0x8D99, 0x1402}, {0x8D70, 0x8D99, 0x1405}, {0x8D82, 0x8D99, 0x1404},
-            {0x8232, 0x8D94, 0x1401}, {0x8235, 0x8D94, 0x1404}, {0x8236, 0x8D94, 0x1405}, {0x823C, 0x8228, 0x1405}};
+                {0x8232, 0x8D94, 0x1401}, {0x8235, 0x8D94, 0x1404}, {0x8236, 0x8D94, 0x1405}, {0x823C, 0x8228, 0x1405}};
         for (int[] f : formats) {
             int size = 16 * 4 * Reference.pixelSize(f[1], f[2]);
             ByteBuffer data = random(size), back = memAlloc(size);
@@ -873,10 +873,10 @@ public final class Main {
         Vk.init(0);
         GlFramebuffers.resizeDefault(64, 48);
         Runnable[] tests = {Main::formats, Main::integerFormats, Main::depthFormats, Main::subImages, Main::targets, Main::mipmaps, Main::compressed, Main::clears, Main::blits,
-            Main::depthBlits, Main::pixelBuffers, Main::reuse, Main::rectangles, Main::queries, Main::maskedOutputs, Main::leaks, Interop::run, Sampling::run, Main::speed};
+                Main::depthBlits, Main::pixelBuffers, Main::reuse, Main::rectangles, Main::queries, Main::maskedOutputs, Main::leaks, Interop::run, Sampling::run, Main::speed};
         boolean untimed = args.length == 1 && args[0].equals("untimed");
         String[] names = {"formats", "integer", "depth", "subImages", "targets", "mipmaps", "compressed", "clears", "blits", "depthBlits", "pixelBuffers", "reuse", "rectangles", "queries", "maskedOutputs", "leaks",
-            "interop", "sampling", "speed"};
+                "interop", "sampling", "speed"};
         for (int i = 0; i < tests.length; i++) {
             if (untimed ? names[i].equals("speed") : args.length > 0 && !Arrays.asList(args).contains(names[i])) continue;
             int before = failed, checked = checks, errors = Vk.validationErrors;

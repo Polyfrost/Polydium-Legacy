@@ -104,17 +104,17 @@ public final class ProgramBuilder {
             }
             LongBuffer out = stack.mallocLong(1);
             Vk.check(VK12.vkCreateDescriptorSetLayout(Vk.device, VkDescriptorSetLayoutCreateInfo.calloc(stack).sType$Default()
-                .flags(Vk.pushDescriptors ? KHRPushDescriptor.VK_DESCRIPTOR_SET_LAYOUT_CREATE_PUSH_DESCRIPTOR_BIT_KHR : 0).pBindings(bindings), null, out), "create a descriptor set layout");
+                    .flags(Vk.pushDescriptors ? KHRPushDescriptor.VK_DESCRIPTOR_SET_LAYOUT_CREATE_PUSH_DESCRIPTOR_BIT_KHR : 0).pBindings(bindings), null, out), "create a descriptor set layout");
             program.setLayout = out.get(0);
             VkPushConstantRange.Buffer constants = VkPushConstantRange.calloc(1, stack).stageFlags(VK12.VK_SHADER_STAGE_ALL_GRAPHICS).size(PushConstants.SIZE);
             Vk.check(VK12.vkCreatePipelineLayout(Vk.device, VkPipelineLayoutCreateInfo.calloc(stack).sType$Default()
-                .setLayoutCount(1).pSetLayouts(stack.longs(program.setLayout)).pPushConstantRanges(constants), null, out), "create a pipeline layout");
+                    .setLayoutCount(1).pSetLayouts(stack.longs(program.setLayout)).pPushConstantRanges(constants), null, out), "create a pipeline layout");
             program.pipelineLayout = out.get(0);
             if (used == 0) return;
             Vk.check(VK12.vkCreateDescriptorUpdateTemplate(Vk.device, VkDescriptorUpdateTemplateCreateInfo.calloc(stack).sType$Default()
-                .pDescriptorUpdateEntries(entries)
-                .templateType(Vk.pushDescriptors ? KHRPushDescriptor.VK_DESCRIPTOR_UPDATE_TEMPLATE_TYPE_PUSH_DESCRIPTORS_KHR : VK12.VK_DESCRIPTOR_UPDATE_TEMPLATE_TYPE_DESCRIPTOR_SET)
-                .descriptorSetLayout(program.setLayout).pipelineBindPoint(VK12.VK_PIPELINE_BIND_POINT_GRAPHICS).pipelineLayout(program.pipelineLayout), null, out), "create a descriptor update template");
+                    .pDescriptorUpdateEntries(entries)
+                    .templateType(Vk.pushDescriptors ? KHRPushDescriptor.VK_DESCRIPTOR_UPDATE_TEMPLATE_TYPE_PUSH_DESCRIPTORS_KHR : VK12.VK_DESCRIPTOR_UPDATE_TEMPLATE_TYPE_DESCRIPTOR_SET)
+                    .descriptorSetLayout(program.setLayout).pipelineBindPoint(VK12.VK_PIPELINE_BIND_POINT_GRAPHICS).pipelineLayout(program.pipelineLayout), null, out), "create a descriptor update template");
             program.updateTemplate = out.get(0);
         }
     }

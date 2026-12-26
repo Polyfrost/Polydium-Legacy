@@ -75,7 +75,7 @@ public final class GlArrays {
         GlBuffer buffer = GlState.arrayBuffer;
         int effective = stride != 0 ? stride : elementSize(size, type);
         if (array.size[source] != size || array.type[source] != type || array.stride[source] != effective
-            || array.normalized[source] != normalized || array.integer[source] != integer) {
+                || array.normalized[source] != normalized || array.integer[source] != integer) {
             array.size[source] = size;
             array.type[source] = type;
             array.stride[source] = effective;

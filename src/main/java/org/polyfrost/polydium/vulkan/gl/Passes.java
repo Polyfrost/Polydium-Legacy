@@ -112,12 +112,12 @@ public final class Passes {
         if (texture.layout == layout) return;
         try (MemoryStack stack = MemoryStack.stackPush()) {
             VkImageMemoryBarrier2.Buffer barrier = VkImageMemoryBarrier2.calloc(1, stack).sType$Default()
-                .srcStageMask(KHRSynchronization2.VK_PIPELINE_STAGE_2_ALL_COMMANDS_BIT_KHR)
-                .srcAccessMask(KHRSynchronization2.VK_ACCESS_2_MEMORY_WRITE_BIT_KHR)
-                .dstStageMask(KHRSynchronization2.VK_PIPELINE_STAGE_2_ALL_COMMANDS_BIT_KHR)
-                .dstAccessMask(KHRSynchronization2.VK_ACCESS_2_MEMORY_READ_BIT_KHR | KHRSynchronization2.VK_ACCESS_2_MEMORY_WRITE_BIT_KHR)
-                .oldLayout(texture.layout).newLayout(layout)
-                .srcQueueFamilyIndex(VK12.VK_QUEUE_FAMILY_IGNORED).dstQueueFamilyIndex(VK12.VK_QUEUE_FAMILY_IGNORED).image(texture.image);
+                    .srcStageMask(KHRSynchronization2.VK_PIPELINE_STAGE_2_ALL_COMMANDS_BIT_KHR)
+                    .srcAccessMask(KHRSynchronization2.VK_ACCESS_2_MEMORY_WRITE_BIT_KHR)
+                    .dstStageMask(KHRSynchronization2.VK_PIPELINE_STAGE_2_ALL_COMMANDS_BIT_KHR)
+                    .dstAccessMask(KHRSynchronization2.VK_ACCESS_2_MEMORY_READ_BIT_KHR | KHRSynchronization2.VK_ACCESS_2_MEMORY_WRITE_BIT_KHR)
+                    .oldLayout(texture.layout).newLayout(layout)
+                    .srcQueueFamilyIndex(VK12.VK_QUEUE_FAMILY_IGNORED).dstQueueFamilyIndex(VK12.VK_QUEUE_FAMILY_IGNORED).image(texture.image);
             barrier.subresourceRange().set(texture.format.planes(), 0, texture.levels, 0, texture.layers);
             VulkanSync.pipelineBarrier(cmd, VkDependencyInfo.calloc(stack).sType$Default().pImageMemoryBarriers(barrier));
         }
@@ -194,7 +194,7 @@ public final class Passes {
         for (int i = 0; i < count; i++) {
             GlTexture texture = GlFramebuffers.colorAttachment(framebuffer, i);
             attach(COLORS.get(i), texture, PixelFormats.COLOR, texture == null ? 0 : framebuffer.colorLevel[framebuffer.drawBuffers[i]],
-                texture == null ? 0 : framebuffer.colorLayer[framebuffer.drawBuffers[i]]);
+                    texture == null ? 0 : framebuffer.colorLayer[framebuffer.drawBuffers[i]]);
         }
         attach(DEPTH, depth, PixelFormats.DEPTH, framebuffer.depthLevel, framebuffer.depthLayer);
         attach(STENCIL, stencil, PixelFormats.STENCIL, framebuffer.depthLevel, framebuffer.depthLayer);
@@ -307,7 +307,7 @@ public final class Passes {
         if (outputs == 0 && depthTexture == null && stencilTexture == null) return;
 
         boolean whole = right - left == framebuffer.width && top - bottom == framebuffer.height
-            && !(active && target == framebuffer && targetVersion == framebuffer.version && targetStorage == GlFramebuffers.storageVersion);
+                && !(active && target == framebuffer && targetVersion == framebuffer.version && targetStorage == GlFramebuffers.storageVersion);
         for (int i = 0; whole && i < outputCount; i++) {
             if ((outputs >> i & 1) == 0) continue;
             whole = covers(framebuffer, GlFramebuffers.colorAttachment(framebuffer, i), framebuffer.colorLevel[framebuffer.drawBuffers[i]]);

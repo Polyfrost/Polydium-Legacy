@@ -6,7 +6,7 @@ import java.util.function.Function;
 /** Evaluates constant GLSL expressions: #if conditions, array sizes and uniform initialisers. Vectors are flat arrays. */
 final class ConstantExpression {
     private static final String[][] LEVELS = {
-        {"||"}, {"^^"}, {"&&"}, {"|"}, {"^"}, {"&"}, {"==", "!="}, {"<", ">", "<=", ">="}, {"<<", ">>"}, {"+", "-"}, {"*", "/", "%"},
+            {"||"}, {"^^"}, {"&&"}, {"|"}, {"^"}, {"&"}, {"==", "!="}, {"<", ">", "<=", ">="}, {"<<", ">>"}, {"+", "-"}, {"*", "/", "%"},
     };
 
     // never serialized

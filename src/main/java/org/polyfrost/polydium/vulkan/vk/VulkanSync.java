@@ -60,13 +60,13 @@ public final class VulkanSync {
                     srcStages |= src.srcStageMask();
                     dstStages |= src.dstStageMask();
                     buffers.get(i).sType$Default()
-                        .srcAccessMask((int) src.srcAccessMask())
-                        .dstAccessMask((int) src.dstAccessMask())
-                        .srcQueueFamilyIndex(src.srcQueueFamilyIndex())
-                        .dstQueueFamilyIndex(src.dstQueueFamilyIndex())
-                        .buffer(src.buffer())
-                        .offset(src.offset())
-                        .size(src.size());
+                            .srcAccessMask((int) src.srcAccessMask())
+                            .dstAccessMask((int) src.dstAccessMask())
+                            .srcQueueFamilyIndex(src.srcQueueFamilyIndex())
+                            .dstQueueFamilyIndex(src.dstQueueFamilyIndex())
+                            .buffer(src.buffer())
+                            .offset(src.offset())
+                            .size(src.size());
                 }
             }
 
@@ -78,25 +78,25 @@ public final class VulkanSync {
                     srcStages |= src.srcStageMask();
                     dstStages |= src.dstStageMask();
                     images.get(i).sType$Default()
-                        .srcAccessMask((int) src.srcAccessMask())
-                        .dstAccessMask((int) src.dstAccessMask())
-                        .oldLayout(src.oldLayout())
-                        .newLayout(src.newLayout())
-                        .srcQueueFamilyIndex(src.srcQueueFamilyIndex())
-                        .dstQueueFamilyIndex(src.dstQueueFamilyIndex())
-                        .image(src.image())
-                        .subresourceRange(src.subresourceRange());
+                            .srcAccessMask((int) src.srcAccessMask())
+                            .dstAccessMask((int) src.dstAccessMask())
+                            .oldLayout(src.oldLayout())
+                            .newLayout(src.newLayout())
+                            .srcQueueFamilyIndex(src.srcQueueFamilyIndex())
+                            .dstQueueFamilyIndex(src.dstQueueFamilyIndex())
+                            .image(src.image())
+                            .subresourceRange(src.subresourceRange());
                 }
             }
 
             VK10.vkCmdPipelineBarrier(
-                commandBuffer,
-                srcStages == 0L ? VK10.VK_PIPELINE_STAGE_TOP_OF_PIPE_BIT : (int) srcStages,
-                dstStages == 0L ? VK10.VK_PIPELINE_STAGE_BOTTOM_OF_PIPE_BIT : (int) dstStages,
-                info.dependencyFlags(),
-                memory,
-                buffers,
-                images
+                    commandBuffer,
+                    srcStages == 0L ? VK10.VK_PIPELINE_STAGE_TOP_OF_PIPE_BIT : (int) srcStages,
+                    dstStages == 0L ? VK10.VK_PIPELINE_STAGE_BOTTOM_OF_PIPE_BIT : (int) dstStages,
+                    info.dependencyFlags(),
+                    memory,
+                    buffers,
+                    images
             );
         }
     }

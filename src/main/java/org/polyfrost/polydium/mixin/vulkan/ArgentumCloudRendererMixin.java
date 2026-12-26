@@ -14,7 +14,8 @@ import org.spongepowered.asm.mixin.Shadow;
 
 @Mixin(value = ArgentumCloudRenderer.class, remap = false)
 public abstract class ArgentumCloudRendererMixin implements Preloaded {
-    @Shadow private CloudRenderer renderer;
+    @Shadow
+    private CloudRenderer renderer;
 
     @Shadow
     private static CloudTexture loadTexture() throws IOException {

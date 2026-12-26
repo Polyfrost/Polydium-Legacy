@@ -16,23 +16,23 @@ import org.polyfrost.polydium.vulkan.gl.GlProgram;
 /** Turns the GLSL stages of a GL program (any version, compatibility profile included) into Vulkan GLSL 450. */
 public final class GlslTranslator {
     static final String PUSH_CONSTANTS = """
-        layout(push_constant) uniform pd_Push { mat4 pd_Mvp; vec4 pd_Color; vec3 pd_Normal; float pd_AlphaRef; vec4 pd_TexCoord0_; vec4 pd_TexCoord1_; };
-        """;
+            layout(push_constant) uniform pd_Push { mat4 pd_Mvp; vec4 pd_Color; vec3 pd_Normal; float pd_AlphaRef; vec4 pd_TexCoord0_; vec4 pd_TexCoord1_; };
+            """;
     static final String MATRICES = """
-        layout(std140, set = 0, binding = 2) uniform pd_Matrices { mat4 pd_ModelViewMatrix; mat4 pd_ProjectionMatrix; mat3 pd_NormalMatrix; };
-        """;
+            layout(std140, set = 0, binding = 2) uniform pd_Matrices { mat4 pd_ModelViewMatrix; mat4 pd_ProjectionMatrix; mat3 pd_NormalMatrix; };
+            """;
     static final String ALPHA_TEST = """
-        layout(constant_id = 0) const int pd_AlphaFunc = 0x0207;
-        bool pd_alphaFails(float a) {
-            if (pd_AlphaFunc == 0x0204) return a <= pd_AlphaRef;
-            if (pd_AlphaFunc == 0x0206) return a < pd_AlphaRef;
-            if (pd_AlphaFunc == 0x0200) return true;
-            if (pd_AlphaFunc == 0x0201) return a >= pd_AlphaRef;
-            if (pd_AlphaFunc == 0x0203) return a > pd_AlphaRef;
-            if (pd_AlphaFunc == 0x0202) return a != pd_AlphaRef;
-            return a == pd_AlphaRef;
-        }
-        """;
+            layout(constant_id = 0) const int pd_AlphaFunc = 0x0207;
+            bool pd_alphaFails(float a) {
+                if (pd_AlphaFunc == 0x0204) return a <= pd_AlphaRef;
+                if (pd_AlphaFunc == 0x0206) return a < pd_AlphaRef;
+                if (pd_AlphaFunc == 0x0200) return true;
+                if (pd_AlphaFunc == 0x0201) return a >= pd_AlphaRef;
+                if (pd_AlphaFunc == 0x0203) return a > pd_AlphaRef;
+                if (pd_AlphaFunc == 0x0202) return a != pd_AlphaRef;
+                return a == pd_AlphaRef;
+            }
+            """;
     static final String DEPTH_FIX = "gl_Position.z = (gl_Position.z + gl_Position.w) * 0.5;\n";
 
     private static final Map<String, String> TEXTURE_FUNCTIONS = new HashMap<>();
@@ -66,26 +66,26 @@ public final class GlslTranslator {
         for (int i = 1; i <= 4; i++) TEXTURE_FUNCTIONS.put("noise" + i, "pd_noise" + i);
 
         HELPERS.put("pd_shadow", """
-            vec4 pd_shadow(sampler1DShadow s, vec3 c) { return vec4(texture(s, c)); }
-            vec4 pd_shadow(sampler2DShadow s, vec3 c) { return vec4(texture(s, c)); }
-            """);
+                vec4 pd_shadow(sampler1DShadow s, vec3 c) { return vec4(texture(s, c)); }
+                vec4 pd_shadow(sampler2DShadow s, vec3 c) { return vec4(texture(s, c)); }
+                """);
         HELPERS.put("pd_shadowProj", """
-            vec4 pd_shadowProj(sampler1DShadow s, vec4 c) { return vec4(textureProj(s, c)); }
-            vec4 pd_shadowProj(sampler2DShadow s, vec4 c) { return vec4(textureProj(s, c)); }
-            """);
+                vec4 pd_shadowProj(sampler1DShadow s, vec4 c) { return vec4(textureProj(s, c)); }
+                vec4 pd_shadowProj(sampler2DShadow s, vec4 c) { return vec4(textureProj(s, c)); }
+                """);
         HELPERS.put("pd_shadowLod", """
-            vec4 pd_shadowLod(sampler1DShadow s, vec3 c, float l) { return vec4(textureLod(s, c, l)); }
-            vec4 pd_shadowLod(sampler2DShadow s, vec3 c, float l) { return vec4(textureLod(s, c, l)); }
-            """);
+                vec4 pd_shadowLod(sampler1DShadow s, vec3 c, float l) { return vec4(textureLod(s, c, l)); }
+                vec4 pd_shadowLod(sampler2DShadow s, vec3 c, float l) { return vec4(textureLod(s, c, l)); }
+                """);
         HELPERS.put("pd_shadowProjLod", """
-            vec4 pd_shadowProjLod(sampler1DShadow s, vec4 c, float l) { return vec4(textureProjLod(s, c, l)); }
-            vec4 pd_shadowProjLod(sampler2DShadow s, vec4 c, float l) { return vec4(textureProjLod(s, c, l)); }
-            """);
+                vec4 pd_shadowProjLod(sampler1DShadow s, vec4 c, float l) { return vec4(textureProjLod(s, c, l)); }
+                vec4 pd_shadowProjLod(sampler2DShadow s, vec4 c, float l) { return vec4(textureProjLod(s, c, l)); }
+                """);
         HELPERS.put("pd_rect", "vec4 pd_rect(sampler2D s, vec2 c) { return textureLod(s, c / vec2(textureSize(s, 0)), 0.0); }\n");
         HELPERS.put("pd_rectProj", """
-            vec4 pd_rectProj(sampler2D s, vec3 c) { return textureLod(s, c.xy / c.z / vec2(textureSize(s, 0)), 0.0); }
-            vec4 pd_rectProj(sampler2D s, vec4 c) { return textureLod(s, c.xy / c.w / vec2(textureSize(s, 0)), 0.0); }
-            """);
+                vec4 pd_rectProj(sampler2D s, vec3 c) { return textureLod(s, c.xy / c.z / vec2(textureSize(s, 0)), 0.0); }
+                vec4 pd_rectProj(sampler2D s, vec4 c) { return textureLod(s, c.xy / c.w / vec2(textureSize(s, 0)), 0.0); }
+                """);
         HELPERS.put("pd_rectFetch", "vec4 pd_rectFetch(sampler2D s, ivec2 c) { return texelFetch(s, c, 0); }\n");
         HELPERS.put("pd_rectSize", "ivec2 pd_rectSize(sampler2D s) { return textureSize(s, 0); }\nivec2 pd_rectSize(sampler2D s, int l) { return textureSize(s, l); }\n");
         String[] results = {"float", "vec2", "vec3", "vec4"};
@@ -95,15 +95,15 @@ public final class GlslTranslator {
             HELPERS.put("pd_noise" + i, noise.toString());
         }
         HELPERS.put("pd_sceneColor", """
-            struct pd_SceneColor { vec4 sceneColor; };
-            pd_SceneColor pd_sceneColor() { return pd_SceneColor(pd_Material.emission + pd_Material.ambient * pd_LightModel.ambient); }
-            """);
+                struct pd_SceneColor { vec4 sceneColor; };
+                pd_SceneColor pd_sceneColor() { return pd_SceneColor(pd_Material.emission + pd_Material.ambient * pd_LightModel.ambient); }
+                """);
         HELPERS.put("pd_lightProduct", """
-            struct pd_LightProduct { vec4 ambient, diffuse, specular; };
-            pd_LightProduct pd_lightProduct(int i) {
-                return pd_LightProduct(pd_LightSource[i].ambient * pd_Material.ambient, pd_LightSource[i].diffuse * pd_Material.diffuse, pd_LightSource[i].specular * pd_Material.specular);
-            }
-            """);
+                struct pd_LightProduct { vec4 ambient, diffuse, specular; };
+                pd_LightProduct pd_lightProduct(int i) {
+                    return pd_LightProduct(pd_LightSource[i].ambient * pd_Material.ambient, pd_LightSource[i].diffuse * pd_Material.diffuse, pd_LightSource[i].specular * pd_Material.specular);
+                }
+                """);
         HELPERS.put("pd_texInverse", "mat4 pd_texInverse(int i) { return inverse(pd_TextureMatrix[i]); }\n");
         HELPERS.put("pd_texTranspose", "mat4 pd_texTranspose(int i) { return transpose(pd_TextureMatrix[i]); }\n");
         HELPERS.put("pd_texInverseTranspose", "mat4 pd_texInverseTranspose(int i) { return transpose(inverse(pd_TextureMatrix[i])); }\n");
@@ -193,7 +193,7 @@ public final class GlslTranslator {
             }
         }
 
-    // shortcut: MoltenVK rejects uniform arrays of structs whose last member is an array or a mat2, pad the block copy of the struct when a mod needs one
+        // shortcut: MoltenVK rejects uniform arrays of structs whose last member is an array or a mat2, pad the block copy of the struct when a mod needs one
         void printStruct(GlslType.Struct struct, String name) {
             structNames.put(struct, name);
             StringBuilder out = new StringBuilder("struct ").append(name).append(" {\n");
@@ -441,7 +441,7 @@ public final class GlslTranslator {
     public static String standalone(GlslShader shader) throws GlslException {
         GlslTranslator translator = new GlslTranslator(Map.of(), Map.of(), Map.of());
         translator.link(shader.stage == GlslShader.VERTEX ? shader : null, shader.stage == GlslShader.GEOMETRY ? shader : null,
-            shader.stage == GlslShader.FRAGMENT ? shader : null, true);
+                shader.stage == GlslShader.FRAGMENT ? shader : null, true);
         return switch (shader.stage) {
             case GlslShader.VERTEX -> translator.result.vertex;
             case GlslShader.GEOMETRY -> translator.result.geometry;
@@ -454,7 +454,7 @@ public final class GlslTranslator {
      * fixed-function equivalent, as in compatibility GL.
      */
     public static LinkedShaders link(List<GlslShader> shaders, Map<String, Integer> attributeBindings, Map<String, Integer> outputBindings,
-                                     Map<String, Integer> outputIndices) throws GlslException {
+            Map<String, Integer> outputIndices) throws GlslException {
         GlslShader[] stages = new GlslShader[3];
         int[] types = {GlslShader.VERTEX, GlslShader.GEOMETRY, GlslShader.FRAGMENT};
         for (int i = 0; i < 3; i++) {
@@ -468,8 +468,8 @@ public final class GlslTranslator {
         if (stages[0] == null) stages[0] = new GlslShader(GlslShader.VERTEX, FixedFunction.fallbackVertex(stages[2]));
         if (stages[2] == null) {
             stages[2] = new GlslShader(GlslShader.FRAGMENT, stages[0].referenced.contains("gl_TexCoord")
-                ? "uniform sampler2D pd_texture0;void main(){gl_FragColor=gl_Color*texture2D(pd_texture0,gl_TexCoord[0].st);}"
-                : "void main(){gl_FragColor=gl_Color;}");
+                    ? "uniform sampler2D pd_texture0;void main(){gl_FragColor=gl_Color*texture2D(pd_texture0,gl_TexCoord[0].st);}"
+                    : "void main(){gl_FragColor=gl_Color;}");
         }
         GlslTranslator translator = new GlslTranslator(attributeBindings, outputBindings, outputIndices);
         translator.link(stages[0], stages[1], stages[2], false);
@@ -538,7 +538,7 @@ public final class GlslTranslator {
                 for (int i = 0; i < count; i++) list.add(new LinkedShaders.Resource(named.getKey(), type.sampler().target(), entry.unit + i));
                 int location = locate(locations, explicit(entry), count);
                 result.uniforms.add(new LinkedShaders.Uniform(type.array() ? named.getKey() + "[0]" : named.getKey(), type.sampler().glType(), count,
-                    texel ? LinkedShaders.TEXEL_BUFFER : LinkedShaders.SAMPLER, entry.index, 0, 0, location, -1));
+                        texel ? LinkedShaders.TEXEL_BUFFER : LinkedShaders.SAMPLER, entry.index, 0, 0, location, -1));
                 continue;
             }
             entry.index = GlslType.align(offset, type.alignment());
@@ -584,7 +584,7 @@ public final class GlslTranslator {
         int count = type.array() ? type.dimensions()[0] : 1;
         int location = locations == null ? -1 : locate(locations, explicit, Math.max(count, 1));
         result.uniforms.add(new LinkedShaders.Uniform(type.array() ? name + "[0]" : name, type.basic().glType(), count, LinkedShaders.DATA, offset,
-            type.array() ? type.stride() : 0, type.basic().columns() > 1 ? 16 : 0, location, block));
+                type.array() ? type.stride() : 0, type.basic().columns() > 1 ? 16 : 0, location, block));
         return explicit < 0 ? -1 : explicit + count;
     }
 
@@ -601,15 +601,16 @@ public final class GlslTranslator {
                 int count = type.array() ? type.dimensions()[0] : 1;
                 for (int i = 0; i < count; i++) {
                     stage.declarations.append("layout(set = 0, binding = ").append(binding + i).append(") uniform ").append(type.emitName()).append(' ')
-                        .append(declared.emitName()).append(type.array() ? "_pd" + i : "").append(";\n");
+                            .append(declared.emitName()).append(type.array() ? "_pd" + i : "").append(";\n");
                 }
             } else {
                 out.append("layout(offset = ").append(entry.index).append(") ").append(stage.type(type)).append(' ')
-                    .append(declared != null ? declared.emitName() : "pd_unused" + foreign++).append(type.suffix()).append(";\n");
+                        .append(declared != null ? declared.emitName() : "pd_unused" + foreign++).append(type.suffix()).append(";\n");
             }
         }
         if (stage.shader.uniforms.keySet().stream().noneMatch(name -> uniforms.containsKey(name) && uniforms.get(name).type.sampler() == null
-            && uniforms.get(name).declared[stage.slot] != null)) return;
+                && uniforms.get(name).declared[stage.slot] != null))
+            return;
         stage.declarations.append("layout(std140, set = 0, binding = 1) uniform pd_Uniforms {\n").append(out).append("};\n");
     }
 
@@ -652,7 +653,7 @@ public final class GlslTranslator {
     private static void printFields(Stage stage, GlslShader.Block block, StringBuilder out) {
         for (GlslShader.BlockField field : block.fields()) {
             out.append(field.qualifiers()).append(stage.type(field.type())).append(' ').append(field.emitName())
-                .append(field.unsized() ? "[]" : field.type().suffix()).append(";\n");
+                    .append(field.unsized() ? "[]" : field.type().suffix()).append(";\n");
         }
     }
 
@@ -736,7 +737,7 @@ public final class GlslTranslator {
                 }
                 boolean flat = type.struct() == null && type.basic() != null && type.basic().kind() != GlslType.FLOAT && !arrays && !input.interpolation().contains("flat");
                 consumer.declarations.append("layout(location = ").append(location).append(") ").append(input.interpolation()).append(flat ? "flat " : "").append("in ")
-                    .append(name).append(arrays && input.type().dimensions().length > 0 ? "[]" + type.suffix() : type.suffix()).append(";\n");
+                        .append(name).append(arrays && input.type().dimensions().length > 0 ? "[]" + type.suffix() : type.suffix()).append(";\n");
                 if (output != null) {
                     if (!compatible(output.type(), type)) throw new GlslException("ERROR: varying '" + input.name() + "' has different types in the two stages\n");
                     print(producer, output, location);
@@ -787,7 +788,7 @@ public final class GlslTranslator {
     private static void print(Stage stage, GlslShader.Variable output, int location) {
         GlslType type = output.type();
         stage.declarations.append("layout(location = ").append(location).append(") ").append(output.interpolation()).append("out ")
-            .append(stage.type(type)).append(' ').append(output.emitName()).append(type.suffix()).append(";\n");
+                .append(stage.type(type)).append(' ').append(output.emitName()).append(type.suffix()).append(";\n");
     }
 
     private static void print(Stage stage, GlslShader.Block block, int location, String array) {
@@ -868,7 +869,7 @@ public final class GlslTranslator {
             if (location < 0) location = locate(used, -1, type.locations());
             int index = output.layout().getOrDefault("index", outputIndices.getOrDefault(output.name(), 0));
             stage.declarations.append("layout(location = ").append(location).append(index != 0 ? ", index = " + index : "").append(") out ")
-                .append(type.name()).append(' ').append(output.emitName()).append(type.suffix()).append(";\n");
+                    .append(type.name()).append(' ').append(output.emitName()).append(type.suffix()).append(";\n");
             result.fragmentOutputs.put(output.name(), location);
             result.fragmentIndices.put(output.name(), index);
             if (location == 0 && index == 0 && type.name().equals("vec4")) alpha = output.emitName() + (type.array() ? "[0]" : "") + ".a";

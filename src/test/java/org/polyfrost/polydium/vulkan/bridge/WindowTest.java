@@ -174,7 +174,7 @@ public final class WindowTest {
         unfinishedStart();
         Path report = Files.createDirectories(game.resolve("crash-reports")).resolve("crash-2026-01-01_00.00.00-client.txt");
         return Files.writeString(report, "---- Minecraft Crash Report ----\n\nDescription: " + description + "\n\n" + trace
-            + "\nA detailed walkthrough of the error, its code path and all known details is as follows:\n" + "\tat org.polyfrost.polydium.vulkan.vk.Vk.init(Vk.java:1)\n");
+                + "\nA detailed walkthrough of the error, its code path and all known details is as follows:\n" + "\tat org.polyfrost.polydium.vulkan.vk.Vk.init(Vk.java:1)\n");
     }
 
     private static void switches() throws Exception {
@@ -247,14 +247,13 @@ public final class WindowTest {
 
     private static void packs() throws Exception {
         for (String[] pack : new String[][]{{"yosbr", "yosbr/polydium/graphics-api"}, {"config_manager", "modpack_defaults/polydium/graphics-api"},
-            {"defaultoptions", "defaultoptions/extra/polydium/graphics-api"}}) {
+                {"defaultoptions", "defaultoptions/extra/polydium/graphics-api"}}) {
             freshGame();
             Path file = game.resolve(pack[1]);
             Files.createDirectories(file.getParent());
             Files.writeString(file, "opengl\n");
             InvocationHandler metadata = (proxy, method, args) -> method.getName().equals("getId") ? pack[0] : List.of();
-            Object mod = Proxy.newProxyInstance(WindowTest.class.getClassLoader(), new Class<?>[]{ModContainer.class}, (proxy, method, args) ->
-                Proxy.newProxyInstance(WindowTest.class.getClassLoader(), new Class<?>[]{ModMetadata.class}, metadata));
+            Object mod = Proxy.newProxyInstance(WindowTest.class.getClassLoader(), new Class<?>[]{ModContainer.class}, (proxy, method, args) -> Proxy.newProxyInstance(WindowTest.class.getClassLoader(), new Class<?>[]{ModMetadata.class}, metadata));
             loaderField("mods", List.of(mod));
             select(false, "opengl", null);
         }

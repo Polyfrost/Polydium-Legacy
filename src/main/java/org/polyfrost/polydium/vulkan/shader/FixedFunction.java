@@ -106,7 +106,7 @@ public final class FixedFunction {
     /** Writes the fixed-function block for the current state into the ring. Result in Ring.buffer and Ring.offset. */
     public static void uploadBlock() {
         boolean same = blockSerial == Frames.serial && (GlState.dirty & (Dirty.FIXED | Dirty.CONSTANTS)) == 0
-            && blockWidth == GlState.viewportWidth && blockHeight == GlState.viewportHeight && blockLineWidth == GlState.lineWidth;
+                && blockWidth == GlState.viewportWidth && blockHeight == GlState.viewportHeight && blockLineWidth == GlState.lineWidth;
         if (!same) same = blockSerial == Frames.serial && (GlState.dirty & Dirty.FIXED) == 0 && constantsMatch();
         if (same) {
             Ring.buffer = blockBuffer;
@@ -132,8 +132,9 @@ public final class FixedFunction {
     /** Most CONSTANTS changes are the current color, which is not in the block. */
     private static boolean constantsMatch() {
         if (blockWidth != GlState.viewportWidth || blockHeight != GlState.viewportHeight || blockLineWidth != GlState.lineWidth
-            || blockPointSize != GlState.pointSize || blockFogStart != GlState.fogStart || blockFogEnd != GlState.fogEnd
-            || blockFogDensity != GlState.fogDensity) return false;
+                || blockPointSize != GlState.pointSize || blockFogStart != GlState.fogStart || blockFogEnd != GlState.fogEnd
+                || blockFogDensity != GlState.fogDensity)
+            return false;
         for (int i = 0; i < 24; i++) if (BLOCK_TEXCOORDS[i] != GlState.texCoord[8 + i]) return false;
         return true;
     }
@@ -161,8 +162,9 @@ public final class FixedFunction {
             case 0x1906, 0x803B, 0x803C, 0x803D, 0x803E -> 2;
             // RED, RGB, LUMINANCE, SRGB and depth formats, sized or not.
             case 1, 3, 0x1903, 0x1907, 0x1909, 0x2A10, 0x803F, 0x8040, 0x8041, 0x8042, 0x804F, 0x8050, 0x8051, 0x8052, 0x8053, 0x8054,
-                 0x8227, 0x8229, 0x822A, 0x822B, 0x822D, 0x822E, 0x822F, 0x8230, 0x8815, 0x881B, 0x83F0, 0x8C3A, 0x8C3D, 0x8C40, 0x8C41, 0x8C46, 0x8C47,
-                 0x1902, 0x81A5, 0x81A6, 0x81A7, 0x8CAC, 0x88F0, 0x8CAD -> 1;
+                    0x8227, 0x8229, 0x822A, 0x822B, 0x822D, 0x822E, 0x822F, 0x8230, 0x8815, 0x881B, 0x83F0, 0x8C3A, 0x8C3D, 0x8C40, 0x8C41, 0x8C46, 0x8C47,
+                    0x1902, 0x81A5, 0x81A6, 0x81A7, 0x8CAC, 0x88F0, 0x8CAD ->
+                1;
             default -> 0;
         };
     }

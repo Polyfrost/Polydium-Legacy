@@ -10,7 +10,7 @@ final class Reference {
     /** type, bytes, then the field widths from the first component on; negative type marks "first component in the low bits". */
     static final int[][] PACKED3 = {{0x8032, 1, 0, 3, 3, 2}, {0x8362, 1, 1, 3, 3, 2}, {0x8363, 2, 0, 5, 6, 5}, {0x8364, 2, 1, 5, 6, 5}};
     static final int[][] PACKED4 = {{0x8033, 2, 0, 4, 4, 4, 4}, {0x8365, 2, 1, 4, 4, 4, 4}, {0x8034, 2, 0, 5, 5, 5, 1}, {0x8366, 2, 1, 5, 5, 5, 1},
-        {0x8035, 4, 0, 8, 8, 8, 8}, {0x8367, 4, 1, 8, 8, 8, 8}, {0x8036, 4, 0, 10, 10, 10, 2}, {0x8368, 4, 1, 10, 10, 10, 2}};
+            {0x8035, 4, 0, 8, 8, 8, 8}, {0x8367, 4, 1, 8, 8, 8, 8}, {0x8036, 4, 0, 10, 10, 10, 2}, {0x8368, 4, 1, 10, 10, 10, 2}};
 
     private Reference() {
     }

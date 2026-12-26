@@ -63,16 +63,16 @@ final class Pipelines {
     private static final int[] FORMAT_SUPPORT = new int[128];
 
     private static final int[] DYNAMIC_BASE = {
-        VK12.VK_DYNAMIC_STATE_VIEWPORT, VK12.VK_DYNAMIC_STATE_SCISSOR, VK12.VK_DYNAMIC_STATE_LINE_WIDTH,
-        VK12.VK_DYNAMIC_STATE_DEPTH_BIAS, VK12.VK_DYNAMIC_STATE_BLEND_CONSTANTS,
-        VK12.VK_DYNAMIC_STATE_STENCIL_COMPARE_MASK, VK12.VK_DYNAMIC_STATE_STENCIL_WRITE_MASK, VK12.VK_DYNAMIC_STATE_STENCIL_REFERENCE,
+            VK12.VK_DYNAMIC_STATE_VIEWPORT, VK12.VK_DYNAMIC_STATE_SCISSOR, VK12.VK_DYNAMIC_STATE_LINE_WIDTH,
+            VK12.VK_DYNAMIC_STATE_DEPTH_BIAS, VK12.VK_DYNAMIC_STATE_BLEND_CONSTANTS,
+            VK12.VK_DYNAMIC_STATE_STENCIL_COMPARE_MASK, VK12.VK_DYNAMIC_STATE_STENCIL_WRITE_MASK, VK12.VK_DYNAMIC_STATE_STENCIL_REFERENCE,
     };
     /** What {@link #packRaster} covers when it cannot be dynamic. */
     private static final int[] DYNAMIC_RASTER = {
-        EXTExtendedDynamicState.VK_DYNAMIC_STATE_CULL_MODE_EXT, EXTExtendedDynamicState.VK_DYNAMIC_STATE_FRONT_FACE_EXT,
-        EXTExtendedDynamicState.VK_DYNAMIC_STATE_PRIMITIVE_TOPOLOGY_EXT, EXTExtendedDynamicState.VK_DYNAMIC_STATE_DEPTH_TEST_ENABLE_EXT,
-        EXTExtendedDynamicState.VK_DYNAMIC_STATE_DEPTH_WRITE_ENABLE_EXT, EXTExtendedDynamicState.VK_DYNAMIC_STATE_DEPTH_COMPARE_OP_EXT,
-        EXTExtendedDynamicState.VK_DYNAMIC_STATE_STENCIL_TEST_ENABLE_EXT, EXTExtendedDynamicState.VK_DYNAMIC_STATE_STENCIL_OP_EXT,
+            EXTExtendedDynamicState.VK_DYNAMIC_STATE_CULL_MODE_EXT, EXTExtendedDynamicState.VK_DYNAMIC_STATE_FRONT_FACE_EXT,
+            EXTExtendedDynamicState.VK_DYNAMIC_STATE_PRIMITIVE_TOPOLOGY_EXT, EXTExtendedDynamicState.VK_DYNAMIC_STATE_DEPTH_TEST_ENABLE_EXT,
+            EXTExtendedDynamicState.VK_DYNAMIC_STATE_DEPTH_WRITE_ENABLE_EXT, EXTExtendedDynamicState.VK_DYNAMIC_STATE_DEPTH_COMPARE_OP_EXT,
+            EXTExtendedDynamicState.VK_DYNAMIC_STATE_STENCIL_TEST_ENABLE_EXT, EXTExtendedDynamicState.VK_DYNAMIC_STATE_STENCIL_OP_EXT,
     };
 
     /** First free bit of {@link #packState}. */
@@ -162,9 +162,9 @@ final class Pipelines {
             state |= 1L << 9 | (long) (GlState.logicOp & 15) << 10;
         } else if (GlState.blend) {
             state |= 1L << 14
-                | (long) factor(GlState.blendSrcRgb) << 15 | (long) factor(GlState.blendDstRgb) << 20
-                | (long) factor(GlState.blendSrcAlpha) << 25 | (long) factor(GlState.blendDstAlpha) << 30
-                | (long) equation(GlState.blendEquationRgb) << 35 | (long) equation(GlState.blendEquationAlpha) << 38;
+                    | (long) factor(GlState.blendSrcRgb) << 15 | (long) factor(GlState.blendDstRgb) << 20
+                    | (long) factor(GlState.blendSrcAlpha) << 25 | (long) factor(GlState.blendDstAlpha) << 30
+                    | (long) equation(GlState.blendEquationRgb) << 35 | (long) equation(GlState.blendEquationAlpha) << 38;
         }
         return state;
     }
@@ -183,8 +183,8 @@ final class Pipelines {
         if (depthTest) state |= 1L << 6 | (GlState.depthMask ? 1L << 7 : 0) | (long) (GlState.depthFunc & 7) << 8;
         if (stencilTest) {
             state |= 1L << 11
-                | (long) stencil(GlState.stencilFail, GlState.stencilPass, GlState.stencilDepthFail, GlState.stencilFunc) << 12
-                | (long) stencil(GlState.stencilBackFail, GlState.stencilBackPass, GlState.stencilBackDepthFail, GlState.stencilBackFunc) << 24;
+                    | (long) stencil(GlState.stencilFail, GlState.stencilPass, GlState.stencilDepthFail, GlState.stencilFunc) << 12
+                    | (long) stencil(GlState.stencilBackFail, GlState.stencilBackPass, GlState.stencilBackDepthFail, GlState.stencilBackFunc) << 24;
         }
         return state;
     }
@@ -254,7 +254,7 @@ final class Pipelines {
             }
             VkSpecializationMapEntry.Buffer entries = VkSpecializationMapEntry.calloc(1, stack).constantID(0).offset(0).size(4);
             VkSpecializationInfo constants = VkSpecializationInfo.calloc(stack).pMapEntries(entries)
-                .pData(stack.malloc(4).putInt(0, 0x0200 | (int) (state >> 4 & 7)));
+                    .pData(stack.malloc(4).putInt(0, 0x0200 | (int) (state >> 4 & 7)));
             stages.get(1).sType$Default().stage(VK12.VK_SHADER_STAGE_FRAGMENT_BIT).module(program.fragmentModule).pName(stack.UTF8("main")).pSpecializationInfo(constants);
             if (geometry) stages.get(2).sType$Default().stage(VK12.VK_SHADER_STAGE_GEOMETRY_BIT).module(program.geometryModule).pName(stack.UTF8("main"));
 
@@ -266,17 +266,17 @@ final class Pipelines {
                 blends.get(i).colorWriteMask((int) state & 15).blendEnable(blend && blendable(attachments.color()[i]));
                 if (blend) {
                     blends.get(i)
-                        .srcColorBlendFactor((int) (state >> 15) & 31).dstColorBlendFactor((int) (state >> 20) & 31)
-                        .srcAlphaBlendFactor((int) (state >> 25) & 31).dstAlphaBlendFactor((int) (state >> 30) & 31)
-                        .colorBlendOp((int) (state >> 35) & 7).alphaBlendOp((int) (state >> 38) & 7);
+                            .srcColorBlendFactor((int) (state >> 15) & 31).dstColorBlendFactor((int) (state >> 20) & 31)
+                            .srcAlphaBlendFactor((int) (state >> 25) & 31).dstAlphaBlendFactor((int) (state >> 30) & 31)
+                            .colorBlendOp((int) (state >> 35) & 7).alphaBlendOp((int) (state >> 38) & 7);
                 }
             }
             VkPipelineColorBlendStateCreateInfo blendState = VkPipelineColorBlendStateCreateInfo.calloc(stack).sType$Default()
-                .logicOpEnable((state >> 9 & 1) != 0).logicOp((int) (state >> 10) & 15).attachmentCount(colors).pAttachments(blends);
+                    .logicOpEnable((state >> 9 & 1) != 0).logicOp((int) (state >> 10) & 15).attachmentCount(colors).pAttachments(blends);
 
             int polygon = (int) (state >> 7) & 3;
             VkPipelineRasterizationStateCreateInfo raster = VkPipelineRasterizationStateCreateInfo.calloc(stack).sType$Default()
-                .polygonMode(polygon).depthBiasEnable(topology == TRIANGLES).lineWidth(1f);
+                    .polygonMode(polygon).depthBiasEnable(topology == TRIANGLES).lineWidth(1f);
 
             VkPipelineDepthStencilStateCreateInfo depthStencil = VkPipelineDepthStencilStateCreateInfo.calloc(stack).sType$Default().maxDepthBounds(1f);
             IntBuffer dynamic = stack.mallocInt(DYNAMIC_BASE.length + DYNAMIC_RASTER.length).put(DYNAMIC_BASE);
@@ -292,24 +292,24 @@ final class Pipelines {
                 primitive = (int) baked & 7;
                 raster.cullMode((int) (baked >> 3) & 3).frontFace((int) (baked >> 5) & 1);
                 depthStencil.depthTestEnable((baked >> 6 & 1) != 0).depthWriteEnable((baked >> 7 & 1) != 0).depthCompareOp((int) (baked >> 8) & 7)
-                    .stencilTestEnable((baked >> 11 & 1) != 0);
+                        .stencilTestEnable((baked >> 11 & 1) != 0);
                 stencil(depthStencil.front(), (int) (baked >> 12));
                 stencil(depthStencil.back(), (int) (baked >> 24));
             }
             VkGraphicsPipelineCreateInfo.Buffer info = VkGraphicsPipelineCreateInfo.calloc(1, stack).sType$Default()
-                .pStages(stages)
-                .pVertexInputState(vertexInput(stack, layout))
-                .pInputAssemblyState(VkPipelineInputAssemblyStateCreateInfo.calloc(stack).sType$Default()
-                    // Metal always restarts strips and MoltenVK logs a warning for every pipeline that asks for something else.
-                    .primitiveRestartEnable(Vk.moltenVk && (primitive == VK12.VK_PRIMITIVE_TOPOLOGY_LINE_STRIP || primitive == VK12.VK_PRIMITIVE_TOPOLOGY_TRIANGLE_STRIP))
-                    .topology(primitive))
-                .pViewportState(VkPipelineViewportStateCreateInfo.calloc(stack).sType$Default().viewportCount(1).scissorCount(1))
-                .pRasterizationState(raster)
-                .pMultisampleState(VkPipelineMultisampleStateCreateInfo.calloc(stack).sType$Default().rasterizationSamples(1))
-                .pDepthStencilState(depthStencil)
-                .pColorBlendState(blendState)
-                .pDynamicState(VkPipelineDynamicStateCreateInfo.calloc(stack).sType$Default().pDynamicStates(dynamic.flip()))
-                .layout(program.pipelineLayout);
+                    .pStages(stages)
+                    .pVertexInputState(vertexInput(stack, layout))
+                    .pInputAssemblyState(VkPipelineInputAssemblyStateCreateInfo.calloc(stack).sType$Default()
+                            // Metal always restarts strips and MoltenVK logs a warning for every pipeline that asks for something else.
+                            .primitiveRestartEnable(Vk.moltenVk && (primitive == VK12.VK_PRIMITIVE_TOPOLOGY_LINE_STRIP || primitive == VK12.VK_PRIMITIVE_TOPOLOGY_TRIANGLE_STRIP))
+                            .topology(primitive))
+                    .pViewportState(VkPipelineViewportStateCreateInfo.calloc(stack).sType$Default().viewportCount(1).scissorCount(1))
+                    .pRasterizationState(raster)
+                    .pMultisampleState(VkPipelineMultisampleStateCreateInfo.calloc(stack).sType$Default().rasterizationSamples(1))
+                    .pDepthStencilState(depthStencil)
+                    .pColorBlendState(blendState)
+                    .pDynamicState(VkPipelineDynamicStateCreateInfo.calloc(stack).sType$Default().pDynamicStates(dynamic.flip()))
+                    .layout(program.pipelineLayout);
             RenderPasses.describe(stack, info, formatId, attachments);
             LongBuffer out = stack.mallocLong(1);
             Vk.check(VK12.vkCreateGraphicsPipelines(Vk.device, cache, info, null, out), "create a pipeline");
@@ -386,7 +386,7 @@ final class Pipelines {
             attribute.get(i).location(i).binding(layout[at] >>> 16).offset(layout[at] & 0xFFFF).format(layout[at + 1]);
         }
         VkPipelineVertexInputStateCreateInfo info = VkPipelineVertexInputStateCreateInfo.calloc(stack).sType$Default()
-            .pVertexBindingDescriptions(binding).pVertexAttributeDescriptions(attribute);
+                .pVertexBindingDescriptions(binding).pVertexAttributeDescriptions(attribute);
         if (divisorCount > 0) {
             info.pNext(VkPipelineVertexInputDivisorStateCreateInfoEXT.calloc(stack).sType$Default().pVertexBindingDivisors(divisors.limit(divisorCount)));
         }

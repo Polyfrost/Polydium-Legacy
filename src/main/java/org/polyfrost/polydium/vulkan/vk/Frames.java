@@ -82,11 +82,11 @@ public final class Frames {
         try (MemoryStack stack = MemoryStack.stackPush()) {
             LongBuffer pool = stack.mallocLong(1);
             Vk.check(VK12.vkCreateCommandPool(Vk.device, VkCommandPoolCreateInfo.calloc(stack).sType$Default()
-                .flags(VK12.VK_COMMAND_POOL_CREATE_TRANSIENT_BIT).queueFamilyIndex(Vk.queueFamily), null, pool), "create a command pool");
+                    .flags(VK12.VK_COMMAND_POOL_CREATE_TRANSIENT_BIT).queueFamilyIndex(Vk.queueFamily), null, pool), "create a command pool");
             created.pool = pool.get(0);
             PointerBuffer buffers = stack.mallocPointer(3);
             Vk.check(VK12.vkAllocateCommandBuffers(Vk.device, VkCommandBufferAllocateInfo.calloc(stack).sType$Default()
-                .commandPool(created.pool).commandBufferCount(3), buffers), "allocate command buffers");
+                    .commandPool(created.pool).commandBufferCount(3), buffers), "allocate command buffers");
             created.main = new VkCommandBuffer(buffers.get(0), Vk.device);
             created.upload = new VkCommandBuffer(buffers.get(1), Vk.device);
             created.present = new VkCommandBuffer(buffers.get(2), Vk.device);
@@ -107,7 +107,7 @@ public final class Frames {
     private static void start(VkCommandBuffer buffer) {
         try (MemoryStack stack = MemoryStack.stackPush()) {
             Vk.check(VK12.vkBeginCommandBuffer(buffer, VkCommandBufferBeginInfo.calloc(stack).sType$Default()
-                .flags(VK12.VK_COMMAND_BUFFER_USAGE_ONE_TIME_SUBMIT_BIT)), "begin a command buffer");
+                    .flags(VK12.VK_COMMAND_BUFFER_USAGE_ONE_TIME_SUBMIT_BIT)), "begin a command buffer");
         }
     }
 
@@ -132,10 +132,10 @@ public final class Frames {
     public static void fullBarrier(VkCommandBuffer buffer) {
         try (MemoryStack stack = MemoryStack.stackPush()) {
             VkMemoryBarrier2.Buffer barrier = VkMemoryBarrier2.calloc(1, stack).sType$Default()
-                .srcStageMask(KHRSynchronization2.VK_PIPELINE_STAGE_2_ALL_COMMANDS_BIT_KHR)
-                .srcAccessMask(KHRSynchronization2.VK_ACCESS_2_MEMORY_WRITE_BIT_KHR)
-                .dstStageMask(KHRSynchronization2.VK_PIPELINE_STAGE_2_ALL_COMMANDS_BIT_KHR)
-                .dstAccessMask(KHRSynchronization2.VK_ACCESS_2_MEMORY_READ_BIT_KHR | KHRSynchronization2.VK_ACCESS_2_MEMORY_WRITE_BIT_KHR);
+                    .srcStageMask(KHRSynchronization2.VK_PIPELINE_STAGE_2_ALL_COMMANDS_BIT_KHR)
+                    .srcAccessMask(KHRSynchronization2.VK_ACCESS_2_MEMORY_WRITE_BIT_KHR)
+                    .dstStageMask(KHRSynchronization2.VK_PIPELINE_STAGE_2_ALL_COMMANDS_BIT_KHR)
+                    .dstAccessMask(KHRSynchronization2.VK_ACCESS_2_MEMORY_READ_BIT_KHR | KHRSynchronization2.VK_ACCESS_2_MEMORY_WRITE_BIT_KHR);
             VulkanSync.pipelineBarrier(buffer, VkDependencyInfo.calloc(stack).sType$Default().pMemoryBarriers(barrier));
         }
     }
@@ -195,7 +195,7 @@ public final class Frames {
             if (slot.wait != 0) {
                 last.pCommandBufferInfos(VkCommandBufferSubmitInfo.calloc(1, stack).sType$Default().commandBuffer(slot.present));
                 last.pWaitSemaphoreInfos(VkSemaphoreSubmitInfo.calloc(1, stack).sType$Default().semaphore(slot.wait)
-                    .stageMask(KHRSynchronization2.VK_PIPELINE_STAGE_2_ALL_TRANSFER_BIT_KHR));
+                        .stageMask(KHRSynchronization2.VK_PIPELINE_STAGE_2_ALL_TRANSFER_BIT_KHR));
             }
             VulkanHooks.beforeQueueSubmit(Vk.queue, info, stack);
             Vk.check(VulkanSync.queueSubmit(Vk.queue, info, 0), "submit");
@@ -256,7 +256,7 @@ public final class Frames {
     static boolean await(long target, long timeoutNanos) {
         try (MemoryStack stack = MemoryStack.stackPush()) {
             int result = VK12.vkWaitSemaphores(Vk.device, VkSemaphoreWaitInfo.calloc(stack).sType$Default().semaphoreCount(1)
-                .pSemaphores(stack.longs(timeline)).pValues(stack.longs(target)), timeoutNanos);
+                    .pSemaphores(stack.longs(timeline)).pValues(stack.longs(target)), timeoutNanos);
             Vk.check(result, "wait for the GPU");
             return result != VK12.VK_TIMEOUT;
         }

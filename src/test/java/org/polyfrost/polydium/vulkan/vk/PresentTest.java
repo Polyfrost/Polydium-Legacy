@@ -90,19 +90,31 @@ public final class PresentTest {
 
         PresentThread.handOff(() -> { throw new IllegalArgumentException("lost"); });
         boolean thrown = false;
-        try { PresentThread.drain(); } catch (IllegalArgumentException e) { thrown = true; }
+        try {
+            PresentThread.drain();
+        } catch (IllegalArgumentException e) {
+            thrown = true;
+        }
         check(thrown, "failures come back on the render thread");
         PresentThread.drain();
 
         CountDownLatch stuck = new CountDownLatch(1);
         PresentThread.handOff(() -> {
-            try { stuck.await(); } catch (InterruptedException e) { throw new IllegalStateException(e); }
+            try {
+                stuck.await();
+            } catch (InterruptedException e) {
+                throw new IllegalStateException(e);
+            }
         });
         check(PresentThread.busy(), "a stuck frame is not done");
         Frames.hung = true;
         long start = System.nanoTime();
         thrown = false;
-        try { PresentThread.drain(); } catch (IllegalStateException e) { thrown = true; }
+        try {
+            PresentThread.drain();
+        } catch (IllegalStateException e) {
+            thrown = true;
+        }
         check(thrown && System.nanoTime() - start < 1_000_000_000, "nothing waits for the present thread after a hang");
         Frames.hung = false;
         stuck.countDown();
@@ -116,26 +128,34 @@ public final class PresentTest {
         int inline, worker, handedOff, taken, discarded, created, destroyed, images, wide, high;
         boolean allow = true, fail;
 
-        @Override public boolean allowPresentThread() { return allow; }
-        @Override public void frameHandedOff() { handedOff++; }
-        @Override public void presentingHandedOffFrame() {
+        @Override
+        public boolean allowPresentThread() { return allow; }
+        @Override
+        public void frameHandedOff() { handedOff++; }
+        @Override
+        public void presentingHandedOffFrame() {
             taken++;
             if (fail) throw new IllegalStateException("hook failed");
         }
-        @Override public void beforeQueueSubmit(VkQueue queue, VkSubmitInfo2.Buffer submits, MemoryStack stack) {
+        @Override
+        public void beforeQueueSubmit(VkQueue queue, VkSubmitInfo2.Buffer submits, MemoryStack stack) {
             if (submits.get(0).pCommandBufferInfos() == null) discarded++;
         }
-        @Override public void afterPresent(VkQueue queue, VkPresentInfoKHR info, int result, MemoryStack stack) {
+        @Override
+        public void afterPresent(VkQueue queue, VkPresentInfoKHR info, int result, MemoryStack stack) {
             if (Thread.currentThread().getName().equals("Polydium Present")) worker++;
             else inline++;
         }
-        @Override public void beforeCreateSwapchain(VkDevice device, VkSwapchainCreateInfoKHR info, MemoryStack stack) {
+        @Override
+        public void beforeCreateSwapchain(VkDevice device, VkSwapchainCreateInfoKHR info, MemoryStack stack) {
             images = info.minImageCount();
             wide = info.imageExtent().width();
             high = info.imageExtent().height();
         }
-        @Override public void afterCreateSwapchain(VkDevice device, long swapchain, MemoryStack stack) { created++; }
-        @Override public void beforeDestroySwapchain(VkDevice device, long swapchain) { destroyed++; }
+        @Override
+        public void afterCreateSwapchain(VkDevice device, long swapchain, MemoryStack stack) { created++; }
+        @Override
+        public void beforeDestroySwapchain(VkDevice device, long swapchain) { destroyed++; }
     }
 
     private static final Hooks HOOKS = new Hooks();
@@ -151,7 +171,7 @@ public final class PresentTest {
         entries.setAccessible(true);
         Class<?> entry = Class.forName(storage.getClass().getName() + "$Entry");
         ((List<Object>) entries.invoke(storage, PolydiumVulkanHooks.ENTRYPOINT)).add(Proxy.newProxyInstance(entry.getClassLoader(), new Class<?>[]{entry},
-            (proxy, method, arguments) -> method.getName().equals("getOrCreate") ? HOOKS : method.getName().equals("isOptional") ? false : null));
+                (proxy, method, arguments) -> method.getName().equals("getOrCreate") ? HOOKS : method.getName().equals("isOptional") ? false : null));
     }
 
     private static void window() throws Exception {
@@ -216,7 +236,11 @@ public final class PresentTest {
             frames(2);
             HOOKS.fail = true;
             boolean thrown = false;
-            try { frames(3); } catch (IllegalStateException e) { thrown = e.getMessage().equals("hook failed"); }
+            try {
+                frames(3);
+            } catch (IllegalStateException e) {
+                thrown = e.getMessage().equals("hook failed");
+            }
             check(thrown, "a failed present reaches the render thread");
             HOOKS.fail = false;
         }
@@ -287,7 +311,7 @@ public final class PresentTest {
 
     private static void sized() {
         check(HOOKS.wide == GlState.defaultFramebuffer.width && HOOKS.high == GlState.defaultFramebuffer.height,
-            "the swapchain has the size of the game: " + HOOKS.wide + "x" + HOOKS.high + ", " + GlState.defaultFramebuffer.width + "x" + GlState.defaultFramebuffer.height);
+                "the swapchain has the size of the game: " + HOOKS.wide + "x" + HOOKS.high + ", " + GlState.defaultFramebuffer.width + "x" + GlState.defaultFramebuffer.height);
     }
 
     private static void draw(int i) {

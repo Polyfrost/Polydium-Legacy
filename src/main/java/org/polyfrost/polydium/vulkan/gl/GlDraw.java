@@ -177,7 +177,7 @@ public final class GlDraw {
             return;
         }
         boolean rewrite = mode == GL11.GL_QUADS || mode == GL11C.GL_TRIANGLE_FAN || mode == GL11.GL_POLYGON || mode == GL11C.GL_LINE_LOOP || flatTriangles(mode)
-            || size == 1 && !Vk.indexUint8 || buffer != null && indices % size != 0;
+                || size == 1 && !Vk.indexUint8 || buffer != null && indices % size != 0;
         int first = 0;
         int vertexCount = 0;
         if (needsRange(vertices)) {
@@ -245,7 +245,7 @@ public final class GlDraw {
         GlBuffer buffer = vertices.elementBuffer;
         int size = indexSize(type);
         boolean direct = buffer != null && (mode == GL11C.GL_TRIANGLES || mode == GL11C.GL_TRIANGLE_STRIP) && (size != 1 || Vk.indexUint8) && !flatTriangles(mode) && !needsRange(vertices)
-            && !GlFixed.primitiveRestart && !GlFixed.primitiveRestartFixedIndex;
+                && !GlFixed.primitiveRestart && !GlFixed.primitiveRestartFixedIndex;
         if (!direct || !prepare(vertices, Pipelines.TRIANGLES, 0, 0, true)) {
             if (direct) return;
             for (int i = 0; i < drawCount; i++) {
@@ -597,7 +597,7 @@ public final class GlDraw {
         }
         boolean uniforms = program.uniformsSize > 0 && (program.uniformsVersion != program.uploadedVersion || program.uploadedSerial != Frames.serial);
         if (uniforms || pushedProgram != program || program.usesMatrices && !matricesValid
-            || (dirty & (Dirty.DESCRIPTORS | Dirty.FRAMEBUFFER)) != 0 || program.usesFixed && (dirty & Dirty.FIXED) != 0) {
+                || (dirty & (Dirty.DESCRIPTORS | Dirty.FRAMEBUFFER)) != 0 || program.usesFixed && (dirty & Dirty.FIXED) != 0) {
             descriptors(program, uniforms);
         }
         Passes.ensure();
@@ -656,7 +656,7 @@ public final class GlDraw {
 
     private static void viewport(VkCommandBuffer cmd) {
         VIEWPORT.x(GlState.viewportX).y(GlState.viewportY).width(Math.max(1, GlState.viewportWidth)).height(Math.max(1, GlState.viewportHeight))
-            .minDepth(GlState.depthNear).maxDepth(GlState.depthFar);
+                .minDepth(GlState.depthNear).maxDepth(GlState.depthFar);
         VK12.vkCmdSetViewport(cmd, 0, VIEWPORT);
         GlFramebuffer target = GlState.drawFramebuffer;
         int left = 0, bottom = 0, right = target.width, top = target.height;

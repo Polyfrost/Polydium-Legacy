@@ -120,8 +120,8 @@ public final class PipelineWarmup {
     /** Text that means the same pipeline in every session. */
     private static String recipe(GlProgram program, int[] layout, GlFramebuffers.Formats formats, int topology, long state, long raster) {
         StringBuilder out = new StringBuilder(program.identity).append(' ').append(topology)
-            .append(' ').append(Long.toHexString(state)).append(' ').append(Long.toHexString(raster))
-            .append(' ').append(formats.depth()).append(' ').append(formats.stencil()).append(' ').append(formats.color().length);
+                .append(' ').append(Long.toHexString(state)).append(' ').append(Long.toHexString(raster))
+                .append(' ').append(formats.depth()).append(' ').append(formats.stencil()).append(' ').append(formats.color().length);
         for (int color : formats.color()) out.append(' ').append(color);
         for (int value : layout) out.append(' ').append(value);
         return out.toString();
@@ -185,7 +185,7 @@ public final class PipelineWarmup {
     /** Recipes only fit a device that has the same features. The driver version does not matter. */
     private static String header() {
         return "v" + VERSION + ' ' + Vk.vendorId + ' ' + Vk.deviceName + ' ' + Vk.extendedDynamicState + ' ' + Vk.dynamicRendering + ' ' + Vk.instanceDivisor
-            + ' ' + Vk.fillModeNonSolid + ' ' + Vk.logicOp + ' ' + Vk.geometryShader;
+                + ' ' + Vk.fillModeNonSolid + ' ' + Vk.logicOp + ' ' + Vk.geometryShader;
     }
 
     private static List<String> read() {

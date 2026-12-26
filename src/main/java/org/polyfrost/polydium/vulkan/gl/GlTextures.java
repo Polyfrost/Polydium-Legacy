@@ -234,7 +234,7 @@ public final class GlTextures {
         if (previous == texture) return;
         GlState.textures[index] = texture;
         GlState.dirty |= previous == null || texture == null || previous.internalFormat != texture.internalFormat || previous.width == 0 || texture.width == 0
-            ? Dirty.DESCRIPTORS | Dirty.PROGRAM : Dirty.DESCRIPTORS;
+                ? Dirty.DESCRIPTORS | Dirty.PROGRAM : Dirty.DESCRIPTORS;
     }
 
     public static void glBindTextureUnit(int unit, int name) {
@@ -363,10 +363,10 @@ public final class GlTextures {
         texture.lastUsed = texture.uploadEpoch = 0;
         try (MemoryStack stack = MemoryStack.stackPush()) {
             VkImageMemoryBarrier2.Buffer barrier = VkImageMemoryBarrier2.calloc(1, stack).sType$Default()
-                .dstStageMask(KHRSynchronization2.VK_PIPELINE_STAGE_2_ALL_COMMANDS_BIT_KHR)
-                .dstAccessMask(KHRSynchronization2.VK_ACCESS_2_MEMORY_READ_BIT_KHR | KHRSynchronization2.VK_ACCESS_2_MEMORY_WRITE_BIT_KHR)
-                .newLayout(VK12.VK_IMAGE_LAYOUT_GENERAL)
-                .srcQueueFamilyIndex(VK12.VK_QUEUE_FAMILY_IGNORED).dstQueueFamilyIndex(VK12.VK_QUEUE_FAMILY_IGNORED).image(texture.image);
+                    .dstStageMask(KHRSynchronization2.VK_PIPELINE_STAGE_2_ALL_COMMANDS_BIT_KHR)
+                    .dstAccessMask(KHRSynchronization2.VK_ACCESS_2_MEMORY_READ_BIT_KHR | KHRSynchronization2.VK_ACCESS_2_MEMORY_WRITE_BIT_KHR)
+                    .newLayout(VK12.VK_IMAGE_LAYOUT_GENERAL)
+                    .srcQueueFamilyIndex(VK12.VK_QUEUE_FAMILY_IGNORED).dstQueueFamilyIndex(VK12.VK_QUEUE_FAMILY_IGNORED).image(texture.image);
             barrier.subresourceRange().set(format.planes(), 0, texture.levels, 0, texture.layers);
             VulkanSync.pipelineBarrier(Frames.uploadCmd(), VkDependencyInfo.calloc(stack).sType$Default().pImageMemoryBarriers(barrier));
         }
@@ -579,7 +579,7 @@ public final class GlTextures {
         if ((s == edge || t == edge || r == edge) && p.borderColor[3] >= 0.5f) border = p.borderColor[0] + p.borderColor[1] + p.borderColor[2] >= 1.5f ? 2 : 1;
 
         int bits = (linearMin ? 1 : 0) | (linearMip ? 2 : 0) | (linearMag ? 4 : 0) | s << 3 | t << 6 | r << 9 | (compare ? 8 | p.compareFunc & 7 : 0) << 12 | anisotropy << 16
-            | border << 21 | ((kind & INTEGER) != 0 ? 1 << 23 : 0);
+                | border << 21 | ((kind & INTEGER) != 0 ? 1 << 23 : 0);
         long key = (long) bits << 32 | Float.floatToRawIntBits(bias) & 0xFFFFFFFFL;
         long lods = (long) Float.floatToRawIntBits(minLod) << 32 | Float.floatToRawIntBits(maxLod) & 0xFFFFFFFFL;
         long handle = 0;
@@ -592,12 +592,12 @@ public final class GlTextures {
         if (handle == 0) {
             try (MemoryStack stack = MemoryStack.stackPush()) {
                 VkSamplerCreateInfo info = VkSamplerCreateInfo.calloc(stack).sType$Default()
-                    .minFilter(linearMin ? VK12.VK_FILTER_LINEAR : VK12.VK_FILTER_NEAREST).magFilter(linearMag ? VK12.VK_FILTER_LINEAR : VK12.VK_FILTER_NEAREST)
-                    .mipmapMode(linearMip ? VK12.VK_SAMPLER_MIPMAP_MODE_LINEAR : VK12.VK_SAMPLER_MIPMAP_MODE_NEAREST)
-                    .addressModeU(s).addressModeV(t).addressModeW(r).mipLodBias(bias).minLod(minLod).maxLod(maxLod)
-                    .anisotropyEnable(anisotropy > 1).maxAnisotropy(anisotropy)
-                    .compareEnable(compare).compareOp(compare ? p.compareFunc & 7 : 0)
-                    .borderColor(border * 2 + ((kind & INTEGER) != 0 ? 1 : 0));
+                        .minFilter(linearMin ? VK12.VK_FILTER_LINEAR : VK12.VK_FILTER_NEAREST).magFilter(linearMag ? VK12.VK_FILTER_LINEAR : VK12.VK_FILTER_NEAREST)
+                        .mipmapMode(linearMip ? VK12.VK_SAMPLER_MIPMAP_MODE_LINEAR : VK12.VK_SAMPLER_MIPMAP_MODE_NEAREST)
+                        .addressModeU(s).addressModeV(t).addressModeW(r).mipLodBias(bias).minLod(minLod).maxLod(maxLod)
+                        .anisotropyEnable(anisotropy > 1).maxAnisotropy(anisotropy)
+                        .compareEnable(compare).compareOp(compare ? p.compareFunc & 7 : 0)
+                        .borderColor(border * 2 + ((kind & INTEGER) != 0 ? 1 : 0));
                 LongBuffer out = stack.mallocLong(1);
                 Vk.check(VK12.vkCreateSampler(Vk.device, info, null, out), "create a sampler");
                 handle = out.get(0);
@@ -645,7 +645,7 @@ public final class GlTextures {
         try (MemoryStack stack = MemoryStack.stackPush()) {
             LongBuffer out = stack.mallocLong(1);
             Vk.check(VK12.vkCreateBufferView(Vk.device, VkBufferViewCreateInfo.calloc(stack).sType$Default().buffer(buffer).offset(offset).range(size).format(format), null, out),
-                "create a buffer view");
+                    "create a buffer view");
             return out.get(0);
         }
     }
@@ -702,7 +702,7 @@ public final class GlTextures {
         boolean volume = texture.target == GL12C.GL_TEXTURE_3D;
         PixelFormats.Format format = PixelFormats.of(internalFormat), current = texture.format;
         boolean fits = texture.image != 0 && current.vk() == format.vk() && current.view() == format.view() && current.base() == format.base() && width == Math.max(1, texture.width >> level) && height == Math.max(1, texture.height >> level)
-            && slices == (volume ? Math.max(1, texture.depth >> level) : texture.target == GL13C.GL_TEXTURE_CUBE_MAP ? 1 : texture.layers);
+                && slices == (volume ? Math.max(1, texture.depth >> level) : texture.target == GL13C.GL_TEXTURE_CUBE_MAP ? 1 : texture.layers);
         // A level that does not belong to the existing chain would make the texture incomplete; keep the usable part.
         if (!fits && level > 0 && (texture.definedLevels & 1) != 0) return false;
         if (!fits || level >= texture.levels) {
@@ -724,7 +724,7 @@ public final class GlTextures {
 
     private static boolean proxy(int target) {
         return target == GL11C.GL_PROXY_TEXTURE_1D || target == GL11C.GL_PROXY_TEXTURE_2D || target == GL12C.GL_PROXY_TEXTURE_3D || target == GL13C.GL_PROXY_TEXTURE_CUBE_MAP
-            || target == GL30C.GL_PROXY_TEXTURE_2D_ARRAY || target == GL31C.GL_PROXY_TEXTURE_RECTANGLE;
+                || target == GL30C.GL_PROXY_TEXTURE_2D_ARRAY || target == GL31C.GL_PROXY_TEXTURE_RECTANGLE;
     }
 
     /** Shared checks of glTexImage, glCompressedTexImage and glCopyTexImage. False when the call is finished. */
@@ -967,7 +967,7 @@ public final class GlTextures {
         }
         int planes = depth ? source.format.planes() & texture.format.planes() : PixelFormats.COLOR;
         PixelTransfer.blit(source, depth ? framebuffer.depthLevel : framebuffer.colorLevel[framebuffer.readBuffer], depth ? framebuffer.depthLayer : framebuffer.colorLayer[framebuffer.readBuffer],
-            texture, level, z, sourceX, sourceY, sourceX + width, sourceY + height, x, y, x + width, y + height, planes, false, false);
+                texture, level, z, sourceX, sourceY, sourceX + width, sourceY + height, x, y, x + width, y + height, planes, false, false);
         uploaded(texture, level);
     }
 
