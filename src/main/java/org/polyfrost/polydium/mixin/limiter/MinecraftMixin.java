@@ -33,4 +33,9 @@ public abstract class MinecraftMixin {
         }
         return false;
     }
+
+    @WrapWithCondition(method = "runGame", at = @At(value = "INVOKE", target = "Ljava/lang/Thread;yield()V", remap = false))
+    private boolean polydium$skipYield() {
+        return false;
+    }
 }

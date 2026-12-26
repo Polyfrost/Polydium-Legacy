@@ -20,6 +20,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The End sky is drawn in one go when no shader pack is on, and the vignette is skipped while it is invisible
 - SoundFix waits 5 seconds before it tries a broken audio device again, instead of retrying every tick
 - Less work for each mob name check
+- The game no longer hands the CPU to other threads after every frame, as already done on 1.21.1 and 1.21.11
 
 ### Fixed
 
