@@ -94,6 +94,10 @@ class PolydiumConfig {
     @JvmField
     var renderEntities = true
 
+    // In blocks. The max value means no limit, like vanilla.
+    @JvmField
+    var entityDistance = ENTITY_DISTANCE_MAX
+
     @JvmField
     var renderBlockEntities = true
 
@@ -141,6 +145,8 @@ class PolydiumConfig {
     companion object {
         const val FOG_COLOR_RATE_MAX = 240
         const val WINDOW_CHECK_RATE_MAX = 60
+        const val ENTITY_DISTANCE_MIN = 8
+        const val ENTITY_DISTANCE_MAX = 128
 
         private val LOGGER = LogManager.getLogger("Polydium")
         private val GSON = GsonBuilder().setPrettyPrinting().create()
@@ -167,6 +173,8 @@ class PolydiumConfig {
             val text = Files.readString(PATH)
             // not read from the parsed tree, which converts invalid numbers differently
             val config: PolydiumConfig? = GSON.fromJson(text, PolydiumConfig::class.java)
+            // a limit of 0 would hide the player too
+            config?.run { entityDistance = entityDistance.coerceIn(ENTITY_DISTANCE_MIN, ENTITY_DISTANCE_MAX) }
             val json: JsonElement? = GSON.fromJson(text, JsonElement::class.java)
             if (config != null && json != null && json.isJsonObject) {
                 config.unknownKeys = unknownKeys(json.asJsonObject)
