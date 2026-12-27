@@ -13,6 +13,12 @@ import java.nio.file.Files
 // Gson saves the fields in this order.
 class PolydiumConfig {
     @JvmField
+    var earlyAcquire = true
+
+    @JvmField
+    var framesInFlight = 2
+
+    @JvmField
     var particleCollision = true
 
     @JvmField

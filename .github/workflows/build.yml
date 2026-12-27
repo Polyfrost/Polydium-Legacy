@@ -18,3 +18,55 @@ jobs:
     uses: Polyfrost/polyfrost-gradle/.github/workflows/mod-ci.yml@v1
     with:
       smoke-test: true
+
+  renderer:
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: 25
+      - uses: gradle/actions/setup-gradle@v6
+      - name: Install a software Vulkan driver
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends mesa-vulkan-drivers libvulkan1 vulkan-validationlayers xvfb
+      # Chrome's own software driver lacks shaderDrawParameters, so only its loader is used.
+      - name: Install a software Vulkan driver
+        if: runner.os == 'Windows'
+        shell: pwsh
+        env:
+          MESA: 26.3.2
+          SHA256: c84f03ab5732298821e9d72c9d459f5301a1f1a98ce9a195f0e5fabfc8056d08
+        run: |
+          $archive = "$env:RUNNER_TEMP\mesa.7z"
+          curl.exe -fsSL --retry 3 -o $archive "https://github.com/pal1000/mesa-dist-win/releases/download/$env:MESA/mesa3d-$env:MESA-release-msvc.7z"
+          if ((Get-FileHash $archive).Hash -ne $env:SHA256) { throw "Unexpected Mesa archive" }
+          7z x $archive "-o$env:RUNNER_TEMP\mesa" x64 | Out-Null
+          $icd = Get-ChildItem "$env:RUNNER_TEMP\mesa" -Recurse -Filter lvp_icd*.json | Select-Object -First 1
+          $loader = Get-ChildItem "$env:ProgramFiles\Google\Chrome\Application" -Recurse -Filter vulkan-1.dll | Select-Object -First 1
+          if (!$icd -or !$loader) { throw "Driver or loader not found" }
+          "VK_DRIVER_FILES=$($icd.FullName)" >> $env:GITHUB_ENV
+          "JAVA_TOOL_OPTIONS=-Dorg.lwjgl.vulkan.libname=`"$($loader.FullName)`"" >> $env:GITHUB_ENV
+      - if: runner.os == 'Linux'
+        run: |
+          xvfb-run -a ./gradlew vulkanTest --continue
+          xvfb-run -a ./gradlew vulkanTest --continue -PlegacyRenderPasses
+      - if: runner.os == 'Windows'
+        run: ./gradlew vulkanTest --continue
+      # The virtual GPU of these runners draws nothing from index buffers in a Metal heap, but layers of 3D textures need heaps.
+      - if: runner.os == 'macOS'
+        run: ./gradlew vulkanTestScenes vulkanTestFixed vulkanTestWindow vulkanTestPresent vulkanTestWarmup --continue
+        env:
+          MVK_CONFIG_USE_MTLHEAP: 0
+      - if: runner.os == 'macOS' && !cancelled()
+        run: ./gradlew vulkanTestTextures

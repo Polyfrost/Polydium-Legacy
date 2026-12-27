@@ -9,12 +9,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- Experimental Vulkan renderer that runs the game's OpenGL calls through Vulkan. It is picked on its own on Apple silicon and on computers with a dedicated graphics card, and the game goes back to OpenGL if Vulkan can't start
+- New Graphics API, Early Swapchain Acquire and Vulkan Frames In Flight options on the Polydium page in video settings
+- New `-Dpolydium.disable` launch argument that turns off single features or mixins by name
+- API: `PolydiumVulkan` and `PolydiumVulkanHooks` let other mods record Vulkan commands into the frame
 - New `postPassSavings`, `endSkyBatching`, `skipEmptyVignette`, `soundReloadBackoff` and `nameStripFastPath` options in polydium.json, all on by default
 
 ### Changed
 
 - Raised the minimum Fabric Loader version to 0.19.5
 - Fabric Language Kotlin is now required
+- Pylon 0.3.2 or newer is now required, and Legacy LWJGL3 no longer works
+- Lunar Client is not supported, and the game now stops at startup there with a message that says so
 - The world border costs much less when it is too far away to see
 - Post effects such as blur do less redundant work
 - The End sky is drawn in one go when no shader pack is on, and the vignette is skipped while it is invisible
