@@ -14,6 +14,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - New `-Dpolydium.disable` launch argument that turns off single features or mixins by name
 - API: `PolydiumVulkan` and `PolydiumVulkanHooks` let other mods record Vulkan commands into the frame
 - New `postPassSavings`, `endSkyBatching`, `skipEmptyVignette`, `soundReloadBackoff` and `nameStripFastPath` options in polydium.json, all on by default
+- New Entity Distance slider on the Polydium page to draw entities only up to 8 to 120 blocks away. It defaults to vanilla
 
 ### Changed
 
