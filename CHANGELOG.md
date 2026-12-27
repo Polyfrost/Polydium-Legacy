@@ -35,6 +35,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Fixed
 
 - Fixed OverflowParticles' no-clip option not working
+- Fixed the game freezing when the server never removes a firework
 
 ## [1.4.47] - 2026-12-21
 
