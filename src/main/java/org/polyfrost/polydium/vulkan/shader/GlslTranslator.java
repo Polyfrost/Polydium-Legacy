@@ -850,7 +850,7 @@ public final class GlslTranslator {
      * Shaders that draw a line segment as a screen-space quad: the vertex shader runs for both ends to find the
      * direction, then for this corner. Null when the vertex shader cannot run that way.
      */
-    static LinkedShaders wideLines(LinkedShaders base) {
+    public static LinkedShaders wideLines(LinkedShaders base) {
         int count = base.attributeSources.size();
         if (base.geometry != null || count == 0 || count > MAX_WIDE_ATTRIBUTES || base.vertex.contains("gl_VertexIndex") || base.vertex.contains("gl_InstanceIndex")) return null;
         StringBuilder start = new StringBuilder(), end = new StringBuilder(), corner = new StringBuilder();

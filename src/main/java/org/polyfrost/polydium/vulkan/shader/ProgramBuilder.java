@@ -45,7 +45,7 @@ public final class ProgramBuilder {
             free(program);
             throw e;
         }
-        program.identity = Spirv.hash(shaders.vertex + shaders.geometry + shaders.fragment);
+        program.identity = identity(shaders);
         program.attribs = shaders.attributeSources.stream().mapToInt(Integer::intValue).toArray();
         program.attribTypes = shaders.attributeTypes.stream().mapToInt(Integer::intValue).toArray();
         program.samplerCount = shaders.samplers.size();
@@ -67,12 +67,15 @@ public final class ProgramBuilder {
         return program;
     }
 
+    public static String identity(LinkedShaders shaders) {
+        return Spirv.hash(shaders.vertex + shaders.geometry + shaders.fragment);
+    }
+
     /** The wide-line variant of a GLSL program, or null when its vertex shader cannot be widened. */
     public static GlProgram wide(GlProgram program) {
         if (program.wideSource == null) return program.wide;
-        LinkedShaders source = GlslTranslator.wideLines(program.wideSource);
+        LinkedShaders source = program.wideSource;
         program.wideSource = null;
-        if (source == null) return null;
         try {
             GlProgram wide = build(program.name, source);
             MemoryUtil.nmemFree(wide.uniforms);
