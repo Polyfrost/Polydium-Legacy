@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- Fixed the game freezing when the server never removes a firework
+
 ## [1.5.0] - 2026-12-28
 
 ### Added
