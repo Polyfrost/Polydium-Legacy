@@ -120,9 +120,12 @@ public final class Swapchain {
         if (windowTexture != null) {
             Passes.finishWindow();
             MacPresenter.finishTarget();
+            windowDone = true;
         } else {
             long image = MacPresenter.acquire(source.width, source.height);
-            if (image != 0) {
+            // Without a surface the frame stays in the window, so a swap without draws can still show it.
+            windowDone = image != 0;
+            if (windowDone) {
                 Passes.finishWindow();
                 try (MemoryStack stack = MemoryStack.stackPush()) {
                     blit(stack, Frames.cmd, source, image, source.width, source.height, VK12.VK_IMAGE_LAYOUT_GENERAL, false);
@@ -130,7 +133,6 @@ public final class Swapchain {
             }
         }
         Frames.submit();
-        windowDone = true;
     }
 
     static void nextWindow() {
