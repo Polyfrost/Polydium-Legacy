@@ -97,8 +97,7 @@ public final class GlFramebuffers {
         }
         undefine(color, PixelFormats.COLOR);
         undefine(window.depth, PixelFormats.DEPTH | PixelFormats.STENCIL);
-        window.depthOmitted = true;
-        changed(window);
+        omitDepth(window, true);
     }
 
     private static void undefine(GlTexture texture, int planes) {
@@ -118,8 +117,13 @@ public final class GlFramebuffers {
 
     static void needDepth(GlFramebuffer framebuffer) {
         if (!framebuffer.depthOmitted) return;
-        framebuffer.depthOmitted = false;
-        changed(framebuffer);
+        omitDepth(framebuffer, false);
+    }
+
+    private static void omitDepth(GlFramebuffer window, boolean omit) {
+        window.depthOmitted = omit;
+        window.formatId = omit ? window.colorFormatId : window.depthFormatId;
+        newVersion(window);
     }
 
     /** Texture that draw buffer {@code output} renders to, or null. */
@@ -170,11 +174,19 @@ public final class GlFramebuffers {
             }
             shrink(framebuffer, usable(framebuffer.color[i], PixelFormats.COLOR, framebuffer.colorLevel[i], framebuffer.colorLayer[i]), framebuffer.colorLevel[i]);
         }
+        boolean omitted = framebuffer.depthOmitted;
+        framebuffer.depthOmitted = false;
         GlTexture depth = passDepth(framebuffer), stencil = passStencil(framebuffer);
+        framebuffer.depthOmitted = omitted;
         shrink(framebuffer, depth, framebuffer.depthLevel);
         shrink(framebuffer, stencil, framebuffer.depthLevel);
         if (framebuffer.width == Integer.MAX_VALUE) framebuffer.width = framebuffer.height = 1;
-        framebuffer.formatId = intern(Arrays.copyOf(formats, count), depth == null ? 0 : depth.vkFormat, stencil == null ? 0 : stencil.vkFormat);
+        int[] colors = Arrays.copyOf(formats, count);
+        framebuffer.formatId = intern(colors, depth == null ? 0 : depth.vkFormat, stencil == null ? 0 : stencil.vkFormat);
+        if (framebuffer.name != 0) return;
+        framebuffer.depthFormatId = framebuffer.formatId;
+        framebuffer.colorFormatId = intern(colors, 0, 0);
+        if (omitted) framebuffer.formatId = framebuffer.colorFormatId;
     }
 
     private static void shrink(GlFramebuffer framebuffer, GlTexture texture, int level) {
@@ -194,6 +206,10 @@ public final class GlFramebuffers {
 
     private static void changed(GlFramebuffer framebuffer) {
         framebuffer.dirty = true;
+        newVersion(framebuffer);
+    }
+
+    private static void newVersion(GlFramebuffer framebuffer) {
         framebuffer.version++;
         if (framebuffer == GlState.drawFramebuffer) GlState.dirty |= Dirty.FRAMEBUFFER | Dirty.VIEWPORT | Dirty.SCISSOR;
     }

@@ -57,6 +57,7 @@ public final class Swapchain {
     private static int presenting;
 
     private static GlTexture windowTexture;
+    private static boolean windowDone;
 
     private Swapchain() {
     }
@@ -65,10 +66,9 @@ public final class Swapchain {
         GlTexture source = GlState.defaultFramebuffer.color[0];
         if (minimized) stale = true;
         boolean visible = !minimized && source != null && source.width > 0 && source.height > 0;
-        boolean surfaces = visible && !vsync && MacPresenter.attached();
-        if (surfaces || windowTexture != null) {
+        if (visible && !vsync && MacPresenter.attached() || windowTexture != null) {
             FramePath.beginFrame(false);
-            presentSurface(source, surfaces);
+            presentSurface(source);
             return;
         }
         int image = -1;
@@ -110,15 +110,12 @@ public final class Swapchain {
         }
     }
 
-    private static void presentSurface(GlTexture source, boolean next) {
+    private static void presentSurface(GlTexture source) {
         if (GlFramebuffers.windowUntouched()) {
             Frames.submit();
-            if (!next) restoreWindow();
             return;
         }
-        GlTexture own = source;
         if (windowTexture != null) {
-            own = windowTexture;
             Passes.finishWindow();
             MacPresenter.finishTarget();
         } else {
@@ -131,7 +128,18 @@ public final class Swapchain {
             }
         }
         Frames.submit();
-        GlTexture target = next ? MacPresenter.acquireTarget(own.width, own.height) : null;
+        windowDone = true;
+    }
+
+    static void nextWindow() {
+        boolean surfaces = !minimized && !vsync && MacPresenter.attached();
+        if (!windowDone) {
+            if (!surfaces) restoreWindow();
+            return;
+        }
+        windowDone = false;
+        GlTexture own = windowTexture != null ? windowTexture : GlState.defaultFramebuffer.color[0];
+        GlTexture target = surfaces ? MacPresenter.acquireTarget(own.width, own.height) : null;
         windowTexture = target == null ? null : own;
         GlFramebuffers.swapWindow(target == null ? own : target);
     }

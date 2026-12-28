@@ -33,8 +33,8 @@ import org.polyfrost.polydium.vulkan.gl.GlTexture;
  * GPU has finished it, because a loading screen may be the last frame the render thread draws for seconds.
  */
 public final class MacPresenter {
-    /** One on the display, one the compositor lets go of, one the thread waits for and one to draw into. */
-    private static final int SURFACES = 4;
+    /** One for each frame in flight, one on the display, one the compositor lets go of and one to draw into. */
+    private static final int SURFACES = Frames.inFlight + 3;
     /** The display cannot use frames faster than this. */
     private static final long SHOW_INTERVAL = 2_000_000;
     private static final int BGRA = 0x42475241;

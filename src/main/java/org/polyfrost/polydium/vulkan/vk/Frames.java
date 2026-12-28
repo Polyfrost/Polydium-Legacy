@@ -286,6 +286,7 @@ public final class Frames {
         FramePath.recordGpuWait(now - start);
         reclaim();
         FramePath.frameSubmitted(now);
+        Swapchain.nextWindow();
         Swapchain.acquireEarly();
     }
 
