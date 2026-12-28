@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.5.0] - 2026-12-28
+
 ### Added
 
 - Experimental Vulkan renderer that runs the game's OpenGL calls through Vulkan. It is picked on its own on Apple silicon and on computers with a dedicated graphics card, and the game goes back to OpenGL if Vulkan can't start
