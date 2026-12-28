@@ -54,7 +54,7 @@ public final class MacPresenter {
     private static int shown = -1;
     /** Surface the thread waits for, and the one it is replacing on screen. */
     private static int awaited = -1, leaving = -1;
-    private static int target = -1;
+    private static int target = -1, newest = -1;
     private static boolean showing, idle;
     private static Thread thread;
     private static int width, height;
@@ -119,7 +119,7 @@ public final class MacPresenter {
         synchronized (LOCK) {
             int index = free();
             // The newest frame may be the last one for seconds, so it has to stay until it was shown.
-            if (index < 0 || serials[index] == Frames.serial - 1 && serials[index] > shownSerial) return null;
+            if (index < 0 || index == newest && serials[index] > shownSerial) return null;
             serials[index] = 0;
             target = index;
             return targets[index];
@@ -151,6 +151,7 @@ public final class MacPresenter {
 
     private static void finish(int index) {
         serials[index] = Frames.serial;
+        newest = index;
         if (idle) LOCK.notifyAll();
     }
 

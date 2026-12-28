@@ -36,7 +36,8 @@ public final class Swapchain {
     public static boolean minimized;
     /** Set by the main loop: the next frame comes right away, so this one may be left out when presents are slow. */
     public static boolean anotherFrameFollows;
-    public static boolean keepWindow;
+    /** Without framebuffer objects, vanilla takes screenshots from the window after the swap. Unknown until the main loop runs. */
+    public static boolean keepWindow = true;
     /** Set by the window: of its display in Hz, or 0. */
     public static int refreshRate;
 

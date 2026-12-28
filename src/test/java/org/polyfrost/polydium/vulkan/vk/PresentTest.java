@@ -294,6 +294,7 @@ public final class PresentTest {
     }
 
     private static void surfaces() throws Exception {
+        Swapchain.keepWindow = false;
         for (int i = 0; i < 30; i++) {
             halves(i);
             surface(i);
