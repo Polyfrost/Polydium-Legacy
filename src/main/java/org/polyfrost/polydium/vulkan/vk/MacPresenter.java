@@ -118,7 +118,8 @@ public final class MacPresenter {
         if (width != newWidth || height != newHeight) resize(newWidth, newHeight);
         synchronized (LOCK) {
             int index = free();
-            if (index < 0) return null;
+            // The newest frame may be the last one for seconds, so it has to stay until it was shown.
+            if (index < 0 || serials[index] == Frames.serial - 1 && serials[index] > shownSerial) return null;
             serials[index] = 0;
             target = index;
             return targets[index];
