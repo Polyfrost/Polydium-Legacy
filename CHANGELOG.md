@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- Fixed the Mojang loading screen being blurry on high-DPI displays with Vulkan
+
 ## [1.5.0] - 2026-12-28
 
 ### Added
