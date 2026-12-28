@@ -16,7 +16,7 @@ import org.lwjgl.util.shaderc.Shaderc;
 import org.polyfrost.polydium.vulkan.vk.Vk;
 
 /** Compiles Vulkan GLSL with shaderc and keeps the results on disk. */
-final class Spirv {
+public final class Spirv {
     /** Part of the cache key; change it together with the shaderc options. */
     private static final String OPTIONS = "vulkan1.2 performance lwjgl3.4.3 v1\n";
     private static final int MAGIC = 0x07230203;
@@ -35,7 +35,7 @@ final class Spirv {
     }
 
     /** SPIR-V in memory the caller frees with memFree. {@code stage} is the GL shader type. */
-    static ByteBuffer compile(String source, int stage) throws GlslException {
+    public static ByteBuffer compile(String source, int stage) throws GlslException {
         Path file = file("", source, stage);
         ByteBuffer cached = read(file);
         if (cached != null) return cached;

@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- Faster launches with Vulkan on macOS, where the shaders that clear the screen are now read from the shader cache instead of being compiled every time
+
 ## [1.5.0] - 2026-12-28
 
 ### Added
