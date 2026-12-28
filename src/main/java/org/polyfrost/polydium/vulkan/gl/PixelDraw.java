@@ -4,7 +4,7 @@ import java.nio.ByteBuffer;
 import java.nio.LongBuffer;
 import java.util.HashMap;
 import org.lwjgl.system.MemoryStack;
-import org.lwjgl.util.shaderc.Shaderc;
+import org.lwjgl.system.MemoryUtil;
 import org.lwjgl.vulkan.VK12;
 import org.lwjgl.vulkan.VkCommandBuffer;
 import org.lwjgl.vulkan.VkGraphicsPipelineCreateInfo;
@@ -24,6 +24,9 @@ import org.lwjgl.vulkan.VkRect2D;
 import org.lwjgl.vulkan.VkShaderModuleCreateInfo;
 import org.lwjgl.vulkan.VkStencilOpState;
 import org.lwjgl.vulkan.VkViewport;
+import org.polyfrost.polydium.vulkan.shader.GlslException;
+import org.polyfrost.polydium.vulkan.shader.GlslShader;
+import org.polyfrost.polydium.vulkan.shader.Spirv;
 import org.polyfrost.polydium.vulkan.vk.Frames;
 import org.polyfrost.polydium.vulkan.vk.Vk;
 
@@ -70,9 +73,9 @@ final class PixelDraw {
                 VkPushConstantRange.Buffer range = VkPushConstantRange.calloc(1, stack).stageFlags(VK12.VK_SHADER_STAGE_FRAGMENT_BIT).size(16);
                 Vk.check(VK12.vkCreatePipelineLayout(Vk.device, VkPipelineLayoutCreateInfo.calloc(stack).sType$Default().pPushConstantRanges(range), null, out), "create a pipeline layout");
                 layout = out.get(0);
-                vertex = module(VERTEX, Shaderc.shaderc_glsl_vertex_shader);
+                vertex = module(VERTEX, GlslShader.VERTEX);
             }
-            long fragment = module(fragment(outputs), Shaderc.shaderc_glsl_fragment_shader);
+            long fragment = module(fragment(outputs), GlslShader.FRAGMENT);
             VkPipelineShaderStageCreateInfo.Buffer stages = VkPipelineShaderStageCreateInfo.calloc(2, stack);
             stages.get(0).sType$Default().stage(VK12.VK_SHADER_STAGE_VERTEX_BIT).module(vertex).pName(stack.UTF8("main"));
             stages.get(1).sType$Default().stage(VK12.VK_SHADER_STAGE_FRAGMENT_BIT).module(fragment).pName(stack.UTF8("main"));
@@ -114,18 +117,19 @@ final class PixelDraw {
         return declarations.append("void main() { ").append(body).append("}\n").toString();
     }
 
-    private static long module(String source, int kind) {
-        long compiler = Shaderc.shaderc_compiler_initialize();
-        long result = Shaderc.shaderc_compile_into_spv(compiler, source, kind, "clear", "main", 0);
+    private static long module(String source, int stage) {
+        ByteBuffer code;
+        try {
+            code = Spirv.compile(source, stage);
+        } catch (GlslException e) {
+            throw new IllegalStateException(e);
+        }
         try (MemoryStack stack = MemoryStack.stackPush()) {
-            if (Shaderc.shaderc_result_get_compilation_status(result) != 0) throw new IllegalStateException(Shaderc.shaderc_result_get_error_message(result));
-            ByteBuffer code = Shaderc.shaderc_result_get_bytes(result);
             LongBuffer out = stack.mallocLong(1);
             Vk.check(VK12.vkCreateShaderModule(Vk.device, VkShaderModuleCreateInfo.calloc(stack).sType$Default().pCode(code), null, out), "create a shader module");
             return out.get(0);
         } finally {
-            Shaderc.shaderc_result_release(result);
-            Shaderc.shaderc_compiler_release(compiler);
+            MemoryUtil.memFree(code);
         }
     }
 }
