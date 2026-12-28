@@ -36,6 +36,7 @@ import org.lwjgl.opengl.GL15C;
 import org.lwjgl.opengl.GL20;
 import org.lwjgl.opengl.GL20C;
 import org.lwjgl.opengl.GL30C;
+import org.lwjgl.system.Platform;
 import org.polyfrost.polydium.vulkan.shader.FixedFunction;
 import org.polyfrost.polydium.vulkan.vk.Frames;
 import org.polyfrost.polydium.vulkan.vk.Memory;
@@ -818,6 +819,8 @@ public final class FixedTests {
         GlFramebuffer window = GlState.defaultFramebuffer;
         String formats = " " + window.depth.vkFormat + " " + window.stencil.vkFormat + " 1 " + window.color[0].vkFormat + " ";
         check(PipelineWarmup.shipped().stream().anyMatch(recipe -> recipe.contains(formats)), "no shipped pipelines for the window");
+        String colorOnly = " 0 0 1 " + window.color[0].vkFormat + " ";
+        check(Platform.get() != Platform.MACOSX || PipelineWarmup.shipped().stream().anyMatch(recipe -> recipe.contains(" 2 77 ") && recipe.contains(colorOnly)), "no shipped pipeline for the last quad of a frame");
         GlFixed.glViewport(0, 0, 64, 64);
         GlFixed.glClearColor(0, 0, 0, 1);
         GlFramebuffers.glClear(GL11.GL_COLOR_BUFFER_BIT | GL11.GL_DEPTH_BUFFER_BIT);

@@ -42,6 +42,7 @@ public final class PipelineWarmup {
     private static final long STACK_BYTES = 8L << 20;
     private static final String WINDOW_DEPTH = " " + VK12.VK_FORMAT_D32_SFLOAT_S8_UINT + " " + VK12.VK_FORMAT_D32_SFLOAT_S8_UINT + " 1 ";
     private static final String RGBA_WINDOW = WINDOW_DEPTH + VK12.VK_FORMAT_R8G8B8A8_UNORM + " ", BGRA_WINDOW = WINDOW_DEPTH + VK12.VK_FORMAT_B8G8R8A8_UNORM + " ";
+    private static final String COLOR_WINDOW = " 0 0 1 " + VK12.VK_FORMAT_B8G8R8A8_UNORM + " ";
 
     /** Null while there is no cache directory. */
     private static ExecutorService worker;
@@ -226,8 +227,10 @@ public final class PipelineWarmup {
             int format = Integer.parseInt(parts[i]);
             if (format != 0 && !Pipelines.vertexFormat(format)) return null;
         }
+        boolean tested = (Long.parseUnsignedLong(parts[3], 16) & (1L << 6 | 1L << 11)) != 0;
         if (Vk.extendedDynamicState) parts[3] = "0";
-        return forWindow(String.join(" ", parts));
+        String adapted = forWindow(String.join(" ", parts));
+        return tested ? adapted : adapted.replace(BGRA_WINDOW, COLOR_WINDOW);
     }
 
     private static String forWindow(String recipe) {
