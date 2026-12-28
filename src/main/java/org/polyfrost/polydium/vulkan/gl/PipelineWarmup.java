@@ -23,6 +23,8 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.FutureTask;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
+import org.lwjgl.system.Platform;
+import org.lwjgl.vulkan.VK12;
 import org.polyfrost.polydium.vulkan.shader.FixedFunction;
 import org.polyfrost.polydium.vulkan.vk.Vk;
 
@@ -38,6 +40,8 @@ public final class PipelineWarmup {
     private static final int SAVE_SECONDS = 30;
     /** As much as a main thread has, because shader compilers of drivers recurse deeply. */
     private static final long STACK_BYTES = 8L << 20;
+    private static final String WINDOW_DEPTH = " " + VK12.VK_FORMAT_D32_SFLOAT_S8_UINT + " " + VK12.VK_FORMAT_D32_SFLOAT_S8_UINT + " 1 ";
+    private static final String RGBA_WINDOW = WINDOW_DEPTH + VK12.VK_FORMAT_R8G8B8A8_UNORM + " ", BGRA_WINDOW = WINDOW_DEPTH + VK12.VK_FORMAT_B8G8R8A8_UNORM + " ";
 
     /** Null while there is no cache directory. */
     private static ExecutorService worker;
@@ -61,6 +65,7 @@ public final class PipelineWarmup {
         Pipelines.openCache();
         known = read();
         Set<String> recipes = new LinkedHashSet<>(known);
+        for (String recipe : known) recipes.add(forWindow(recipe));
         recipes.addAll(shipped());
         for (String recipe : recipes) BY_PROGRAM.computeIfAbsent(recipe.substring(0, recipe.indexOf(' ')), _ -> new ArrayList<>()).add(recipe);
         for (String recipe : recipes) {
@@ -222,7 +227,11 @@ public final class PipelineWarmup {
             if (format != 0 && !Pipelines.vertexFormat(format)) return null;
         }
         if (Vk.extendedDynamicState) parts[3] = "0";
-        return String.join(" ", parts);
+        return forWindow(String.join(" ", parts));
+    }
+
+    private static String forWindow(String recipe) {
+        return Platform.get() == Platform.MACOSX ? recipe.replace(RGBA_WINDOW, BGRA_WINDOW) : recipe;
     }
 
     private static synchronized void save() {

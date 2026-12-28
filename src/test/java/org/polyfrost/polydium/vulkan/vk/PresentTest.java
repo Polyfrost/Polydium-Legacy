@@ -30,6 +30,7 @@ import org.lwjgl.vulkan.VkSwapchainCreateInfoKHR;
 import org.polyfrost.polydium.api.PolydiumVulkanHooks;
 import org.polyfrost.polydium.vulkan.gl.GlFramebuffer;
 import org.polyfrost.polydium.vulkan.gl.GlState;
+import org.polyfrost.polydium.vulkan.gl.Passes;
 import pl.tomgirl.pylon.window.DisplaySdl;
 import pl.tomgirl.pylon.window.GpuSurface;
 import pl.tomgirl.pylon.window.MainThread;
@@ -319,6 +320,10 @@ public final class PresentTest {
         GL11.glClearDepth(1);
         quad(0, -1, 1, 1, 0, 0);
         check(depthOmitted(), "clearing all of the depth does not attach it");
+        GL11.glEnable(GL11.GL_DEPTH_TEST);
+        Passes.finishWindow();
+        GL11.glDisable(GL11.GL_DEPTH_TEST);
+        check(depthOmitted(), "finishing the window does not attach the depth");
         GL11.glEnable(GL11.GL_DEPTH_TEST);
         quad(0, -1, 1, 0, 1, 0);
         GL11.glDisable(GL11.GL_DEPTH_TEST);

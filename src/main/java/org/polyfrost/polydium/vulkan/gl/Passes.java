@@ -71,6 +71,10 @@ public final class Passes {
     public static void ensure() {
         GlFramebuffer framebuffer = GlState.drawFramebuffer;
         if (GlState.depthTest || GlState.stencilTest) GlFramebuffers.needDepth(framebuffer);
+        render(framebuffer);
+    }
+
+    private static void render(GlFramebuffer framebuffer) {
         if (active) {
             if (framebuffer == target && framebuffer.version == targetVersion && targetStorage == GlFramebuffers.storageVersion) return;
             end();
@@ -131,7 +135,7 @@ public final class Passes {
             // The macOS compositor blends by the alpha that the game leaves behind, even for layers marked opaque.
             GlFramebuffer window = GlState.defaultFramebuffer, bound = GlState.drawFramebuffer;
             GlState.drawFramebuffer = window;
-            ensure();
+            render(window);
             PixelDraw.clear(window.formatId, 1, ALPHA, OPAQUE, 0, 0, 0, 0, window.width, window.height);
             GlState.drawFramebuffer = bound;
         }

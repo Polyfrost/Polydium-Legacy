@@ -815,6 +815,9 @@ public final class FixedTests {
 
     public static void draws() {
         GlFramebuffers.resizeDefault(64, 64);
+        GlFramebuffer window = GlState.defaultFramebuffer;
+        String formats = " " + window.depth.vkFormat + " " + window.stencil.vkFormat + " 1 " + window.color[0].vkFormat + " ";
+        check(PipelineWarmup.shipped().stream().anyMatch(recipe -> recipe.contains(formats)), "no shipped pipelines for the window");
         GlFixed.glViewport(0, 0, 64, 64);
         GlFixed.glClearColor(0, 0, 0, 1);
         GlFramebuffers.glClear(GL11.GL_COLOR_BUFFER_BIT | GL11.GL_DEPTH_BUFFER_BIT);
