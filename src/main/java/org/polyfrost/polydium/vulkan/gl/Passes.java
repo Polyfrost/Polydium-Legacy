@@ -70,6 +70,7 @@ public final class Passes {
     /** Starts or restarts rendering so that the next draw lands in GlState.drawFramebuffer. Applies pending clears. */
     public static void ensure() {
         GlFramebuffer framebuffer = GlState.drawFramebuffer;
+        if (GlState.depthTest || GlState.stencilTest) GlFramebuffers.needDepth(framebuffer);
         if (active) {
             if (framebuffer == target && framebuffer.version == targetVersion && targetStorage == GlFramebuffers.storageVersion) return;
             end();
@@ -154,7 +155,7 @@ public final class Passes {
         }
         if (texture.format == null || texture.format.planes() == PixelFormats.COLOR) return;
         GlFramebuffer framebuffer = GlState.drawFramebuffer;
-        if (texture == GlFramebuffers.depthAttachment(framebuffer) || texture == GlFramebuffers.stencilAttachment(framebuffer)) texture.feedback = true;
+        if (texture == GlFramebuffers.passDepth(framebuffer) || texture == GlFramebuffers.passStencil(framebuffer)) texture.feedback = true;
         general(texture);
     }
 
@@ -178,8 +179,8 @@ public final class Passes {
             GlTexture texture = GlFramebuffers.colorAttachment(framebuffer, i);
             if (texture != null) settle(texture, PixelFormats.COLOR, framebuffer.colorLevel[framebuffer.drawBuffers[i]], framebuffer.colorLayer[framebuffer.drawBuffers[i]]);
         }
-        GlTexture depth = GlFramebuffers.depthAttachment(framebuffer);
-        GlTexture stencil = GlFramebuffers.stencilAttachment(framebuffer);
+        GlTexture depth = GlFramebuffers.passDepth(framebuffer);
+        GlTexture stencil = GlFramebuffers.passStencil(framebuffer);
         if (depth != null) settle(depth, PixelFormats.DEPTH, framebuffer.depthLevel, framebuffer.depthLayer);
         if (stencil != null) settle(stencil, PixelFormats.STENCIL, framebuffer.depthLevel, framebuffer.depthLayer);
 
@@ -279,6 +280,7 @@ public final class Passes {
      */
     static void clear(int outputs, boolean depth, boolean stencil, int[] color, float depthValue, int stencilValue) {
         GlFramebuffer framebuffer = GlState.drawFramebuffer;
+        if (depth || stencil) GlFramebuffers.needDepth(framebuffer);
         GlFramebuffers.update(framebuffer);
         int left = 0, bottom = 0, right = framebuffer.width, top = framebuffer.height;
         if (GlState.scissorTest) {
@@ -369,6 +371,7 @@ public final class Passes {
         if (renders(texture)) end();
         if (texture.pendingClear != 0 && !clearCovers(texture, level, layer)) flushClear(texture);
         texture.pendingClear |= plane;
+        texture.swapped = false;
         texture.clearLevel = level;
         texture.clearLayer = layer;
         // A texture that is bound already has to pass through beforeSample again.

@@ -13,7 +13,11 @@ import org.lwjgl.opengl.Display;
 import org.lwjgl.opengl.DisplayMode;
 import org.lwjgl.opengl.GL11;
 import org.lwjgl.sdl.SDLVideo;
+import org.lwjgl.system.JNI;
+import org.lwjgl.system.Library;
 import org.lwjgl.system.MemoryStack;
+import org.lwjgl.system.MemoryUtil;
+import org.lwjgl.system.SharedLibrary;
 import org.lwjgl.vulkan.KHRSurface;
 import org.lwjgl.vulkan.VkDevice;
 import org.lwjgl.vulkan.VkPresentInfoKHR;
@@ -181,6 +185,7 @@ public final class PresentTest {
         DisplaySdl.instance().setSurface((GpuSurface) constructor.newInstance());
         Display.setDisplayMode(new DisplayMode(640, 360));
         Display.create();
+        if (MacPresenter.attached()) surfaces();
         MacPresenter.release();
         MainThread.run(MacPresenter::detach);
 
@@ -247,6 +252,113 @@ public final class PresentTest {
         Display.destroy();
         check(HOOKS.created == HOOKS.destroyed, "closing the window ends the swapchain");
         check(Vk.validationErrors == 0, "validation errors " + Vk.validationErrors);
+    }
+
+    private static void surfaces() throws Exception {
+        for (int i = 0; i < 30; i++) {
+            halves(i);
+            surface(i);
+        }
+        long last = newest();
+        Display.update();
+        check(newest() == last, "a frame without draws is not shown");
+        GL11.glClearColor(0, 0, 1, 1);
+        GL11.glClear(GL11.GL_COLOR_BUFFER_BIT);
+        Display.update();
+        pixels(0xff0000ff, 0xff0000ff, "a frame that is only a clear");
+
+        GL11.glClear(GL11.GL_COLOR_BUFFER_BIT);
+        quad(0, -1, 1, 1, 0, 0);
+        GL11.glEnable(GL11.GL_DEPTH_TEST);
+        quad(-0.5f, -1, 1, 0, 1, 0);
+        quad(0.5f, -1, 1, 1, 1, 1);
+        GL11.glDisable(GL11.GL_DEPTH_TEST);
+        Display.update();
+        pixels(0xff00ff00, 0xff00ff00, "depth in the middle of a frame");
+
+        int created = HOOKS.created;
+        Display.setVSyncEnabled(true);
+        frames(3);
+        check(HOOKS.created == created + 1, "vsync goes through the swapchain");
+        Display.setVSyncEnabled(false);
+        for (int i = 0; i < 6; i++) {
+            halves(i);
+            surface(i);
+        }
+        int wide = GlState.defaultFramebuffer.width;
+        MainThread.run(() -> SDLVideo.SDL_SetWindowSize(DisplaySdl.instance().getHandle(), 500, 300));
+        for (int i = 0; i < 200 && GlState.defaultFramebuffer.width == wide; i++) {
+            halves(i);
+            Display.update();
+        }
+        check(GlState.defaultFramebuffer.width != wide, "the window has a new size");
+        for (int i = 0; i < 6; i++) {
+            halves(i);
+            surface(i);
+        }
+        MainThread.run(() -> SDLVideo.SDL_SetWindowSize(DisplaySdl.instance().getHandle(), 640, 360));
+        for (int i = 0; i < 200 && GlState.defaultFramebuffer.width != wide; i++) {
+            halves(i);
+            Display.update();
+        }
+        check(Vk.validationErrors == 0, "validation errors with surfaces " + Vk.validationErrors);
+        Swapchain.restoreWindow();
+        Swapchain.release();
+        HOOKS.inline = HOOKS.worker = HOOKS.handedOff = HOOKS.taken = HOOKS.discarded = 0;
+        FramePath.reset();
+        System.out.println("surfaces ok");
+    }
+
+    private static void halves(int i) {
+        boolean odd = (i & 1) != 0;
+        GL11.glClear(GL11.GL_COLOR_BUFFER_BIT);
+        quad(0, -1, 0, odd ? 0 : 1, odd ? 1 : 0, 0);
+        quad(0, 0, 1, odd ? 1 : 0, odd ? 0 : 1, 0);
+    }
+
+    private static void quad(float z, float bottom, float top, float red, float green, float blue) {
+        GL11.glViewport(0, 0, GlState.defaultFramebuffer.width, GlState.defaultFramebuffer.height);
+        GL11.glColor4f(red, green, blue, 1);
+        GL11.glBegin(GL11.GL_QUADS);
+        GL11.glVertex3f(-1, bottom, z);
+        GL11.glVertex3f(1, bottom, z);
+        GL11.glVertex3f(1, top, z);
+        GL11.glVertex3f(-1, top, z);
+        GL11.glEnd();
+    }
+
+    private static void surface(int i) throws Exception {
+        Display.update();
+        boolean odd = (i & 1) != 0;
+        pixels(odd ? 0xff00ff00 : 0xffff0000, odd ? 0xffff0000 : 0xff00ff00, "frame " + i);
+    }
+
+    private static long newest() throws Exception {
+        long[] serials = (long[]) presenter("serials"), surfaces = (long[]) presenter("surfaces");
+        int newest = 0;
+        for (int i = 1; i < serials.length; i++) if (serials[i] > serials[newest]) newest = i;
+        return serials[newest] == 0 ? 0 : surfaces[newest];
+    }
+
+    private static Object presenter(String name) throws Exception {
+        Field field = MacPresenter.class.getDeclaredField(name);
+        field.setAccessible(true);
+        return field.get(null);
+    }
+
+    private static void pixels(int bottom, int top, String what) throws Exception {
+        Frames.waitIdle();
+        long surface = newest();
+        check(surface != 0, what + ": no surface");
+        SharedLibrary library = Library.loadNative(PresentTest.class, "org.polyfrost.polydium", "/System/Library/Frameworks/IOSurface.framework/IOSurface");
+        JNI.invokePPI(surface, 1, 0L, library.getFunctionAddress("IOSurfaceLock"));
+        long base = JNI.invokePP(surface, library.getFunctionAddress("IOSurfaceGetBaseAddress"));
+        long pitch = JNI.invokePP(surface, library.getFunctionAddress("IOSurfaceGetBytesPerRow"));
+        long rows = JNI.invokePP(surface, library.getFunctionAddress("IOSurfaceGetHeight"));
+        int first = MemoryUtil.memGetInt(base + 40), last = MemoryUtil.memGetInt(base + (rows - 1) * pitch + 40);
+        JNI.invokePPI(surface, 1, 0L, library.getFunctionAddress("IOSurfaceUnlock"));
+        check(rows == GlState.defaultFramebuffer.height, what + ": surface height " + rows);
+        check(first == bottom && last == top, what + ": " + Integer.toHexString(first) + " below, " + Integer.toHexString(last) + " above");
     }
 
     private static void presentThreadFrames() throws Exception {

@@ -22,6 +22,7 @@ public final class GlFramebuffer {
     public int height;
 
     public int depthLayer;
+    boolean depthOmitted;
     /** Bumped with {@link #dirty}; a pass is only continued while this stays the same. */
     int version;
     /** {@link GlFramebuffers#storageVersion} the cached fields were computed for. */
