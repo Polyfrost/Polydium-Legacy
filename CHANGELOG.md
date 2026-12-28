@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- Fixed the game freezing when the server never removes a firework
+
+## [1.5.0] - 2026-12-28
+
 ### Added
 
 - Experimental Vulkan renderer that runs the game's OpenGL calls through Vulkan. It is picked on its own on Apple silicon and on computers with a dedicated graphics card, and the game goes back to OpenGL if Vulkan can't start
@@ -27,6 +33,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The End sky is drawn in one go when no shader pack is on, and the vignette is skipped while it is invisible
 - SoundFix waits 5 seconds before it tries a broken audio device again, instead of retrying every tick
 - Less work for each mob name check
+- Vulkan no longer sends every single frame to the display where that is slow, which held back the FPS on some computers. It still sends more frames than the display can show
 
 ### Removed
 
@@ -35,7 +42,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Fixed
 
 - Fixed OverflowParticles' no-clip option not working
-- Fixed the game freezing when the server never removes a firework
 
 ## [1.4.47] - 2026-12-21
 

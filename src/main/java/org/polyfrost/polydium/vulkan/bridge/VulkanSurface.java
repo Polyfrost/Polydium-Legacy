@@ -8,6 +8,7 @@ import static org.lwjgl.sdl.SDLProperties.SDL_SetBooleanProperty;
 import static org.lwjgl.sdl.SDLProperties.SDL_SetNumberProperty;
 import static org.lwjgl.sdl.SDLProperties.SDL_SetStringProperty;
 
+import org.lwjgl.opengl.DisplayMode;
 import org.lwjgl.opengl.GL;
 import org.lwjgl.sdl.SDLVideo;
 import org.lwjgl.sdl.SDLVulkan;
@@ -55,6 +56,7 @@ public final class VulkanSurface implements GpuSurface {
         this.width = width;
         this.height = height;
         GlFramebuffers.resizeDefault(width, height);
+        updateRefreshRate();
         makeCurrent();
         return window;
     }
@@ -102,7 +104,13 @@ public final class VulkanSurface implements GpuSurface {
             height = newHeight;
             GlFramebuffers.resizeDefault(newWidth, newHeight);
             Swapchain.resized();
+            updateRefreshRate();
         }
+    }
+
+    private static void updateRefreshRate() {
+        DisplayMode mode = DisplaySdl.instance().getDesktopDisplayMode();
+        Swapchain.refreshRate = mode == null ? 0 : mode.getFrequency();
     }
 
     @Override
