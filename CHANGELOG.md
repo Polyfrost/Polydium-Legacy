@@ -28,6 +28,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - SoundFix waits 5 seconds before it tries a broken audio device again, instead of retrying every tick
 - Less work for each mob name check
 
+### Removed
+
+- Removed the `glStateMirror` option
+
 ### Fixed
 
 - Fixed OverflowParticles' no-clip option not working

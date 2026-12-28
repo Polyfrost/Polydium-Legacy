@@ -36,7 +36,6 @@ public class PolydiumMixinPlugin extends PolyfrostMixinPlugin {
             case "tick" -> config.tickCulling;
             case "hologram" -> config.hologramFastPath;
             case "shadow" -> config.entityShadowCache;
-            case "glmirror" -> config.glStateMirror && !vulkan && !classExists("dev.rdh.argentum.impl.render.GlStateMirror");
             case "mainloop" -> config.mainLoopSavings;
             case "lighting" -> config.lightingStateCache;
             case "tablist" -> config.tabListCaching;
@@ -52,15 +51,6 @@ public class PolydiumMixinPlugin extends PolyfrostMixinPlugin {
             case "namestrip" -> config.nameStripFastPath;
             default -> true;
         };
-    }
-
-    private static boolean classExists(String name) {
-        try {
-            MixinService.getService().getBytecodeProvider().getClassNode(name);
-            return true;
-        } catch (ClassNotFoundException | IOException e) {
-            return false;
-        }
     }
 
     private static boolean hasBooleanField(String className, String field) {
