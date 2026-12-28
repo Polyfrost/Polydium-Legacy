@@ -36,6 +36,7 @@ public final class Swapchain {
     public static boolean minimized;
     /** Set by the main loop: the next frame comes right away, so this one may be left out when presents are slow. */
     public static boolean anotherFrameFollows;
+    public static boolean keepWindow;
     /** Set by the window: of its display in Hz, or 0. */
     public static int refreshRate;
 
@@ -132,8 +133,8 @@ public final class Swapchain {
     }
 
     static void nextWindow() {
-        boolean surfaces = !minimized && !vsync && MacPresenter.attached();
-        if (!windowDone) {
+        boolean surfaces = !minimized && !vsync && !keepWindow && MacPresenter.attached();
+        if (!windowDone || keepWindow) {
             if (!surfaces) restoreWindow();
             return;
         }

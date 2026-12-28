@@ -143,14 +143,21 @@ public final class GlFramebuffers {
     }
 
     static GlTexture passDepth(GlFramebuffer framebuffer) {
-        return framebuffer.depthOmitted ? null : usable(framebuffer.depth, PixelFormats.DEPTH, framebuffer.depthLevel, framebuffer.depthLayer);
+        return framebuffer.depthOmitted ? null : ownDepth(framebuffer);
+    }
+
+    static GlTexture passStencil(GlFramebuffer framebuffer) {
+        return framebuffer.depthOmitted ? null : ownStencil(framebuffer);
+    }
+
+    static GlTexture ownDepth(GlFramebuffer framebuffer) {
+        return usable(framebuffer.depth, PixelFormats.DEPTH, framebuffer.depthLevel, framebuffer.depthLayer);
     }
 
     /** Vulkan needs depth and stencil in one image. */
-    static GlTexture passStencil(GlFramebuffer framebuffer) {
-        if (framebuffer.depthOmitted) return null;
+    static GlTexture ownStencil(GlFramebuffer framebuffer) {
         GlTexture stencil = usable(framebuffer.stencil, PixelFormats.STENCIL, framebuffer.depthLevel, framebuffer.depthLayer);
-        GlTexture depth = passDepth(framebuffer);
+        GlTexture depth = ownDepth(framebuffer);
         return depth == null || depth == stencil ? stencil : null;
     }
 
@@ -174,10 +181,7 @@ public final class GlFramebuffers {
             }
             shrink(framebuffer, usable(framebuffer.color[i], PixelFormats.COLOR, framebuffer.colorLevel[i], framebuffer.colorLayer[i]), framebuffer.colorLevel[i]);
         }
-        boolean omitted = framebuffer.depthOmitted;
-        framebuffer.depthOmitted = false;
-        GlTexture depth = passDepth(framebuffer), stencil = passStencil(framebuffer);
-        framebuffer.depthOmitted = omitted;
+        GlTexture depth = ownDepth(framebuffer), stencil = ownStencil(framebuffer);
         shrink(framebuffer, depth, framebuffer.depthLevel);
         shrink(framebuffer, stencil, framebuffer.depthLevel);
         if (framebuffer.width == Integer.MAX_VALUE) framebuffer.width = framebuffer.height = 1;
@@ -186,7 +190,7 @@ public final class GlFramebuffers {
         if (framebuffer.name != 0) return;
         framebuffer.depthFormatId = framebuffer.formatId;
         framebuffer.colorFormatId = intern(colors, 0, 0);
-        if (omitted) framebuffer.formatId = framebuffer.colorFormatId;
+        if (framebuffer.depthOmitted) framebuffer.formatId = framebuffer.colorFormatId;
     }
 
     private static void shrink(GlFramebuffer framebuffer, GlTexture texture, int level) {

@@ -3,12 +3,14 @@ package org.polyfrost.polydium.vulkan.vk;
 import java.lang.reflect.Field;
 import java.lang.reflect.Method;
 import java.lang.reflect.Proxy;
+import java.nio.ByteBuffer;
 import java.nio.IntBuffer;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
 import java.util.concurrent.CountDownLatch;
 import net.fabricmc.loader.impl.FabricLoaderImpl;
+import org.lwjgl.BufferUtils;
 import org.lwjgl.opengl.Display;
 import org.lwjgl.opengl.DisplayMode;
 import org.lwjgl.opengl.GL11;
@@ -26,6 +28,7 @@ import org.lwjgl.vulkan.VkSubmitInfo2;
 import org.lwjgl.vulkan.VkSurfaceCapabilitiesKHR;
 import org.lwjgl.vulkan.VkSwapchainCreateInfoKHR;
 import org.polyfrost.polydium.api.PolydiumVulkanHooks;
+import org.polyfrost.polydium.vulkan.gl.GlFramebuffer;
 import org.polyfrost.polydium.vulkan.gl.GlState;
 import pl.tomgirl.pylon.window.DisplaySdl;
 import pl.tomgirl.pylon.window.GpuSurface;
@@ -311,6 +314,28 @@ public final class PresentTest {
         Display.update();
         pixels(0xff00ff00, 0xff00ff00, "depth in the middle of a frame");
 
+        GL11.glClearDepth(0.25);
+        GL11.glClear(GL11.GL_COLOR_BUFFER_BIT | GL11.GL_DEPTH_BUFFER_BIT);
+        GL11.glClearDepth(1);
+        quad(0, -1, 1, 1, 0, 0);
+        check(depthOmitted(), "clearing all of the depth does not attach it");
+        GL11.glEnable(GL11.GL_DEPTH_TEST);
+        quad(0, -1, 1, 0, 1, 0);
+        GL11.glDisable(GL11.GL_DEPTH_TEST);
+        check(!depthOmitted(), "the depth test attaches the depth");
+        Display.update();
+        pixels(0xffff0000, 0xffff0000, "a depth test after a clear");
+
+        Swapchain.keepWindow = true;
+        halves(0);
+        surface(0);
+        for (int i = 0; i < 3; i++) {
+            halves(i);
+            surface(i);
+            check(bottomLeft() == ((i & 1) != 0 ? 0xff00ff00 : 0xff0000ff), "a kept window can be read after the swap");
+        }
+        Swapchain.keepWindow = false;
+
         int created = HOOKS.created;
         Display.setVSyncEnabled(true);
         frames(3);
@@ -366,6 +391,18 @@ public final class PresentTest {
         Display.update();
         boolean odd = (i & 1) != 0;
         pixels(odd ? 0xff00ff00 : 0xffff0000, odd ? 0xffff0000 : 0xff00ff00, "frame " + i);
+    }
+
+    private static boolean depthOmitted() throws Exception {
+        Field field = GlFramebuffer.class.getDeclaredField("depthOmitted");
+        field.setAccessible(true);
+        return field.getBoolean(GlState.defaultFramebuffer);
+    }
+
+    private static int bottomLeft() {
+        ByteBuffer pixel = BufferUtils.createByteBuffer(4);
+        GL11.glReadPixels(0, 0, 1, 1, GL11.GL_RGBA, GL11.GL_UNSIGNED_BYTE, pixel);
+        return pixel.getInt(0);
     }
 
     private static long newest() throws Exception {

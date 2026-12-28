@@ -280,7 +280,6 @@ public final class Passes {
      */
     static void clear(int outputs, boolean depth, boolean stencil, int[] color, float depthValue, int stencilValue) {
         GlFramebuffer framebuffer = GlState.drawFramebuffer;
-        if (depth || stencil) GlFramebuffers.needDepth(framebuffer);
         GlFramebuffers.update(framebuffer);
         int left = 0, bottom = 0, right = framebuffer.width, top = framebuffer.height;
         if (GlState.scissorTest) {
@@ -294,13 +293,14 @@ public final class Passes {
         outputs &= (1 << outputCount) - 1;
         for (int i = 0; i < outputCount; i++) if (GlFramebuffers.colorAttachment(framebuffer, i) == null) outputs &= ~(1 << i);
         if (GlState.colorMask == 0) outputs = 0;
-        GlTexture depthTexture = depth && GlState.depthMask ? GlFramebuffers.depthAttachment(framebuffer) : null;
+        GlTexture depthTexture = depth && GlState.depthMask ? GlFramebuffers.ownDepth(framebuffer) : null;
         int stencilMask = GlState.stencilWriteMask & 255;
-        GlTexture stencilTexture = stencil && stencilMask != 0 ? GlFramebuffers.stencilAttachment(framebuffer) : null;
+        GlTexture stencilTexture = stencil && stencilMask != 0 ? GlFramebuffers.ownStencil(framebuffer) : null;
 
         int maskedOutputs = GlState.colorMask != 15 ? outputs : 0;
         boolean maskedStencil = stencilTexture != null && stencilMask != 255;
         if (maskedOutputs != 0 || maskedStencil) {
+            if (maskedStencil) GlFramebuffers.needDepth(framebuffer);
             ensure();
             PixelDraw.clear(framebuffer.formatId, maskedOutputs, GlState.colorMask, color, maskedStencil ? stencilMask : 0, stencilValue, left, bottom, right - left, top - bottom);
             outputs &= ~maskedOutputs;
@@ -335,6 +335,7 @@ public final class Passes {
             return;
         }
 
+        if (depthTexture != null || stencilTexture != null) GlFramebuffers.needDepth(framebuffer);
         ensure();
         int count = 0;
         for (int i = 0; i < outputCount; i++) {
