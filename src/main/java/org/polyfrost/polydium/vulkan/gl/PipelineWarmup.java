@@ -13,7 +13,6 @@ import java.util.HashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
-import java.util.Objects;
 import java.util.Set;
 import java.util.concurrent.Callable;
 import java.util.concurrent.CompletableFuture;
@@ -23,6 +22,7 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.FutureTask;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.stream.Stream;
 import org.lwjgl.system.Platform;
 import org.lwjgl.vulkan.VK12;
 import org.polyfrost.polydium.vulkan.shader.FixedFunction;
@@ -211,26 +211,26 @@ public final class PipelineWarmup {
      */
     static List<String> shipped() {
         try (InputStream in = PipelineWarmup.class.getResourceAsStream("/assets/polydium/vulkan-pipelines.txt")) {
-            return new String(in.readAllBytes(), StandardCharsets.UTF_8).lines().map(PipelineWarmup::adapt).filter(Objects::nonNull).distinct().toList();
+            return new String(in.readAllBytes(), StandardCharsets.UTF_8).lines().flatMap(PipelineWarmup::adapt).distinct().toList();
         } catch (IOException | RuntimeException e) {
             Vk.LOGGER.warn("Could not read the shipped pipeline recipes", e);
             return List.of();
         }
     }
 
-    /** The recipe as this device records it, or null when it lacks a feature or format. */
-    private static String adapt(String recipe) {
+    /** The recipe as this device records it, or nothing when it lacks a feature or format. The macOS window mostly has no depth attached. */
+    private static Stream<String> adapt(String recipe) {
         String[] parts = recipe.split(" ");
-        if (!Pipelines.supported(Long.parseUnsignedLong(parts[2], 16))) return null;
+        if (!Pipelines.supported(Long.parseUnsignedLong(parts[2], 16))) return Stream.empty();
         int layoutStart = 7 + Integer.parseInt(parts[6]);
         for (int i = layoutStart + 2 + Integer.parseInt(parts[layoutStart]) * 2; i < parts.length; i += 2) {
             int format = Integer.parseInt(parts[i]);
-            if (format != 0 && !Pipelines.vertexFormat(format)) return null;
+            if (format != 0 && !Pipelines.vertexFormat(format)) return Stream.empty();
         }
         boolean tested = (Long.parseUnsignedLong(parts[3], 16) & (1L << 6 | 1L << 11)) != 0;
         if (Vk.extendedDynamicState) parts[3] = "0";
         String adapted = forWindow(String.join(" ", parts));
-        return tested ? adapted : adapted.replace(BGRA_WINDOW, COLOR_WINDOW);
+        return tested ? Stream.of(adapted) : Stream.of(adapted, adapted.replace(BGRA_WINDOW, COLOR_WINDOW));
     }
 
     private static String forWindow(String recipe) {
