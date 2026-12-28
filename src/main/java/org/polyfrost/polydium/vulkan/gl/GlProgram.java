@@ -1,6 +1,7 @@
 package org.polyfrost.polydium.vulkan.gl;
 
 import java.util.concurrent.atomic.AtomicInteger;
+import org.polyfrost.polydium.vulkan.shader.LinkedShaders;
 
 /** Linked program ready for pipeline creation. Fixed-function shaders are programs too, so draws have one path. */
 public final class GlProgram {
@@ -67,8 +68,13 @@ public final class GlProgram {
     public boolean usesFixed;
     /** Whether any stage reads the matrix block. MVP alone comes from push constants. */
     public boolean usesMatrices;
-    /** Fixed-function wide-line variant: every attribute appears twice (start, end) at instance rate. */
+    /** Wide-line variant: every attribute appears twice (start, end) at instance rate. */
     public boolean wideLines;
+
+    /** Sources to build {@link #wide} from, null once there is nothing left to build. */
+    public LinkedShaders wideSource;
+    /** Wide-line variant of a GLSL program. Shares the uniforms and bindings of this one. */
+    public GlProgram wide;
 
     public GlProgram(int name) {
         this.name = name;

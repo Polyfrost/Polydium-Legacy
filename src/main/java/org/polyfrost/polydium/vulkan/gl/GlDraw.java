@@ -30,6 +30,7 @@ import org.lwjgl.vulkan.VkMultiDrawIndexedInfoEXT;
 import org.lwjgl.vulkan.VkRect2D;
 import org.lwjgl.vulkan.VkViewport;
 import org.polyfrost.polydium.vulkan.shader.FixedFunction;
+import org.polyfrost.polydium.vulkan.shader.ProgramBuilder;
 import org.polyfrost.polydium.vulkan.shader.PushConstants;
 import org.polyfrost.polydium.vulkan.vk.Frames;
 import org.polyfrost.polydium.vulkan.vk.Memory;
@@ -116,7 +117,7 @@ public final class GlDraw {
     /** Draws with the current state and the given vertex array. Handles all GL primitive modes including quads. */
     public static void arrays(GlVertexArray vertices, int mode, int first, int count, int instances, int baseInstance) {
         if (count <= 0 || instances <= 0) return;
-        if (wideLines(mode)) {
+        if (instances == 1 && wideLines(vertices, mode)) {
             wideLineArrays(vertices, mode, first, count);
             return;
         }
@@ -304,25 +305,37 @@ public final class GlDraw {
         else putTriangle(at, i + 2, i + 1, i);
     }
 
-    private static boolean wideLines(int mode) {
-        return mode >= GL11C.GL_LINES && mode <= GL11C.GL_LINE_STRIP && GlState.lineWidth > 1f && !Vk.wideLines && GlState.program == null;
+    private static boolean wideLines(GlVertexArray vertices, int mode) {
+        if (mode < GL11C.GL_LINES || mode > GL11C.GL_LINE_STRIP || GlState.lineWidth <= 1f || Vk.wideLines) return false;
+        for (int used = vertices.enabled; used != 0; used &= used - 1) {
+            if (vertices.divisor[Integer.numberOfTrailingZeros(used)] != 0) return false;
+        }
+        return GlState.program == null || ProgramBuilder.wide(GlState.program) != null;
     }
 
     /** One instance per segment; the shader turns it into a quad. */
     private static void wideLineArrays(GlVertexArray vertices, int mode, int first, int count) {
         if (count < 2) return;
+        // Reading a buffer may wait and submit, so it has to come before the state is bound.
+        for (int used = vertices.enabled; used != 0; used &= used - 1) {
+            GlBuffer buffer = vertices.buffer[Integer.numberOfTrailingZeros(used)];
+            if (buffer != null) GlBuffers.readable(buffer);
+        }
         variant(vertices, Pipelines.TRIANGLES, true);
         if (!bindProgram()) return;
         int step = mode == GL11C.GL_LINES ? 2 : 1;
         int segments = mode == GL11C.GL_LINES ? count / 2 : mode == GL11C.GL_LINE_LOOP ? count : count - 1;
+        if (GlState.program != null) program.uniformsVersion = GlState.program.uniformsVersion;
         int[] attribs = program.attribs;
+        int[] types = program.attribTypes;
         int half = attribs.length / 2;
         // Tight copy of all attributes, with the first vertex repeated to close loops.
         int stride = 0;
         for (int i = 0; i < half; i++) {
-            int source = attribs[i];
-            int format = Pipelines.attributeFormat(vertices.size[source], vertices.type[source], vertices.normalized[source], 0);
-            locationFormat[i] = format != 0 ? format : VK12.VK_FORMAT_R32G32B32A32_SFLOAT;
+            int source = source(vertices, attribs[i]);
+            boolean enabled = (vertices.enabled >> source & 1) != 0;
+            int format = enabled ? Pipelines.attributeFormat(vertices.size[source], vertices.type[source], vertices.normalized[source], types[i]) : 0;
+            locationFormat[i] = format != 0 ? format : vec4Format(types[i]);
             locationPointer[i] = stride;
             stride += format != 0 ? GlArrays.elementSize(vertices.size[source], vertices.type[source]) + 3 & -4 : 16;
         }
@@ -330,15 +343,19 @@ public final class GlDraw {
         long buffer = Ring.buffer;
         long offset = Ring.offset;
         for (int i = 0; i < half; i++) {
-            int source = attribs[i];
+            int source = source(vertices, attribs[i]);
+            if ((vertices.enabled >> source & 1) == 0) {
+                for (int v = 0; v <= count; v++) putConstant(target + (long) v * stride + locationPointer[i], source, types[i]);
+                continue;
+            }
             long from = data(vertices, source);
             int sourceStride = vertices.stride[source];
             int bytes = GlArrays.elementSize(vertices.size[source], vertices.type[source]);
-            boolean convert = Pipelines.attributeFormat(vertices.size[source], vertices.type[source], vertices.normalized[source], 0) == 0;
+            boolean convert = Pipelines.attributeFormat(vertices.size[source], vertices.type[source], vertices.normalized[source], types[i]) == 0;
             for (int v = 0; v <= count; v++) {
                 long element = from + (long) (first + v % count) * sourceStride;
                 long to = target + (long) v * stride + locationPointer[i];
-                if (convert) convertElement(element, to, vertices.size[source], vertices.type[source], vertices.normalized[source], false);
+                if (convert) convertElement(element, to, vertices.size[source], vertices.type[source], vertices.normalized[source], types[i] != 0);
                 else memCopy(element, to, bytes);
             }
         }
@@ -358,6 +375,16 @@ public final class GlDraw {
         vertexArray = null;
         topology(VK12.VK_PRIMITIVE_TOPOLOGY_TRIANGLE_LIST);
         VK12.vkCmdDraw(Frames.cmd, 6, segments, 0, 0);
+    }
+
+    /** Generic attribute 0 and the vertex array are one input in compatibility GL, and the generic array wins. */
+    private static int source(GlVertexArray vertices, int source) {
+        if (source != 0 && source != Attr.VERTEX) return source;
+        return (vertices.enabled & 1) != 0 ? 0 : (vertices.enabled >> Attr.VERTEX & 1) != 0 ? Attr.VERTEX : source;
+    }
+
+    private static int vec4Format(int type) {
+        return type == 0 ? VK12.VK_FORMAT_R32G32B32A32_SFLOAT : type == 1 ? VK12.VK_FORMAT_R32G32B32A32_SINT : VK12.VK_FORMAT_R32G32B32A32_UINT;
     }
 
     private static boolean needsRange(GlVertexArray vertices) {
@@ -418,7 +445,8 @@ public final class GlDraw {
     private static boolean bindProgram() {
         if ((GlState.dirty & Dirty.PROGRAM) != 0) {
             GlProgram next = GlState.program;
-            if (next == null) next = FixedFunction.program(arrayMask, variant == 2, variant == 1);
+            if (next != null && variant == 2) next = next.wide;
+            else if (next == null) next = FixedFunction.program(arrayMask, variant == 2, variant == 1);
             if (next != program) {
                 program = next;
                 GlState.dirty |= Dirty.PIPELINE | Dirty.VERTEX | Dirty.DESCRIPTORS;
@@ -456,9 +484,7 @@ public final class GlDraw {
         int step = Vk.moltenVk ? 3 : 0;
         boolean client = false;
         for (int i = 0; i < attribs.length; i++) {
-            int source = attribs[i];
-            // Generic attribute 0 and the vertex array are one input in compatibility GL, and the generic array wins.
-            if (source == 0 || source == Attr.VERTEX) source = (vertices.enabled & 1) != 0 ? 0 : (vertices.enabled >> Attr.VERTEX & 1) != 0 ? Attr.VERTEX : source;
+            int source = source(vertices, attribs[i]);
             if ((vertices.enabled >> source & 1) == 0) {
                 if (constants < 0) {
                     constants = groups++;
@@ -474,7 +500,7 @@ public final class GlDraw {
                 putConstant(constantAddress + i * 16L, source, types[i]);
                 locationGroup[i] = constants;
                 locationPointer[i] = groupBase[constants] + i * 16L;
-                locationFormat[i] = types[i] == 0 ? VK12.VK_FORMAT_R32G32B32A32_SFLOAT : types[i] == 1 ? VK12.VK_FORMAT_R32G32B32A32_SINT : VK12.VK_FORMAT_R32G32B32A32_UINT;
+                locationFormat[i] = vec4Format(types[i]);
                 continue;
             }
             GlBuffer buffer = vertices.buffer[source];
@@ -487,7 +513,7 @@ public final class GlDraw {
                 locationGroup[i] = groups;
                 convertArray(groups++, vertices, source, types[i], first, count, indexed);
                 locationPointer[i] = groupBase[locationGroup[i]];
-                locationFormat[i] = types[i] == 0 ? VK12.VK_FORMAT_R32G32B32A32_SFLOAT : types[i] == 1 ? VK12.VK_FORMAT_R32G32B32A32_SINT : VK12.VK_FORMAT_R32G32B32A32_UINT;
+                locationFormat[i] = vec4Format(types[i]);
                 client = true;
                 continue;
             }

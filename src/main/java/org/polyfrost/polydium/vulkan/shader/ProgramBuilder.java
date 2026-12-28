@@ -2,6 +2,7 @@ package org.polyfrost.polydium.vulkan.shader;
 
 import java.nio.ByteBuffer;
 import java.nio.LongBuffer;
+import org.apache.logging.log4j.LogManager;
 import org.lwjgl.system.MemoryStack;
 import org.lwjgl.system.MemoryUtil;
 import org.lwjgl.vulkan.KHRPushDescriptor;
@@ -44,7 +45,7 @@ public final class ProgramBuilder {
             free(program);
             throw e;
         }
-        program.identity = Spirv.hash(shaders.vertex + shaders.geometry + shaders.fragment);
+        program.identity = identity(shaders);
         program.attribs = shaders.attributeSources.stream().mapToInt(Integer::intValue).toArray();
         program.attribTypes = shaders.attributeTypes.stream().mapToInt(Integer::intValue).toArray();
         program.samplerCount = shaders.samplers.size();
@@ -64,6 +65,31 @@ public final class ProgramBuilder {
         layout(program);
         program.linked = true;
         return program;
+    }
+
+    public static String identity(LinkedShaders shaders) {
+        return Spirv.hash(shaders.vertex + shaders.geometry + shaders.fragment);
+    }
+
+    /** The wide-line variant of a GLSL program, or null when its vertex shader cannot be widened. */
+    public static GlProgram wide(GlProgram program) {
+        if (program.wideSource == null) return program.wide;
+        LinkedShaders source = program.wideSource;
+        program.wideSource = null;
+        try {
+            GlProgram wide = build(program.name, source);
+            MemoryUtil.nmemFree(wide.uniforms);
+            wide.uniforms = program.uniforms;
+            wide.samplerUnits = program.samplerUnits;
+            wide.texelBufferUnits = program.texelBufferUnits;
+            wide.uniformBlockBindings = program.uniformBlockBindings;
+            wide.storageBlockBindings = program.storageBlockBindings;
+            wide.wideLines = true;
+            program.wide = wide;
+        } catch (GlslException e) {
+            LogManager.getLogger("Polydium").warn("Program {} draws lines one pixel wide", program.name, e);
+        }
+        return program.wide;
     }
 
     private static long module(String source, int stage) throws GlslException {
@@ -122,10 +148,15 @@ public final class ProgramBuilder {
     /** Frees everything once the submission being recorded has finished. */
     public static void destroy(GlProgram program) {
         program.linked = false;
+        if (program.wide != null) program.wide.linked = false;
         Frames.defer(() -> PipelineWarmup.afterQueued(() -> free(program)));
     }
 
     private static void free(GlProgram program) {
+        if (program.wide != null) {
+            program.wide.uniforms = 0;
+            free(program.wide);
+        }
         VK12.vkDestroyShaderModule(Vk.device, program.vertexModule, null);
         VK12.vkDestroyShaderModule(Vk.device, program.geometryModule, null);
         VK12.vkDestroyShaderModule(Vk.device, program.fragmentModule, null);

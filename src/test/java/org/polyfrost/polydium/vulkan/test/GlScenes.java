@@ -205,7 +205,9 @@ import static org.lwjgl.opengl.GL20.glShaderSource;
 import static org.lwjgl.opengl.GL20.glUniform1i;
 import static org.lwjgl.opengl.GL20.glUniform3f;
 import static org.lwjgl.opengl.GL20.glUniform3fv;
+import static org.lwjgl.opengl.GL20.glUniform4f;
 import static org.lwjgl.opengl.GL20.glUseProgram;
+import static org.lwjgl.opengl.GL20.glVertexAttrib4f;
 import static org.lwjgl.opengl.GL20.glVertexAttribPointer;
 import static org.lwjgl.opengl.GL30.GL_COLOR_ATTACHMENT0;
 import static org.lwjgl.opengl.GL30.GL_DEPTH24_STENCIL8;
@@ -227,6 +229,9 @@ import static org.lwjgl.opengl.GL30.glFramebufferTexture2D;
 import static org.lwjgl.opengl.GL30.glGenFramebuffers;
 import static org.lwjgl.opengl.GL30.glGenRenderbuffers;
 import static org.lwjgl.opengl.GL30.glRenderbufferStorage;
+import static org.lwjgl.opengl.GL31.GL_COPY_WRITE_BUFFER;
+import static org.lwjgl.opengl.GL31.glCopyBufferSubData;
+import static org.lwjgl.opengl.GL31.glDrawArraysInstanced;
 import static org.lwjgl.opengl.GL31.glPrimitiveRestartIndex;
 import static org.lwjgl.opengl.GL32.glClientWaitSync;
 import static org.lwjgl.opengl.GL32.glFenceSync;
@@ -235,6 +240,7 @@ import static org.lwjgl.opengl.GL33.GL_ANY_SAMPLES_PASSED;
 import static org.lwjgl.opengl.GL33.GL_TIMESTAMP;
 import static org.lwjgl.opengl.GL33.glGetQueryObjecti64;
 import static org.lwjgl.opengl.GL33.glQueryCounter;
+import static org.lwjgl.opengl.GL33.glVertexAttribDivisor;
 
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
@@ -301,6 +307,10 @@ public final class GlScenes {
             scene("pushAttrib", GlScenes::pushAttrib);
             scene("reuploadMidFrame", GlScenes::reupload);
             scene("wideLines", GlScenes::wideLines);
+            scene("wideProgramLines", GlScenes::wideProgramLines);
+            scene("wideLinesFromCopiedBuffer", GlScenes::wideLinesFromCopiedBuffer);
+            scene("instancedLines", GlScenes::instancedLines);
+            scene("wideLineGlobals", GlScenes::wideLineGlobals);
             scene("points", GlScenes::points);
             scene("flat", GlScenes::flat);
             scene("secondaryColor", GlScenes::secondaryColor);
@@ -1043,6 +1053,140 @@ public final class GlScenes {
         expect(14, 58, 0x00ff00);
         expect(14, 50, 0);
         glLineWidth(1);
+    }
+
+    /** Shader packs draw the block outline with a program bound. */
+    static void wideProgramLines() {
+        int p = program("uniform vec4 tint; attribute vec4 extra; varying vec4 color; void main(){ color = gl_Color * tint + extra; gl_Position = ftransform(); }",
+                "varying vec4 color; void main(){ gl_FragColor = color; }");
+        glUseProgram(p);
+        glVertexAttrib4f(glGetAttribLocation(p, "extra"), 0, 0, 1, 0);
+        glUniform4f(glGetUniformLocation(p, "tint"), 1, 0, 0, 1);
+        glLineWidth(8);
+        glEnable(GL_CULL_FACE);
+        glBegin(GL_LINES);
+        glColor3f(1, 1, 1);
+        glVertex2f(0, 16);
+        glVertex2f(64, 16);
+        glEnd();
+        glUniform4f(glGetUniformLocation(p, "tint"), 0, 1, 0, 1);
+        glBegin(GL_LINE_STRIP);
+        glColor3f(1, 0, 1);
+        glVertex2f(8, 30);
+        glColor3f(1, 1, 1);
+        glVertex2f(8, 62);
+        glEnd();
+        glLineWidth(1);
+        glBegin(GL_LINES);
+        glVertex2f(40.5f, 30);
+        glVertex2f(40.5f, 62);
+        glEnd();
+        glUseProgram(0);
+        glDeleteProgram(p);
+        expect(10, 13, 0xff00ff);
+        expect(10, 18, 0xff00ff);
+        expect(10, 10, 0);
+        expect(10, 22, 0);
+        expect(5, 46, 0x0084ff);
+        expect(10, 46, 0x0084ff);
+        expect(2, 46, 0);
+        expect(14, 46, 0);
+        expect(40, 46, 0x00ffff);
+        expect(43, 46, 0);
+    }
+
+    static void wideLinesFromCopiedBuffer() {
+        int p = program("void main(){ gl_Position = ftransform(); }", "void main(){ gl_FragColor = vec4(0.0, 1.0, 0.0, 1.0); }");
+        glLineWidth(8);
+        glEnableClientState(GL_VERTEX_ARRAY);
+        for (int y = 16; y <= 48; y += 32) {
+            int source = glGenBuffers(), copy = glGenBuffers();
+            glBindBuffer(GL_ARRAY_BUFFER, source);
+            glBufferData(GL_ARRAY_BUFFER, new float[]{0, y, 64, y}, GL_STATIC_DRAW);
+            glBindBuffer(GL_COPY_WRITE_BUFFER, copy);
+            glBufferData(GL_COPY_WRITE_BUFFER, 16, GL_STATIC_DRAW);
+            glCopyBufferSubData(GL_ARRAY_BUFFER, GL_COPY_WRITE_BUFFER, 0, 0, 16);
+            glBindBuffer(GL_ARRAY_BUFFER, 0);
+            glUseProgram(y == 16 ? 0 : p);
+            glVertexPointer(2, GL_FLOAT, 0, BufferUtils.createFloatBuffer(4).put(new float[]{0, 32, 64, 32}).flip());
+            glDrawArrays(GL_LINES, 0, 2);
+            glBindBuffer(GL_ARRAY_BUFFER, copy);
+            glVertexPointer(2, GL_FLOAT, 0, 0L);
+            glDrawArrays(GL_LINES, 0, 2);
+            glBindBuffer(GL_COPY_WRITE_BUFFER, 0);
+            glBindBuffer(GL_ARRAY_BUFFER, 0);
+            glDeleteBuffers(source);
+            glDeleteBuffers(copy);
+        }
+        glDisableClientState(GL_VERTEX_ARRAY);
+        glUseProgram(0);
+        glDeleteProgram(p);
+        glLineWidth(1);
+        expect(10, 18, 0xffffff);
+        expect(10, 22, 0);
+        expect(10, 50, 0x00ff00);
+        expect(10, 54, 0);
+    }
+
+    static void wideLineGlobals() {
+        int p = program("""
+                varying vec4 color;
+                vec4 tint = gl_Color, unused;
+                float runs = 0.0, parts[2] = float[2](0.25, 0.5);
+                float unsized[] = float[](0.0, 0.0);
+                const float ZERO = 0.0, ONE = 1.0;
+                void main() {
+                    runs += ONE;
+                    parts[0] += 0.25;
+                    unsized[1] += 0.2;
+                    color = vec4(runs * unsized[1], parts[0], tint.b, 1.0);
+                    gl_Position = ftransform();
+                }
+                """, "varying vec4 color; void main(){ gl_FragColor = color; }");
+        glUseProgram(p);
+        glLineWidth(8);
+        glColor3f(0, 0, 1);
+        glBegin(GL_LINES);
+        glVertex2f(0, 16);
+        glVertex2f(64, 16);
+        glEnd();
+        glLineWidth(1);
+        glUseProgram(0);
+        glDeleteProgram(p);
+        expect(10, 13, 0x3380ff);
+        expect(10, 18, 0x3380ff);
+        expect(10, 22, 0);
+    }
+
+    static void instancedLines() {
+        int p = program("attribute vec2 offset; void main(){ gl_Position = gl_ModelViewProjectionMatrix * vec4(gl_Vertex.xy + offset, 0.0, 1.0); }",
+                "void main(){ gl_FragColor = vec4(1.0); }");
+        int offset = glGetAttribLocation(p, "offset");
+        int lines = glGenBuffers(), offsets = glGenBuffers();
+        glBindBuffer(GL_ARRAY_BUFFER, lines);
+        glBufferData(GL_ARRAY_BUFFER, new float[]{8.5f, 0, 8.5f, 64}, GL_STATIC_DRAW);
+        glEnableClientState(GL_VERTEX_ARRAY);
+        glVertexPointer(2, GL_FLOAT, 0, 0L);
+        glBindBuffer(GL_ARRAY_BUFFER, offsets);
+        glBufferData(GL_ARRAY_BUFFER, new float[]{0, 0, 32, 0}, GL_STATIC_DRAW);
+        glEnableVertexAttribArray(offset);
+        glVertexAttribPointer(offset, 2, GL_FLOAT, false, 0, 0L);
+        glVertexAttribDivisor(offset, 1);
+        glUseProgram(p);
+        glLineWidth(8);
+        glDrawArraysInstanced(GL_LINES, 0, 2, 2);
+        glLineWidth(1);
+        glUseProgram(0);
+        glVertexAttribDivisor(offset, 0);
+        glDisableVertexAttribArray(offset);
+        glDisableClientState(GL_VERTEX_ARRAY);
+        glBindBuffer(GL_ARRAY_BUFFER, 0);
+        glDeleteBuffers(lines);
+        glDeleteBuffers(offsets);
+        glDeleteProgram(p);
+        expect(8, 32, 0xffffff);
+        expect(40, 32, 0xffffff);
+        expect(24, 32, 0);
     }
 
     static void points() {

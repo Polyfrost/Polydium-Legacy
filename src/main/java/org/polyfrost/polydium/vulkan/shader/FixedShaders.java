@@ -239,22 +239,25 @@ final class FixedShaders {
         return out.append(GlslTranslator.DEPTH_FIX).toString();
     }
 
+    /** Turns clip0 and clip1 into gl_Position of this quad corner; t is how far along the segment it lies. */
+    static final String EXPAND_LINE = """
+            bool end = gl_VertexIndex == 1 || gl_VertexIndex >= 4;
+            float side = gl_VertexIndex == 2 || gl_VertexIndex == 3 || gl_VertexIndex == 5 ? 1.0 : -1.0;
+            float near0 = clip0.z + clip0.w, near1 = clip1.z + clip1.w;
+            float t0 = near0 < 0.0 && near1 > 0.0 ? near0 / (near0 - near1) : 0.0;
+            float t1 = near1 < 0.0 && near0 > 0.0 ? near0 / (near0 - near1) : 1.0;
+            vec4 from = mix(clip0, clip1, t0), to = mix(clip0, clip1, t1);
+            vec2 direction = (to.xy / to.w - from.xy / from.w) * pd_Raster.xy;
+            float size = length(direction);
+            direction = size > 0.0 ? direction / size : vec2(1.0, 0.0);
+            float t = end ? t1 : t0;
+            gl_Position = end ? to : from;
+            gl_Position.xy += vec2(-direction.y, direction.x) * side * max(pd_Raster.z, 1.0) / pd_Raster.xy * gl_Position.w;
+            """;
+
     /** Expands a segment into a screen-space quad and picks the interpolation factor of this corner for all attributes. */
     private String wideLine(String position) {
-        StringBuilder out = new StringBuilder("vec4 clip0 = pd_Mvp * " + position + "s, clip1 = pd_Mvp * " + position + "e;\n" + """
-                bool end = gl_VertexIndex == 1 || gl_VertexIndex >= 4;
-                float side = gl_VertexIndex == 2 || gl_VertexIndex == 3 || gl_VertexIndex == 5 ? 1.0 : -1.0;
-                float near0 = clip0.z + clip0.w, near1 = clip1.z + clip1.w;
-                float t0 = near0 < 0.0 && near1 > 0.0 ? near0 / (near0 - near1) : 0.0;
-                float t1 = near1 < 0.0 && near0 > 0.0 ? near0 / (near0 - near1) : 1.0;
-                vec4 from = mix(clip0, clip1, t0), to = mix(clip0, clip1, t1);
-                vec2 direction = (to.xy / to.w - from.xy / from.w) * pd_Raster.xy;
-                float size = length(direction);
-                direction = size > 0.0 ? direction / size : vec2(1.0, 0.0);
-                float t = end ? t1 : t0;
-                gl_Position = end ? to : from;
-                gl_Position.xy += vec2(-direction.y, direction.x) * side * max(pd_Raster.z, 1.0) / pd_Raster.xy * gl_Position.w;
-                """);
+        StringBuilder out = new StringBuilder("vec4 clip0 = pd_Mvp * " + position + "s, clip1 = pd_Mvp * " + position + "e;\n" + EXPAND_LINE);
         for (String[] attribute : attributes) {
             out.append(attribute[0]).append(' ').append(attribute[1]).append(" = mix(").append(attribute[1]).append("s, ").append(attribute[1]).append("e, t);\n");
         }

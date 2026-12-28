@@ -96,6 +96,10 @@ public final class PipelineWarmup {
         }
     }
 
+    static boolean recorded(String identity) {
+        return worker != null && BY_PROGRAM.containsKey(identity);
+    }
+
     private static void queue(String recipe, Callable<GlProgram> program) {
         if (TASKS.containsKey(recipe)) return;
         String[] parts = recipe.split(" ");

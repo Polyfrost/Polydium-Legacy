@@ -246,6 +246,7 @@ public final class GlPrograms {
             program.log = info.log.toString();
             install(program);
             PipelineWarmup.linked(program.linked);
+            if (!Vk.wideLines) prepareWide(program.linked, info);
         } catch (GlslException e) {
             program.log = e.getMessage();
         }
@@ -257,6 +258,13 @@ public final class GlPrograms {
             }
             ProgramBuilder.destroy(previous);
         }
+    }
+
+    private static void prepareWide(GlProgram program, LinkedShaders info) {
+        program.wideSource = GlslTranslator.wideLines(info);
+        if (program.wideSource == null || !PipelineWarmup.recorded(ProgramBuilder.identity(program.wideSource))) return;
+        GlProgram wide = ProgramBuilder.wide(program);
+        if (wide != null) PipelineWarmup.linked(wide);
     }
 
     private static void install(Program program) {

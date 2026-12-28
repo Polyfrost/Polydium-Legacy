@@ -10,6 +10,8 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 import org.polyfrost.polydium.vulkan.gl.Attr;
 import org.polyfrost.polydium.vulkan.gl.GlProgram;
 
@@ -33,6 +35,14 @@ public final class GlslTranslator {
                 return a == pd_AlphaRef;
             }
             """;
+    private static final String MAIN = "void main() {\npd_main();\n";
+    /** Vertex input declaration as attributes() writes it: location, type, name, array size. */
+    private static final Pattern INPUT = Pattern.compile("layout\\(location = (\\d+)\\) in (\\w+) (\\w+)((?:\\[\\d+])*);\n");
+    /** What comes before the value of a global variable: qualifiers, type, name, array size. */
+    private static final Pattern GLOBAL = Pattern.compile("(?s).*?(\\w+)\\s*(?:\\[[^\\]]*]\\s*)*");
+    private static final Pattern READ_ONLY = Pattern.compile("\\b(?:const|uniform)\\b");
+    /** Metal has 31 vertex attributes and a wide line needs each one twice. */
+    private static final int MAX_WIDE_ATTRIBUTES = 15;
     static final String DEPTH_FIX = "gl_Position.z = (gl_Position.z + gl_Position.w) * 0.5;\n";
 
     private static final Map<String, String> TEXTURE_FUNCTIONS = new HashMap<>();
@@ -826,7 +836,7 @@ public final class GlslTranslator {
         boolean pointSize = !stage.builtins.contains("gl_PointSize") && last;
         if (pointSize) out.append("layout(constant_id = 2) const float pd_PointSize = 1.0;\n");
         if (clip) out.append("out float gl_ClipDistance[6];\n");
-        out.append("invariant gl_Position;\n").append(stage.body).append("void main() {\npd_main();\n");
+        out.append("invariant gl_Position;\n").append(stage.body).append(MAIN);
         for (String name : new String[]{"pd_FrontColor", "pd_FrontSecondaryColor"}) {
             if (stage.builtins.contains(name)) out.append(name).append(" = clamp(").append(name).append(", 0.0, 1.0);\n");
         }
@@ -834,6 +844,69 @@ public final class GlslTranslator {
         if (pointSize) out.append("gl_PointSize = pd_PointSize;\n");
         if (last) out.append(DEPTH_FIX);
         return out.append("}\n").toString();
+    }
+
+    /**
+     * Shaders that draw a line segment as a screen-space quad: the vertex shader runs for both ends to find the
+     * direction, then for this corner. Null when the vertex shader cannot run that way.
+     */
+    public static LinkedShaders wideLines(LinkedShaders base) {
+        int count = base.attributeSources.size();
+        if (base.geometry != null || count == 0 || count > MAX_WIDE_ATTRIBUTES || base.vertex.contains("gl_VertexIndex") || base.vertex.contains("gl_InstanceIndex")) return null;
+        StringBuilder start = new StringBuilder(), end = new StringBuilder(), corner = new StringBuilder();
+        String vertex = INPUT.matcher(base.vertex).replaceAll(input -> {
+            String type = input.group(2), name = input.group(3), size = input.group(4);
+            String from = "pd_start_" + name, to = "pd_end_" + name;
+            start.append(name).append(" = ").append(from).append(";\n");
+            end.append(name).append(" = ").append(to).append(";\n");
+            if (size.isEmpty() && (type.equals("float") || type.startsWith("vec"))) corner.append(name).append(" = mix(").append(from).append(", ").append(to).append(", pd_t);\n");
+            else corner.append("if (pd_t < 0.5) ").append(name).append(" = ").append(from).append("; else ").append(name).append(" = ").append(to).append(";\n");
+            return "layout(location = " + input.group(1) + ") in " + type + " " + from + size + ";\nlayout(location = " + (Integer.parseInt(input.group(1)) + count) + ") in "
+                    + type + " " + to + size + ";\n" + type + " " + name + size + ";\n";
+        });
+        String globals = initializers(vertex);
+        if (!vertex.contains(FixedBlock.DECLARATION)) vertex = vertex.replace(PUSH_CONSTANTS, PUSH_CONSTANTS + FixedBlock.DECLARATION);
+        vertex = vertex.replace(MAIN, "void pd_run() {\n" + globals + "pd_main();\n}\nfloat pd_expandLine(vec4 clip0, vec4 clip1) {\n" + FixedShaders.EXPAND_LINE + "return t;\n}\nvoid main() {\n"
+                + start + "pd_run();\nvec4 pd_clip0 = gl_Position;\n" + end + "pd_run();\nfloat pd_t = pd_expandLine(pd_clip0, gl_Position);\nvec4 pd_corner = gl_Position;\n"
+                + corner + "pd_run();\ngl_Position = pd_corner;\n");
+        LinkedShaders wide = new LinkedShaders();
+        wide.vertex = vertex;
+        wide.fragment = base.fragment;
+        for (int i = 0; i < 2; i++) {
+            wide.attributeSources.addAll(base.attributeSources);
+            wide.attributeTypes.addAll(base.attributeTypes);
+        }
+        wide.samplers.addAll(base.samplers);
+        wide.texelBuffers.addAll(base.texelBuffers);
+        wide.uniformBlocks.addAll(base.uniformBlocks);
+        wide.storageBlocks.addAll(base.storageBlocks);
+        wide.uniformsSize = base.uniformsSize;
+        wide.usesFixed = true;
+        wide.usesMatrices = base.usesMatrices;
+        return wide;
+    }
+
+    /** Assignments that give globals their initial values again, as every run of main has to start with them. */
+    private static String initializers(String source) {
+        StringBuilder out = new StringBuilder();
+        int depth = 0, declaration = 0, start = 0, equals = -1;
+        for (int i = 0; i < source.length(); i++) {
+            char c = source.charAt(i);
+            if (c == '(' || c == '[' || c == '{') depth++;
+            else if (c == ')' || c == ']' || c == '}') depth--;
+            if (depth != 0) continue;
+            if (c == '=' && equals < 0) equals = i;
+            boolean end = c == ';' || c == '}' && equals < 0 || c == '\n' && source.startsWith("#", start);
+            if (!end && c != ',') continue;
+            Matcher name = equals < 0 ? null : GLOBAL.matcher(source).region(start, equals);
+            if (name != null && name.matches() && !READ_ONLY.matcher(source).region(declaration, equals).find()) {
+                out.append(name.group(1)).append(" = ").append(source, equals + 1, i).append(";\n");
+            }
+            start = i + 1;
+            if (end) declaration = start;
+            equals = -1;
+        }
+        return out.toString();
     }
 
     private String finishGeometry(Stage stage) {
