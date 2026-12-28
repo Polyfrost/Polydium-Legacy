@@ -29,8 +29,8 @@ import pl.tomgirl.pylon.window.MainThread;
 
 /** Pylon window that renders through Vulkan. */
 public final class VulkanSurface implements GpuSurface {
+    private static int width, height;
     private long window;
-    private int width, height;
 
     static void install() {
         DisplaySdl.instance().setSurface(new VulkanSurface());
@@ -53,8 +53,8 @@ public final class VulkanSurface implements GpuSurface {
         });
         Configuration.OPENGL_EXPLICIT_INIT.set(true);
         GL.create(Capabilities.PROVIDER);
-        this.width = width;
-        this.height = height;
+        VulkanSurface.width = width;
+        VulkanSurface.height = height;
         GlFramebuffers.resizeDefault(width, height);
         updateRefreshRate();
         makeCurrent();
@@ -98,6 +98,12 @@ public final class VulkanSurface implements GpuSurface {
         Swapchain.minimized = !display.isVisible();
         Frames.present();
         if (Swapchain.minimized && Platform.get() == Platform.WINDOWS && display.isFullscreen() && display.isExclusiveFullscreen()) Swapchain.release();
+        resize();
+    }
+
+    /** Gives the default framebuffer the size of the display, which Pylon knows only after it created the window. */
+    public static void resize() {
+        DisplaySdl display = DisplaySdl.instance();
         int newWidth = display.getWidth(), newHeight = display.getHeight();
         if (newWidth != width || newHeight != height) {
             width = newWidth;

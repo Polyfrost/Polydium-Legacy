@@ -21,8 +21,11 @@ import org.lwjgl.opengl.GL11;
 import org.lwjgl.system.Platform;
 import org.polyfrost.polydium.early.EarlyVulkan;
 import org.polyfrost.polydium.early.LunarGuard;
+import org.polyfrost.polydium.vulkan.gl.GlState;
+import org.polyfrost.polydium.vulkan.gl.GlTexture;
 import org.polyfrost.polydium.vulkan.vk.Gpus;
 import org.polyfrost.polydium.vulkan.vk.Vk;
+import pl.tomgirl.pylon.window.DisplaySdl;
 
 /** Checks the choice of the graphics API, then opens a real window through Pylon and presents to it with and without vsync and after a resize. */
 public final class WindowTest {
@@ -38,8 +41,11 @@ public final class WindowTest {
         if (!EarlyVulkan.startsOnVulkan()) throw new AssertionError(EarlyVulkan.unavailableReason());
         expect("vulkan", "checked", false);
         VulkanSurface.install();
+        DisplaySdl.instance().setHighPixelDensity(true);
         Display.setDisplayMode(new DisplayMode(640, 360));
         Display.create();
+        VulkanSurface.resize();
+        defaultSize();
         expect("vulkan", "checked", true);
         System.out.println(GL11.glGetString(GL11.GL_RENDERER) + " | " + GL11.glGetString(GL11.GL_VERSION));
         frames(30);
@@ -51,6 +57,7 @@ public final class WindowTest {
         Display.setVSyncEnabled(false);
         Display.setDisplayMode(new DisplayMode(800, 500));
         frames(30);
+        defaultSize();
         Display.destroy();
         if (Vk.validationErrors != 0) throw new AssertionError("validation errors " + Vk.validationErrors);
         System.out.println("window ok");
@@ -324,6 +331,13 @@ public final class WindowTest {
             return Files.readString(game.resolve("polydium").resolve(name)).strip();
         } catch (IOException e) {
             return null;
+        }
+    }
+
+    private static void defaultSize() {
+        GlTexture color = GlState.defaultFramebuffer.color[0];
+        if (color.width != Display.getWidth() || color.height != Display.getHeight()) {
+            throw new AssertionError(color.width + "x" + color.height + " instead of " + Display.getWidth() + "x" + Display.getHeight());
         }
     }
 
