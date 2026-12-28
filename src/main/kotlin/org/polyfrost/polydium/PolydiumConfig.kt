@@ -52,9 +52,6 @@ class PolydiumConfig {
     var entityShadowCache = true
 
     @JvmField
-    var glStateMirror = true
-
-    @JvmField
     var lateInputPolling = true
 
     @JvmField
