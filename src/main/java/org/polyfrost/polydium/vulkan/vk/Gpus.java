@@ -28,6 +28,10 @@ public final class Gpus {
         };
     }
 
+    public static boolean pascal(int vendor, int device) {
+        return vendor == NVIDIA && (device >= 0x15F0 && device <= 0x15FF || device >= 0x1B00 && device <= 0x1D7F);
+    }
+
     /** Whether a GPU of this name is a discrete one that runs the game faster with Vulkan. */
     public static boolean discrete(String name) {
         return DISCRETE.matcher(name.toLowerCase(Locale.ROOT).replaceAll("\\((tm|r)\\)", " ").replaceAll("\\s+", " ").strip()).find();

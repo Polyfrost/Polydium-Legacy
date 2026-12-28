@@ -78,7 +78,7 @@ public final class Memory {
             LongBuffer image = stack.mallocLong(1);
             PointerBuffer memory = stack.mallocPointer(1);
             long bytes = VmaPolicy.imageBytes(texelBits, width, height, layers * depth, levels) / 8;
-            Vk.check(VmaPolicy.create(Vk.vma, bytes, 0, flagsToTry -> Vma.vmaCreateImage(Vk.vma, info, create.flags(flagsToTry), image, memory, null)),
+            Vk.check(VmaPolicy.createImage(Vk.vma, bytes, usage, 0, flagsToTry -> Vma.vmaCreateImage(Vk.vma, info, create.flags(flagsToTry), image, memory, null)),
                     "allocate a " + width + "x" + height + " image");
             handle = image.get(0);
             allocation = memory.get(0);

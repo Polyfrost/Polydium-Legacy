@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- Fixed scrambled textures on Vulkan with NVIDIA Pascal GPUs, such as the GTX 10 series, GT 1030 and MX150 to MX350
+
 ## [1.6.1] - 2026-12-31
 
 ### Changed

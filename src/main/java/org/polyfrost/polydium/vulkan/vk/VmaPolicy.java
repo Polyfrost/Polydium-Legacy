@@ -25,6 +25,13 @@ public final class VmaPolicy {
         return withinBudgetFirst(allocator, flags, budgetFlags -> createDedicatedIfLarge(allocator, bytes, budgetFlags, create));
     }
 
+    public static int createImage(final long allocator, final long bytes, final int usage, final int flags, final IntUnaryOperator create) {
+        if ((usage & (VK10.VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT | VK10.VK_IMAGE_USAGE_DEPTH_STENCIL_ATTACHMENT_BIT)) == 0 || !Vk.pascal) {
+            return create(allocator, bytes, flags, create);
+        }
+        return createDedicated(allocator, flags, dedicatedFlags -> withinBudgetFirst(allocator, dedicatedFlags, create));
+    }
+
     private static int withinBudgetFirst(final long allocator, final int flags, final IntUnaryOperator create) {
         if ((flags & Vma.VMA_ALLOCATION_CREATE_WITHIN_BUDGET_BIT) != 0 || !budgetFirst(allocator)) {
             return create.applyAsInt(flags);
@@ -35,8 +42,14 @@ public final class VmaPolicy {
 
     private static int createDedicatedIfLarge(final long allocator, final long bytes, final int flags, final IntUnaryOperator create) {
         if (bytes < ((flags & Vma.VMA_ALLOCATION_CREATE_HOST_ACCESS_SEQUENTIAL_WRITE_BIT) != 0 ? MAPPED_DEDICATED_MIN_BYTES : DEDICATED_MIN_BYTES)
-                || (flags & (Vma.VMA_ALLOCATION_CREATE_DEDICATED_MEMORY_BIT | Vma.VMA_ALLOCATION_CREATE_HOST_ACCESS_RANDOM_BIT)) != 0
-                || nearAllocationLimit(allocator)) {
+                || (flags & Vma.VMA_ALLOCATION_CREATE_HOST_ACCESS_RANDOM_BIT) != 0) {
+            return create.applyAsInt(flags);
+        }
+        return createDedicated(allocator, flags, create);
+    }
+
+    private static int createDedicated(final long allocator, final int flags, final IntUnaryOperator create) {
+        if ((flags & Vma.VMA_ALLOCATION_CREATE_DEDICATED_MEMORY_BIT) != 0 || nearAllocationLimit(allocator)) {
             return create.applyAsInt(flags);
         }
         int result = create.applyAsInt(flags | Vma.VMA_ALLOCATION_CREATE_DEDICATED_MEMORY_BIT);

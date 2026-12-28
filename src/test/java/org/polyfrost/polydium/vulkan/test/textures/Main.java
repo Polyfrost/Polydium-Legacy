@@ -809,6 +809,49 @@ public final class Main {
         for (int name : textures) delete(name);
     }
 
+    /** Images only get attachment usage once they are attached, with the contents they had. */
+    private static void pascal() {
+        boolean pascal = Vk.pascal;
+        Vk.pascal = true;
+        ByteBuffer data = random(32 * 32 * 4);
+        try {
+            int sampled = texture(T2D);
+            image(0x8058, 32, 32, RGBA, UB, data);
+            int shared = blocks();
+            int uploaded = texture(T2D);
+            GlTextures.glTexParameteri(T2D, 0x813D, 2);
+            image(0x8058, 32, 32, RGBA, UB, data);
+            GlTextures.glGenerateMipmap(T2D);
+            int[] level = pixels(2, 64);
+            equal(shared, blocks(), "sampled textures share memory");
+            int framebuffer = framebuffer();
+            GlFramebuffers.glFramebufferTexture2D(FBO, COLOR0, T2D, uploaded, 0);
+            equal(shared + 1, blocks(), "an attached texture has its own memory");
+            equal(0x8CD5, GlFramebuffers.glCheckFramebufferStatus(FBO), "status after attaching an uploaded texture");
+            same(ints(data, 1024), read(32, 32), 0, "contents after attaching");
+            same(level, pixels(2, 64), 0, "mipmaps after attaching");
+            int empty = texture(T2D);
+            image(0x8058, 32, 32, RGBA, UB, null);
+            GlFramebuffers.glFramebufferTexture2D(FBO, COLOR0, T2D, empty, 0);
+            same(new int[1024], read(32, 32), 0, "an empty texture stays clear");
+            GlFramebuffers.glBindFramebuffer(FBO, 0);
+            memPutInt(OUT, framebuffer);
+            GlFramebuffers.nglDeleteFramebuffers(1, OUT);
+            for (int name : new int[]{sampled, uploaded, empty}) delete(name);
+            noError("pascal");
+        } finally {
+            Vk.pascal = pascal;
+            memFree(data);
+        }
+    }
+
+    private static int blocks() {
+        try (VmaTotalStatistics statistics = VmaTotalStatistics.calloc()) {
+            Vma.vmaCalculateStatistics(Vk.vma, statistics);
+            return statistics.total().statistics().blockCount();
+        }
+    }
+
     private static int allocations() {
         try (VmaTotalStatistics statistics = VmaTotalStatistics.calloc()) {
             Vma.vmaCalculateStatistics(Vk.vma, statistics);
@@ -873,9 +916,9 @@ public final class Main {
         Vk.init(0);
         GlFramebuffers.resizeDefault(64, 48);
         Runnable[] tests = {Main::formats, Main::integerFormats, Main::depthFormats, Main::subImages, Main::targets, Main::mipmaps, Main::compressed, Main::clears, Main::blits,
-                Main::depthBlits, Main::pixelBuffers, Main::reuse, Main::rectangles, Main::queries, Main::maskedOutputs, Main::leaks, Interop::run, Sampling::run, Main::speed};
+                Main::depthBlits, Main::pixelBuffers, Main::reuse, Main::rectangles, Main::queries, Main::maskedOutputs, Main::leaks, Main::pascal, Interop::run, Sampling::run, Main::speed};
         boolean untimed = args.length == 1 && args[0].equals("untimed");
-        String[] names = {"formats", "integer", "depth", "subImages", "targets", "mipmaps", "compressed", "clears", "blits", "depthBlits", "pixelBuffers", "reuse", "rectangles", "queries", "maskedOutputs", "leaks",
+        String[] names = {"formats", "integer", "depth", "subImages", "targets", "mipmaps", "compressed", "clears", "blits", "depthBlits", "pixelBuffers", "reuse", "rectangles", "queries", "maskedOutputs", "leaks", "pascal",
                 "interop", "sampling", "speed"};
         for (int i = 0; i < tests.length; i++) {
             if (untimed ? names[i].equals("speed") : args.length > 0 && !Arrays.asList(args).contains(names[i])) continue;

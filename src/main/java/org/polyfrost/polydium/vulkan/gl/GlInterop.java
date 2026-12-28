@@ -14,6 +14,7 @@ public final class GlInterop {
     public static boolean image(int name, PolydiumVulkan.Image out) {
         GlTexture texture = GlTextures.get(name);
         if (texture == null || texture.image == 0) return false;
+        GlTextures.attached(texture);
         out.image = texture.image;
         out.view = GlTextures.interopView(texture);
         out.format = texture.vkFormat;

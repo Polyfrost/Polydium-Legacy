@@ -75,7 +75,7 @@ public final class Vk {
 
     public static String deviceName = "", vendorName = "", driverInfo = "";
     public static int vendorId;
-    public static boolean moltenVk, integrated, unifiedMemory;
+    public static boolean moltenVk, integrated, unifiedMemory, pascal;
     public static boolean dynamicRendering, extendedDynamicState;
     public static boolean pushDescriptors, wideLines, logicOp, fillModeNonSolid, multiDraw, indirectDraws;
     public static boolean geometryShader, clipDistance, indexUint8, triangleFans, occlusionQueryPrecise, independentBlend, instanceDivisor;
@@ -263,6 +263,7 @@ public final class Vk {
         VkPhysicalDeviceLimits limits = properties.limits();
         deviceName = properties.deviceNameString();
         vendorId = properties.vendorID();
+        pascal = Gpus.pascal(vendorId, properties.deviceID());
         vendorName = switch (vendorId) {
             case 0x10DE -> "NVIDIA Corporation";
             case 0x1002 -> "ATI Technologies Inc.";
