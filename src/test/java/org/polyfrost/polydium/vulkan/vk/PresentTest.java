@@ -317,9 +317,11 @@ public final class PresentTest {
 
         GL11.glClearDepth(0.25);
         GL11.glClear(GL11.GL_COLOR_BUFFER_BIT | GL11.GL_DEPTH_BUFFER_BIT);
-        GL11.glClearDepth(1);
         quad(0, -1, 1, 1, 0, 0);
         check(depthOmitted(), "clearing all of the depth does not attach it");
+        GL11.glClear(GL11.GL_DEPTH_BUFFER_BIT);
+        check(depthOmitted(), "clearing the depth after a draw does not attach it");
+        GL11.glClearDepth(1);
         GL11.glEnable(GL11.GL_DEPTH_TEST);
         Passes.finishWindow();
         GL11.glDisable(GL11.GL_DEPTH_TEST);
@@ -330,6 +332,13 @@ public final class PresentTest {
         check(!depthOmitted(), "the depth test attaches the depth");
         Display.update();
         pixels(0xffff0000, 0xffff0000, "a depth test after a clear");
+
+        for (int i = 0; i < 6; i++) {
+            GL11.glClear(GL11.GL_COLOR_BUFFER_BIT);
+            check(bottomLeft() == 0xffff0000, "a read of a cleared window: " + Integer.toHexString(bottomLeft()));
+            halves(i);
+            surface(i);
+        }
 
         Swapchain.keepWindow = true;
         halves(0);

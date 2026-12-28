@@ -313,7 +313,8 @@ public final class Passes {
         if (outputs == 0 && depthTexture == null && stencilTexture == null) return;
 
         boolean whole = right - left == framebuffer.width && top - bottom == framebuffer.height
-                && !(active && target == framebuffer && targetVersion == framebuffer.version && targetStorage == GlFramebuffers.storageVersion);
+                && !(active && target == framebuffer && targetVersion == framebuffer.version && targetStorage == GlFramebuffers.storageVersion
+                && !(outputs == 0 && framebuffer.depthOmitted));
         for (int i = 0; whole && i < outputCount; i++) {
             if ((outputs >> i & 1) == 0) continue;
             whole = covers(framebuffer, GlFramebuffers.colorAttachment(framebuffer, i), framebuffer.colorLevel[framebuffer.drawBuffers[i]]);

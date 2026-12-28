@@ -94,6 +94,7 @@ public final class GlFramebuffers {
             window.color[0] = color;
             color.layout = VK12.VK_IMAGE_LAYOUT_UNDEFINED;
             Passes.transition(Frames.cmd, color, VK12.VK_IMAGE_LAYOUT_GENERAL);
+            color.lastUsed = Frames.serial;
         }
         undefine(color, PixelFormats.COLOR);
         undefine(window.depth, PixelFormats.DEPTH | PixelFormats.STENCIL);
