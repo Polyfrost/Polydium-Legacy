@@ -310,6 +310,7 @@ public final class GlScenes {
             scene("wideProgramLines", GlScenes::wideProgramLines);
             scene("wideLinesFromCopiedBuffer", GlScenes::wideLinesFromCopiedBuffer);
             scene("instancedLines", GlScenes::instancedLines);
+            scene("wideLineGlobals", GlScenes::wideLineGlobals);
             scene("points", GlScenes::points);
             scene("flat", GlScenes::flat);
             scene("secondaryColor", GlScenes::secondaryColor);
@@ -1125,6 +1126,36 @@ public final class GlScenes {
         expect(10, 22, 0);
         expect(10, 50, 0x00ff00);
         expect(10, 54, 0);
+    }
+
+    static void wideLineGlobals() {
+        int p = program("""
+                varying vec4 color;
+                vec4 tint = gl_Color, unused;
+                float runs = 0.0, parts[2] = float[2](0.25, 0.5);
+                float unsized[] = float[](0.0, 0.0);
+                const float ZERO = 0.0, ONE = 1.0;
+                void main() {
+                    runs += ONE;
+                    parts[0] += 0.25;
+                    unsized[1] += 0.2;
+                    color = vec4(runs * unsized[1], parts[0], tint.b, 1.0);
+                    gl_Position = ftransform();
+                }
+                """, "varying vec4 color; void main(){ gl_FragColor = color; }");
+        glUseProgram(p);
+        glLineWidth(8);
+        glColor3f(0, 0, 1);
+        glBegin(GL_LINES);
+        glVertex2f(0, 16);
+        glVertex2f(64, 16);
+        glEnd();
+        glLineWidth(1);
+        glUseProgram(0);
+        glDeleteProgram(p);
+        expect(10, 13, 0x3380ff);
+        expect(10, 18, 0x3380ff);
+        expect(10, 22, 0);
     }
 
     static void instancedLines() {

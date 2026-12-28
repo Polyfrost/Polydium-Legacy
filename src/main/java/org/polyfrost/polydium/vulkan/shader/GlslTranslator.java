@@ -10,6 +10,7 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import org.polyfrost.polydium.vulkan.gl.Attr;
 import org.polyfrost.polydium.vulkan.gl.GlProgram;
@@ -37,6 +38,9 @@ public final class GlslTranslator {
     private static final String MAIN = "void main() {\npd_main();\n";
     /** Vertex input declaration as attributes() writes it: location, type, name, array size. */
     private static final Pattern INPUT = Pattern.compile("layout\\(location = (\\d+)\\) in (\\w+) (\\w+)((?:\\[\\d+])*);\n");
+    /** What comes before the value of a global variable: qualifiers, type, name, array size. */
+    private static final Pattern GLOBAL = Pattern.compile("(?s).*?(\\w+)\\s*(?:\\[[^\\]]*]\\s*)*");
+    private static final Pattern READ_ONLY = Pattern.compile("\\b(?:const|uniform)\\b");
     /** Metal has 31 vertex attributes and a wide line needs each one twice. */
     private static final int MAX_WIDE_ATTRIBUTES = 15;
     static final String DEPTH_FIX = "gl_Position.z = (gl_Position.z + gl_Position.w) * 0.5;\n";
@@ -860,10 +864,11 @@ public final class GlslTranslator {
             return "layout(location = " + input.group(1) + ") in " + type + " " + from + size + ";\nlayout(location = " + (Integer.parseInt(input.group(1)) + count) + ") in "
                     + type + " " + to + size + ";\n" + type + " " + name + size + ";\n";
         });
+        String globals = initializers(vertex);
         if (!vertex.contains(FixedBlock.DECLARATION)) vertex = vertex.replace(PUSH_CONSTANTS, PUSH_CONSTANTS + FixedBlock.DECLARATION);
-        vertex = vertex.replace(MAIN, "float pd_expandLine(vec4 clip0, vec4 clip1) {\n" + FixedShaders.EXPAND_LINE + "return t;\n}\nvoid main() {\n"
-                + start + "pd_main();\nvec4 pd_clip0 = gl_Position;\n" + end + "pd_main();\nfloat pd_t = pd_expandLine(pd_clip0, gl_Position);\nvec4 pd_corner = gl_Position;\n"
-                + corner + "pd_main();\ngl_Position = pd_corner;\n");
+        vertex = vertex.replace(MAIN, "void pd_run() {\n" + globals + "pd_main();\n}\nfloat pd_expandLine(vec4 clip0, vec4 clip1) {\n" + FixedShaders.EXPAND_LINE + "return t;\n}\nvoid main() {\n"
+                + start + "pd_run();\nvec4 pd_clip0 = gl_Position;\n" + end + "pd_run();\nfloat pd_t = pd_expandLine(pd_clip0, gl_Position);\nvec4 pd_corner = gl_Position;\n"
+                + corner + "pd_run();\ngl_Position = pd_corner;\n");
         LinkedShaders wide = new LinkedShaders();
         wide.vertex = vertex;
         wide.fragment = base.fragment;
@@ -879,6 +884,29 @@ public final class GlslTranslator {
         wide.usesFixed = true;
         wide.usesMatrices = base.usesMatrices;
         return wide;
+    }
+
+    /** Assignments that give globals their initial values again, as every run of main has to start with them. */
+    private static String initializers(String source) {
+        StringBuilder out = new StringBuilder();
+        int depth = 0, declaration = 0, start = 0, equals = -1;
+        for (int i = 0; i < source.length(); i++) {
+            char c = source.charAt(i);
+            if (c == '(' || c == '[' || c == '{') depth++;
+            else if (c == ')' || c == ']' || c == '}') depth--;
+            if (depth != 0) continue;
+            if (c == '=' && equals < 0) equals = i;
+            boolean end = c == ';' || c == '}' && equals < 0 || c == '\n' && source.startsWith("#", start);
+            if (!end && c != ',') continue;
+            Matcher name = equals < 0 ? null : GLOBAL.matcher(source).region(start, equals);
+            if (name != null && name.matches() && !READ_ONLY.matcher(source).region(declaration, equals).find()) {
+                out.append(name.group(1)).append(" = ").append(source, equals + 1, i).append(";\n");
+            }
+            start = i + 1;
+            if (end) declaration = start;
+            equals = -1;
+        }
+        return out.toString();
     }
 
     private String finishGeometry(Stage stage) {
