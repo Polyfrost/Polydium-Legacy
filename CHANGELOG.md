@@ -27,6 +27,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The End sky is drawn in one go when no shader pack is on, and the vignette is skipped while it is invisible
 - SoundFix waits 5 seconds before it tries a broken audio device again, instead of retrying every tick
 - Less work for each mob name check
+- Vulkan no longer sends every single frame to the display where that is slow, which held back the FPS on some computers. It still sends more frames than the display can show
 
 ### Removed
 
