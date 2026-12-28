@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- Fixed block outlines and other lines always being 1 pixel wide on macOS with Vulkan while a shader pack is on
+
 ## [1.5.0] - 2026-12-28
 
 ### Added

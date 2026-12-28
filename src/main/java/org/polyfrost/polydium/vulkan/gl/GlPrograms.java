@@ -242,6 +242,7 @@ public final class GlPrograms {
             }
             LinkedShaders info = GlslTranslator.link(shaders, program.attributeBindings, program.outputBindings, program.outputIndices);
             program.linked = ProgramBuilder.build(name, info);
+            program.linked.wideSource = info;
             program.info = info;
             program.log = info.log.toString();
             install(program);
