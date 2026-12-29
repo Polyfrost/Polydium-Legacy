@@ -33,10 +33,6 @@ public final class Swapchain {
     public static boolean earlyAcquire = true;
     /** Set by the window: nothing is presented while it is minimised. */
     public static boolean minimized;
-    /** Set by the main loop: the next frame comes right away, so this one may be left out when presents are slow. */
-    public static boolean anotherFrameFollows;
-    /** Set by the window: of its display in Hz, or 0. */
-    public static int refreshRate;
 
     private static long swapchain;
     private static int format;
@@ -68,7 +64,7 @@ public final class Swapchain {
             return;
         }
         int image = -1;
-        if (visible && !leaveOut()) {
+        if (visible) {
             MacPresenter.hide();
             image = nextImage(source);
         }
@@ -85,21 +81,13 @@ public final class Swapchain {
         Frames.submit(takeSemaphore(), presentSemaphores[image]);
     }
 
-    private static boolean leaveOut() {
-        if (!anotherFrameFollows || !uncapped || swapchain == 0 || createdVsync != vsync) return false;
-        PresentThread.drain();
-        return !stale && !PresentPace.due(System.nanoTime());
-    }
-
     /** Presents the image of the frame that was just submitted, on the thread that submitted it. */
     static void queuePresent() {
         try (MemoryStack stack = MemoryStack.stackPush()) {
             VkPresentInfoKHR info = VkPresentInfoKHR.calloc(stack).sType$Default().pWaitSemaphores(stack.longs(presentSemaphores[presenting]))
                     .swapchainCount(1).pSwapchains(stack.longs(swapchain)).pImageIndices(stack.ints(presenting));
             VulkanHooks.beforePresent(Vk.queue, info, stack);
-            long start = System.nanoTime();
             int result = KHRSwapchain.vkQueuePresentKHR(Vk.queue, info);
-            PresentPace.presented(start, System.nanoTime(), refreshRate);
             VulkanHooks.afterPresent(Vk.queue, info, result, stack);
             if (result == KHRSwapchain.VK_ERROR_OUT_OF_DATE_KHR || result == KHRSwapchain.VK_SUBOPTIMAL_KHR) stale = true;
             else Vk.check(result, "present");
@@ -247,7 +235,6 @@ public final class Swapchain {
         }
         createdVsync = vsync;
         stale = false;
-        PresentPace.reset();
     }
 
     private static long semaphore(MemoryStack stack) {

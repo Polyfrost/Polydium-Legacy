@@ -34,7 +34,6 @@ public final class PresentTest {
     public static void main(String[] args) throws Exception {
         addHooks();
         framePath();
-        presentPace();
         presentThread();
         Path directory = Files.createTempDirectory("polydium");
         for (String name : new String[]{"gameDir", "configDir"}) set(name, directory);
@@ -69,38 +68,6 @@ public final class PresentTest {
             now += 300_000;
             FramePath.frameSubmitted(now);
         }
-    }
-
-    /** Counts the presents of a second of frames. */
-    private static int presents(long frameNanos, long presentNanos, int refreshRate) {
-        PresentPace.reset();
-        int count = 0;
-        for (long time = 1; time < 1_000_000_000; time += frameNanos) {
-            if (!PresentPace.due(time)) continue;
-            PresentPace.presented(time, time + presentNanos, refreshRate);
-            count++;
-        }
-        return count;
-    }
-
-    private static void presentPace() {
-        check(presents(800_000, 30_000, 144) == 1250, "quick presents show every frame");
-        int slow = presents(800_000, 1_300_000, 200);
-        check(slow > 200 && slow < 320, "slow presents leave frames out: " + slow);
-        check(presents(800_000, 1_300_000, 360) >= 360, "the display gets a new frame every refresh");
-        check(presents(800_000, 20_000_000, 0) >= 60, "a display of an unknown rate gets enough frames");
-        check(presents(5_000_000, 1_300_000, 200) == 200, "slow frames are all shown");
-        PresentPace.reset();
-        int count = 0;
-        for (long time = 1; time < 1_000_000_000; time += 800_000) {
-            if (!PresentPace.due(time)) continue;
-            PresentPace.presented(time, time + (count++ % 5 < 2 ? 1_300_000 : 200_000), 200);
-        }
-        check(count > 200 && count < 320, "quick presents in between do not bring all frames back: " + count);
-        PresentPace.reset();
-        PresentPace.presented(0, 30_000, 144);
-        PresentPace.presented(1_000_000, 5_000_000, 144);
-        check(PresentPace.due(5_000_000), "one slow present leaves nothing out");
     }
 
     /** Lets FramePath see one window of frames on the render thread, after which it tries the present thread. */
@@ -226,8 +193,6 @@ public final class PresentTest {
         images(uncapped ? 4 : 3);
         if (uncapped) presentThreadFrames();
 
-        if (uncapped) leftOutFrames();
-
         FramePath.reset();
         frames(3);
         change("vsync change", early, () -> Display.setVSyncEnabled(true));
@@ -306,33 +271,6 @@ public final class PresentTest {
         FramePath.reset();
         frames(140);
         check(HOOKS.worker > 60, "the present thread gets its turn without help");
-    }
-
-    private static void leftOutFrames() throws Exception {
-        Swapchain.anotherFrameFollows = true;
-        for (boolean worker : new boolean[]{false, true}) {
-            if (worker) pickWorker();
-            else FramePath.reset();
-            frames(2);
-            int before = HOOKS.inline + HOOKS.worker;
-            long soon = System.nanoTime() + 60_000_000_000L;
-            PresentPace.presented(soon, soon, 0);
-            frames(10);
-            check(HOOKS.inline + HOOKS.worker == before, "frames that are not due are left out");
-            Swapchain.anotherFrameFollows = false;
-            frames(1);
-            check(HOOKS.inline + HOOKS.worker == before + 1, "a frame that stays up is presented");
-            Swapchain.anotherFrameFollows = true;
-            PresentPace.reset();
-            frames(1);
-            check(HOOKS.inline + HOOKS.worker == before + 2, "a frame that is due is presented");
-        }
-        change("resize while frames are left out", 0, () -> {
-            long soon = System.nanoTime() + 60_000_000_000L;
-            PresentPace.presented(soon, soon, 0);
-            Swapchain.resized();
-        });
-        Swapchain.anotherFrameFollows = false;
     }
 
     private static boolean uncapped() {
