@@ -7,8 +7,10 @@ import static org.lwjgl.opengl.GL11.GL_AMBIENT;
 import static org.lwjgl.opengl.GL11.GL_AMBIENT_AND_DIFFUSE;
 import static org.lwjgl.opengl.GL11.GL_BACK;
 import static org.lwjgl.opengl.GL11.GL_BLEND;
+import static org.lwjgl.opengl.GL11.GL_CLEAR;
 import static org.lwjgl.opengl.GL11.GL_COLOR_ARRAY;
 import static org.lwjgl.opengl.GL11.GL_COLOR_BUFFER_BIT;
+import static org.lwjgl.opengl.GL11.GL_COLOR_LOGIC_OP;
 import static org.lwjgl.opengl.GL11.GL_COLOR_MATERIAL;
 import static org.lwjgl.opengl.GL11.GL_COMPILE;
 import static org.lwjgl.opengl.GL11.GL_CULL_FACE;
@@ -121,6 +123,7 @@ import static org.lwjgl.opengl.GL11.glLightModelfv;
 import static org.lwjgl.opengl.GL11.glLightfv;
 import static org.lwjgl.opengl.GL11.glLineWidth;
 import static org.lwjgl.opengl.GL11.glLoadIdentity;
+import static org.lwjgl.opengl.GL11.glLogicOp;
 import static org.lwjgl.opengl.GL11.glMap1f;
 import static org.lwjgl.opengl.GL11.glMapGrid1f;
 import static org.lwjgl.opengl.GL11.glMatrixMode;
@@ -278,6 +281,7 @@ public final class GlScenes {
             scene("subimage", GlScenes::subimage);
             scene("alphaTest", GlScenes::alphaTest);
             scene("blend", GlScenes::blend);
+            scene("logicOp", GlScenes::logicOp);
             scene("list", GlScenes::list);
             scene("clientArray", GlScenes::clientArray);
             scene("vbo", GlScenes::vbo);
@@ -467,6 +471,28 @@ public final class GlScenes {
         glColor4f(0, 1, 0, 1);
         quad(32, 0, 64, 64);
         expect(50, 10, 0xffff00);
+    }
+
+    static void logicOp() {
+        int source = 0xff00ff, destination = 0x336699;
+        glEnable(GL_BLEND);
+        glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
+        for (int op = 0; op < 16; op++) {
+            glColor3ub((byte) 0x33, (byte) 0x66, (byte) 0x99);
+            quad(0, 0, 64, 64);
+            glEnable(GL_COLOR_LOGIC_OP);
+            glLogicOp(GL_CLEAR + op);
+            glColor3ub((byte) 0xff, (byte) 0, (byte) 0xff);
+            quad(0, 0, 32, 64);
+            glDisable(GL_COLOR_LOGIC_OP);
+            int expected = 0;
+            if ((op & 1) != 0) expected |= source & destination;
+            if ((op & 2) != 0) expected |= source & ~destination;
+            if ((op & 4) != 0) expected |= ~source & destination;
+            if ((op & 8) != 0) expected |= ~source & ~destination;
+            expect(10, 10, expected & 0xffffff);
+            expect(50, 10, destination);
+        }
     }
 
     static void list() {

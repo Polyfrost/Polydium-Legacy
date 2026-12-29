@@ -20,6 +20,7 @@ import org.lwjgl.opengl.GL31C;
 import org.lwjgl.opengl.GL32C;
 import org.lwjgl.opengl.GL43C;
 import org.lwjgl.opengl.NVFogDistance;
+import org.polyfrost.polydium.vulkan.vk.Vk;
 
 /** Render state setters: enables, blending, depth, stencil, raster, fog, lighting, texture environment and generation. */
 public final class GlFixed {
@@ -186,7 +187,7 @@ public final class GlFixed {
             case GL11C.GL_COLOR_LOGIC_OP -> {
                 if (GlState.colorLogicOp != on) {
                     GlState.colorLogicOp = on;
-                    GlState.dirty |= Dirty.PIPELINE;
+                    GlState.dirty |= Vk.logicOp ? Dirty.PIPELINE : Dirty.PROGRAM | Dirty.PIPELINE;
                 }
             }
             case GL11C.GL_TEXTURE_1D -> texture(GlState.T_1D, on);
@@ -586,7 +587,7 @@ public final class GlFixed {
             return;
         }
         GlState.logicOp = op;
-        GlState.dirty |= Dirty.PIPELINE;
+        GlState.dirty |= Vk.logicOp ? Dirty.PIPELINE : Dirty.PROGRAM | Dirty.PIPELINE;
     }
 
     public static void glViewport(int x, int y, int width, int height) {

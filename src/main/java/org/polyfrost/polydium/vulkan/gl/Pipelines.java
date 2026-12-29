@@ -160,6 +160,10 @@ final class Pipelines {
         if (GlState.polygonMode != GL11C.GL_FILL && Vk.fillModeNonSolid) state |= (long) (GlState.polygonMode == GL11C.GL_LINE ? 1 : 2) << 7;
         if (GlState.colorLogicOp && Vk.logicOp) {
             state |= 1L << 9 | (long) (GlState.logicOp & 15) << 10;
+        } else if (GlState.blendsLogicOp()) {
+            state |= 1L << 14
+                    | (long) factor(GL11C.GL_ONE_MINUS_DST_COLOR) << 15 | (long) factor(GL33C.GL_SRC1_COLOR) << 20
+                    | (long) factor(GL11C.GL_ONE_MINUS_DST_ALPHA) << 25 | (long) factor(GL33C.GL_SRC1_ALPHA) << 30;
         } else if (GlState.blend) {
             state |= 1L << 14
                     | (long) factor(GlState.blendSrcRgb) << 15 | (long) factor(GlState.blendDstRgb) << 20

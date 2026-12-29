@@ -89,7 +89,7 @@ final class FixedShaders {
     private long bits;
 
     private final boolean colorArray, normalArray, lighting, specular, normalize, flat, twoSide, localViewer, points, pointSmooth;
-    private final int lights, positional, spot, colorMaterial, fog, fogDistance, clipPlanes;
+    private final int lights, positional, spot, colorMaterial, fog, fogDistance, clipPlanes, logicOp;
     final boolean wideLines;
     private final List<Unit> units = new ArrayList<>();
     private final LinkedShaders result = new LinkedShaders();
@@ -116,6 +116,7 @@ final class FixedShaders {
         points = read(1) != 0;
         pointSmooth = read(1) != 0;
         wideLines = read(1) != 0;
+        logicOp = read(5);
         for (int i = 0; i < key.units.length; i++) if (key.units[i] != 0) units.add(new Unit(i, key.units[i]));
     }
 
@@ -155,7 +156,7 @@ final class FixedShaders {
             result.samplers.add(new LinkedShaders.Resource("pd_texture" + unit.index, target, unit.index));
         }
         result.fragment = "#version 450\n" + GlslTranslator.PUSH_CONSTANTS + (usesFixed(fragment) ? FixedBlock.DECLARATION : "") + samplers + varyingsIn
-                + "layout(location = 0) out vec4 pd_FragColor;\n" + GlslTranslator.ALPHA_TEST + "void main() {\n" + fragment + "}\n";
+                + "layout(location = 0) out vec4 pd_FragColor;\n" + (logicOp != 0 ? "layout(location = 0, index = 1) out vec4 pd_DestinationFactor;\n" : "") + GlslTranslator.ALPHA_TEST + "void main() {\n" + fragment + "}\n";
         return result;
     }
 
@@ -347,7 +348,16 @@ final class FixedShaders {
             String factor = fog == FOG_LINEAR ? "vFog" : fog == FOG_EXP ? "exp(-pd_FogState.density * vFog)" : "exp(-pd_FogState.density * pd_FogState.density * vFog * vFog)";
             out.append("color.rgb = mix(pd_FogState.color.rgb, color.rgb, clamp(").append(factor).append(", 0.0, 1.0));\n");
         }
-        return out.append("if (pd_AlphaFunc != 0x0207 && pd_alphaFails(color.a)) discard;\npd_FragColor = color;\n").toString();
+        out.append("if (pd_AlphaFunc != 0x0207 && pd_alphaFails(color.a)) discard;\n");
+        return out.append(logicOp != 0 ? logicOp() : "pd_FragColor = color;\n").toString();
+    }
+
+    private String logicOp() {
+        return "color = clamp(color, 0.0, 1.0);\npd_FragColor = " + logicOp(3, 1) + ";\npd_DestinationFactor = " + logicOp(2, 0) + ";\n";
+    }
+
+    private String logicOp(int clear, int set) {
+        return "mix(vec4(" + (logicOp >> clear & 1) + ".0), vec4(" + (logicOp >> set & 1) + ".0), color)";
     }
 
     private void environment(StringBuilder out, Unit unit) {
