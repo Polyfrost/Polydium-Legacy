@@ -4,6 +4,7 @@ import com.llamalad7.mixinextras.injector.v2.WrapWithCondition;
 import com.mojang.blaze3d.platform.GlStateManager;
 import org.polyfrost.polydium.PolydiumConfig;
 import org.polyfrost.polydium.client.SentState;
+import org.polyfrost.polydium.client.ShaderPacks;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 
@@ -14,6 +15,6 @@ public abstract class GlStateManagerMixin {
     private static boolean polydium$viewportOnChange(int x, int y, int width, int height) {
         // Tracked while the option is off too, so turning it on mid-frame starts from the right viewport.
         boolean changed = SentState.viewportChanged(x, y, width, height);
-        return changed || !PolydiumConfig.INSTANCE.onlySendChanges;
+        return changed || !PolydiumConfig.INSTANCE.onlySendChanges || ShaderPacks.active();
     }
 }

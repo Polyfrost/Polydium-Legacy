@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- Fixed flickering when Only Send Changes is on with a shader pack
+
 ## [1.6.0] - 2026-12-30
 
 ### Added
