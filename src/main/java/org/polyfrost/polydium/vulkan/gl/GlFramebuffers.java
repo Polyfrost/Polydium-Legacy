@@ -19,11 +19,7 @@ import org.polyfrost.polydium.vulkan.vk.Vk;
 
 /** Framebuffer and renderbuffer objects, clears, blits and pixel reads. */
 public final class GlFramebuffers {
-    /**
-     * VkFormats of the attachments: one per draw buffer (0 = unused), depth and stencil (0 = none). {@code blendsLogicOp}
-     * is set when the device lacks logic ops and the only colour target is a blendable unsigned-normalized format, where
-     * blending can stand in for them.
-     */
+    /** VkFormats of the attachments: one per draw buffer (0 = unused), depth and stencil (0 = none). */
     public record Formats(int[] color, int depth, int stencil, boolean blendsLogicOp) {
     }
 
