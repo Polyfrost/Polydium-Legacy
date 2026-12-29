@@ -143,7 +143,7 @@ public final class GlState {
     }
 
     public static boolean blendsLogicOp() {
-        return colorLogicOp && program == null && !Vk.logicOp && Vk.dualSourceBlend;
+        return colorLogicOp && program == null && !Vk.logicOp && Vk.dualSourceBlend && GlFramebuffers.logicOpTarget();
     }
 
     /** Called when recording moves to a new command buffer, which starts with no bound state. */

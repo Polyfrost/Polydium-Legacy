@@ -13,6 +13,7 @@ import static org.lwjgl.opengl.GL11.GL_COLOR_BUFFER_BIT;
 import static org.lwjgl.opengl.GL11.GL_COLOR_LOGIC_OP;
 import static org.lwjgl.opengl.GL11.GL_COLOR_MATERIAL;
 import static org.lwjgl.opengl.GL11.GL_COMPILE;
+import static org.lwjgl.opengl.GL11.GL_COPY;
 import static org.lwjgl.opengl.GL11.GL_CULL_FACE;
 import static org.lwjgl.opengl.GL11.GL_DEPTH_BUFFER_BIT;
 import static org.lwjgl.opengl.GL11.GL_DEPTH_COMPONENT;
@@ -46,6 +47,7 @@ import static org.lwjgl.opengl.GL11.GL_NEAREST;
 import static org.lwjgl.opengl.GL11.GL_NEVER;
 import static org.lwjgl.opengl.GL11.GL_ONE;
 import static org.lwjgl.opengl.GL11.GL_ONE_MINUS_SRC_ALPHA;
+import static org.lwjgl.opengl.GL11.GL_OR_REVERSE;
 import static org.lwjgl.opengl.GL11.GL_POINTS;
 import static org.lwjgl.opengl.GL11.GL_POSITION;
 import static org.lwjgl.opengl.GL11.GL_PROJECTION;
@@ -197,6 +199,7 @@ import static org.lwjgl.opengl.GL20.glCreateShader;
 import static org.lwjgl.opengl.GL20.glDeleteProgram;
 import static org.lwjgl.opengl.GL20.glDeleteShader;
 import static org.lwjgl.opengl.GL20.glDisableVertexAttribArray;
+import static org.lwjgl.opengl.GL20.glDrawBuffers;
 import static org.lwjgl.opengl.GL20.glEnableVertexAttribArray;
 import static org.lwjgl.opengl.GL20.glGetAttribLocation;
 import static org.lwjgl.opengl.GL20.glGetProgramInfoLog;
@@ -211,6 +214,7 @@ import static org.lwjgl.opengl.GL20.glUniform3fv;
 import static org.lwjgl.opengl.GL20.glUseProgram;
 import static org.lwjgl.opengl.GL20.glVertexAttribPointer;
 import static org.lwjgl.opengl.GL30.GL_COLOR_ATTACHMENT0;
+import static org.lwjgl.opengl.GL30.GL_COLOR_ATTACHMENT1;
 import static org.lwjgl.opengl.GL30.GL_DEPTH24_STENCIL8;
 import static org.lwjgl.opengl.GL30.GL_DEPTH_ATTACHMENT;
 import static org.lwjgl.opengl.GL30.GL_DEPTH_STENCIL_ATTACHMENT;
@@ -218,6 +222,7 @@ import static org.lwjgl.opengl.GL30.GL_FRAMEBUFFER;
 import static org.lwjgl.opengl.GL30.GL_FRAMEBUFFER_COMPLETE;
 import static org.lwjgl.opengl.GL30.GL_READ_FRAMEBUFFER;
 import static org.lwjgl.opengl.GL30.GL_RENDERBUFFER;
+import static org.lwjgl.opengl.GL30.GL_RGBA16F;
 import static org.lwjgl.opengl.GL30.GL_STENCIL_ATTACHMENT;
 import static org.lwjgl.opengl.GL30.glBindFramebuffer;
 import static org.lwjgl.opengl.GL30.glBindRenderbuffer;
@@ -366,6 +371,16 @@ public final class GlScenes {
         }
     }
 
+    static void expectAlpha(int x, int y, int alpha) {
+        checks++;
+        PIXEL.clear();
+        glReadPixels(x, H - 1 - y, 1, 1, GL_RGBA, GL_UNSIGNED_BYTE, PIXEL);
+        if (Math.abs((PIXEL.get(3) & 255) - alpha) > 2) {
+            failures++;
+            System.out.printf("%s: (%d,%d) has alpha %02x, expected %02x%n", current, x, y, PIXEL.get(3) & 255, alpha);
+        }
+    }
+
     static void quad(float x0, float y0, float x1, float y1) {
         glBegin(GL_QUADS);
         glTexCoord2f(0, 1);
@@ -474,17 +489,18 @@ public final class GlScenes {
     }
 
     static void logicOp() {
+        if (!Vk.logicOp && !Vk.dualSourceBlend) return;
         int source = 0xff00ff, destination = 0x336699;
         glEnable(GL_BLEND);
         glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
+        glEnable(GL_COLOR_LOGIC_OP);
         for (int op = 0; op < 16; op++) {
+            glLogicOp(GL_COPY);
             glColor3ub((byte) 0x33, (byte) 0x66, (byte) 0x99);
             quad(0, 0, 64, 64);
-            glEnable(GL_COLOR_LOGIC_OP);
             glLogicOp(GL_CLEAR + op);
-            glColor3ub((byte) 0xff, (byte) 0, (byte) 0xff);
+            glColor4ub((byte) 0xff, (byte) 0, (byte) 0xff, (byte) 0x80);
             quad(0, 0, 32, 64);
-            glDisable(GL_COLOR_LOGIC_OP);
             int expected = 0;
             if ((op & 1) != 0) expected |= source & destination;
             if ((op & 2) != 0) expected |= source & ~destination;
@@ -493,6 +509,47 @@ public final class GlScenes {
             expect(10, 10, expected & 0xffffff);
             expect(50, 10, destination);
         }
+        glLogicOp(GL_COPY);
+        glColor4ub((byte) 0x33, (byte) 0x66, (byte) 0x99, (byte) 0x66);
+        quad(0, 0, 64, 64);
+        glLogicOp(GL_OR_REVERSE);
+        glColor4ub((byte) 0, (byte) 0, (byte) 0, (byte) 0);
+        quad(0, 0, 32, 64);
+        glColor4ub((byte) 0, (byte) 0, (byte) 0, (byte) 0xff);
+        quad(32, 0, 64, 64);
+        expectAlpha(10, 10, 0x99);
+        expectAlpha(50, 10, 0xff);
+        int unorm = glGenFramebuffers(), half = glGenFramebuffers();
+        int[] storage = {glGenRenderbuffers(), glGenRenderbuffers(), glGenRenderbuffers()};
+        int[] formats = {GL_RGBA8, GL_RGBA16F, GL_RGBA8};
+        for (int i = 0; i < 3; i++) {
+            glBindRenderbuffer(GL_RENDERBUFFER, storage[i]);
+            glRenderbufferStorage(GL_RENDERBUFFER, formats[i], W, H);
+            glBindFramebuffer(GL_FRAMEBUFFER, i == 1 ? half : unorm);
+            glFramebufferRenderbuffer(GL_FRAMEBUFFER, i == 2 ? GL_COLOR_ATTACHMENT1 : GL_COLOR_ATTACHMENT0, GL_RENDERBUFFER, storage[i]);
+        }
+        glClearColor(1, 1, 1, 1);
+        glClear(GL_COLOR_BUFFER_BIT);
+        glLogicOp(GL_CLEAR);
+        glColor4ub((byte) 0, (byte) 0, (byte) 0xff, (byte) 0x80);
+        quad(0, 0, 32, 64);
+        glBindFramebuffer(GL_FRAMEBUFFER, half);
+        quad(0, 0, 64, 64);
+        glBindFramebuffer(GL_FRAMEBUFFER, unorm);
+        quad(32, 0, 64, 64);
+        expect(10, 10, 0);
+        expect(50, 10, 0);
+        glBindFramebuffer(GL_FRAMEBUFFER, half);
+        expect(10, 10, 0x0000ff);
+        glBindFramebuffer(GL_FRAMEBUFFER, unorm);
+        glDrawBuffers(new int[] {GL_COLOR_ATTACHMENT0, GL_COLOR_ATTACHMENT1});
+        quad(0, 0, 64, 64);
+        expect(10, 10, Vk.logicOp ? 0 : 0x0000ff);
+        glBindFramebuffer(GL_FRAMEBUFFER, 0);
+        glDeleteFramebuffers(unorm);
+        glDeleteFramebuffers(half);
+        for (int r : storage) glDeleteRenderbuffers(r);
+        glDisable(GL_COLOR_LOGIC_OP);
     }
 
     static void list() {

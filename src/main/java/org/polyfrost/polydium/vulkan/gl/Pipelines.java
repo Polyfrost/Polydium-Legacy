@@ -158,12 +158,14 @@ final class Pipelines {
         long state = topology == POINTS && GlState.program != null ? (long) Math.clamp(Math.round(GlState.pointSize), 1, 255) << 41 : 0;
         state |= GlState.colorMask | (long) (GlState.alphaTest ? GlState.alphaFunc & 7 : 7) << 4;
         if (GlState.polygonMode != GL11C.GL_FILL && Vk.fillModeNonSolid) state |= (long) (GlState.polygonMode == GL11C.GL_LINE ? 1 : 2) << 7;
-        if (GlState.colorLogicOp && Vk.logicOp) {
-            state |= 1L << 9 | (long) (GlState.logicOp & 15) << 10;
-        } else if (GlState.blendsLogicOp()) {
-            state |= 1L << 14
-                    | (long) factor(GL11C.GL_ONE_MINUS_DST_COLOR) << 15 | (long) factor(GL33C.GL_SRC1_COLOR) << 20
-                    | (long) factor(GL11C.GL_ONE_MINUS_DST_ALPHA) << 25 | (long) factor(GL33C.GL_SRC1_ALPHA) << 30;
+        if (GlState.colorLogicOp) {
+            if (Vk.logicOp) {
+                state |= 1L << 9 | (long) (GlState.logicOp & 15) << 10;
+            } else if (GlState.blendsLogicOp()) {
+                state |= 1L << 14
+                        | (long) factor(GL11C.GL_ONE_MINUS_DST_COLOR) << 15 | (long) factor(GL33C.GL_SRC1_COLOR) << 20
+                        | (long) factor(GL11C.GL_ONE_MINUS_DST_ALPHA) << 25 | (long) factor(GL33C.GL_SRC1_ALPHA) << 30;
+            }
         } else if (GlState.blend) {
             state |= 1L << 14
                     | (long) factor(GlState.blendSrcRgb) << 15 | (long) factor(GlState.blendDstRgb) << 20
@@ -175,7 +177,9 @@ final class Pipelines {
 
     /** Whether this device can have such a {@link #packState} result. */
     static boolean supported(long state) {
-        return ((state >> 7 & 3) == 0 || Vk.fillModeNonSolid) && ((state >> 9 & 1) == 0 || Vk.logicOp);
+        boolean source1 = false;
+        for (int shift = 15; shift < 35; shift += 5) source1 |= (state >> shift & 31) >= factor(GL33C.GL_SRC1_COLOR);
+        return ((state >> 7 & 3) == 0 || Vk.fillModeNonSolid) && ((state >> 9 & 1) == 0 || Vk.logicOp) && (!source1 || Vk.dualSourceBlend);
     }
 
     /**
@@ -397,7 +401,7 @@ final class Pipelines {
         return info;
     }
 
-    private static boolean blendable(int format) {
+    static boolean blendable(int format) {
         try (MemoryStack stack = MemoryStack.stackPush()) {
             VkFormatProperties properties = VkFormatProperties.malloc(stack);
             VK12.vkGetPhysicalDeviceFormatProperties(Vk.physicalDevice, format, properties);

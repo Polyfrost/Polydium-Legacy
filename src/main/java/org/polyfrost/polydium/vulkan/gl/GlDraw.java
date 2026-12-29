@@ -383,6 +383,7 @@ public final class GlDraw {
         int mask = vertices.enabled;
         int wanted = topology == Pipelines.POINTS ? 1 : wide ? 2 : 0;
         int dirty = GlState.dirty;
+        if ((dirty & Dirty.FRAMEBUFFER) != 0 && GlState.colorLogicOp && !Vk.logicOp) dirty |= Dirty.PROGRAM;
         if (vertices != vertexArray || vertices.layoutVersion != layoutVersion) {
             vertexArray = vertices;
             layoutVersion = vertices.layoutVersion;

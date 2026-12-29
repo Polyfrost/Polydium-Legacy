@@ -11,6 +11,7 @@ import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Arrays;
 import org.lwjgl.opengl.GL11C;
+import org.lwjgl.opengl.GL12C;
 import org.lwjgl.opengl.GL13C;
 import org.lwjgl.opengl.GL21C;
 import org.lwjgl.opengl.GL30C;
@@ -110,6 +111,14 @@ public final class GlFramebuffers {
         shrink(framebuffer, stencil, framebuffer.depthLevel);
         if (framebuffer.width == Integer.MAX_VALUE) framebuffer.width = framebuffer.height = 1;
         framebuffer.formatId = intern(Arrays.copyOf(formats, count), depth == null ? 0 : depth.vkFormat, stencil == null ? 0 : stencil.vkFormat);
+    }
+
+    static boolean logicOpTarget() {
+        update(GlState.drawFramebuffer);
+        int[] color = FORMATS.get(GlState.drawFramebuffer.formatId).color;
+        if (color.length != 1) return false;
+        int type = PixelFormats.storageType(color[0]);
+        return (type == GL11C.GL_UNSIGNED_BYTE || type == GL11C.GL_UNSIGNED_SHORT || type == GL12C.GL_UNSIGNED_INT_2_10_10_10_REV) && Pipelines.blendable(color[0]);
     }
 
     private static void shrink(GlFramebuffer framebuffer, GlTexture texture, int level) {
