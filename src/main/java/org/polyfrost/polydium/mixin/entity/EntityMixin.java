@@ -45,6 +45,9 @@ public abstract class EntityMixin {
     private int polydium$known, polydium$values;
 
     @Unique
+    private boolean polydium$changed;
+
+    @Unique
     private boolean polydium$cacheable() {
         return this.world != null && this.world.isClient && !((Object) this instanceof LocalPlayer);
     }
@@ -56,9 +59,10 @@ public abstract class EntityMixin {
         }
         AABB box = this.getBoundingBox();
         long stamp = BlockStamps.stamp(this.world, box);
-        if (box.minX != this.polydium$minX || box.minY != this.polydium$minY || box.minZ != this.polydium$minZ
+        this.polydium$changed = box.minX != this.polydium$minX || box.minY != this.polydium$minY || box.minZ != this.polydium$minZ
                 || box.maxX != this.polydium$maxX || box.maxY != this.polydium$maxY || box.maxZ != this.polydium$maxZ
-                || stamp != this.polydium$stamp || BlockStamps.epoch != this.polydium$epoch) {
+                || stamp != this.polydium$stamp || BlockStamps.epoch != this.polydium$epoch;
+        if (this.polydium$changed) {
             this.polydium$minX = box.minX;
             this.polydium$minY = box.minY;
             this.polydium$minZ = box.minZ;
@@ -140,7 +144,8 @@ public abstract class EntityMixin {
             return;
         }
         original.call();
-        if (this.polydium$cacheable() && this.polydium$touchesOnlyAir()) {
+        // the check costs as much as the call it saves, so it has to wait until the entity rests
+        if (this.polydium$cacheable() && !this.polydium$changed && this.polydium$touchesOnlyAir()) {
             this.polydium$known |= NO_CONTACT;
         }
     }

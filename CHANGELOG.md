@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- Less work per tick for particles and mobs that are moving
+
+### Fixed
+
+- Fixed a memory leak on Vulkan each time shaders were loaded again, for example after changing resource packs
+
 ## [1.5.1] - 2026-12-29
 
 ### Changed
