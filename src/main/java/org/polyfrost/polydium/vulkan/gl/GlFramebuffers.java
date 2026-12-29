@@ -19,8 +19,12 @@ import org.polyfrost.polydium.vulkan.vk.Vk;
 
 /** Framebuffer and renderbuffer objects, clears, blits and pixel reads. */
 public final class GlFramebuffers {
-    /** VkFormats of the attachments: one per draw buffer (0 = unused), depth and stencil (0 = none). */
-    public record Formats(int[] color, int depth, int stencil) {
+    /**
+     * VkFormats of the attachments: one per draw buffer (0 = unused), depth and stencil (0 = none). {@code blendsLogicOp}
+     * is set when the device lacks logic ops and the only colour target is a blendable unsigned-normalized format, where
+     * blending can stand in for them.
+     */
+    public record Formats(int[] color, int depth, int stencil, boolean blendsLogicOp) {
     }
 
     private static final ArrayList<Formats> FORMATS = new ArrayList<>();
@@ -115,10 +119,7 @@ public final class GlFramebuffers {
 
     static boolean logicOpTarget() {
         update(GlState.drawFramebuffer);
-        int[] color = FORMATS.get(GlState.drawFramebuffer.formatId).color;
-        if (color.length != 1) return false;
-        int type = PixelFormats.storageType(color[0]);
-        return (type == GL11C.GL_UNSIGNED_BYTE || type == GL11C.GL_UNSIGNED_SHORT || type == GL12C.GL_UNSIGNED_INT_2_10_10_10_REV) && Pipelines.blendable(color[0]);
+        return FORMATS.get(GlState.drawFramebuffer.formatId).blendsLogicOp;
     }
 
     private static void shrink(GlFramebuffer framebuffer, GlTexture texture, int level) {
@@ -132,7 +133,9 @@ public final class GlFramebuffers {
             Formats known = FORMATS.get(i);
             if (known.depth == depth && known.stencil == stencil && Arrays.equals(known.color, color)) return i;
         }
-        FORMATS.add(new Formats(color, depth, stencil));
+        int type = color.length == 1 && !Vk.logicOp ? PixelFormats.storageType(color[0]) : GL11C.GL_FLOAT;
+        boolean unsigned = type == GL11C.GL_UNSIGNED_BYTE || type == GL11C.GL_UNSIGNED_SHORT || type == GL12C.GL_UNSIGNED_INT_2_10_10_10_REV;
+        FORMATS.add(new Formats(color, depth, stencil, unsigned && Pipelines.blendable(color[0])));
         return FORMATS.size() - 1;
     }
 

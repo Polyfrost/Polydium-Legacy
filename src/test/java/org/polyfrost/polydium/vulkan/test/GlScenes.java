@@ -542,7 +542,7 @@ public final class GlScenes {
         glBindFramebuffer(GL_FRAMEBUFFER, half);
         expect(10, 10, 0x0000ff);
         glBindFramebuffer(GL_FRAMEBUFFER, unorm);
-        glDrawBuffers(new int[] {GL_COLOR_ATTACHMENT0, GL_COLOR_ATTACHMENT1});
+        glDrawBuffers(new int[]{GL_COLOR_ATTACHMENT0, GL_COLOR_ATTACHMENT1});
         quad(0, 0, 64, 64);
         expect(10, 10, Vk.logicOp ? 0 : 0x0000ff);
         glBindFramebuffer(GL_FRAMEBUFFER, 0);

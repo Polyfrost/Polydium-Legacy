@@ -177,9 +177,7 @@ final class Pipelines {
 
     /** Whether this device can have such a {@link #packState} result. */
     static boolean supported(long state) {
-        boolean source1 = false;
-        for (int shift = 15; shift < 35; shift += 5) source1 |= (state >> shift & 31) >= factor(GL33C.GL_SRC1_COLOR);
-        return ((state >> 7 & 3) == 0 || Vk.fillModeNonSolid) && ((state >> 9 & 1) == 0 || Vk.logicOp) && (!source1 || Vk.dualSourceBlend);
+        return ((state >> 7 & 3) == 0 || Vk.fillModeNonSolid) && ((state >> 9 & 1) == 0 || Vk.logicOp);
     }
 
     /**
