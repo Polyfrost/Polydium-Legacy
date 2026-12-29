@@ -898,13 +898,15 @@ public final class FixedTests {
 
     /** The game links its shaders again for every resource reload and world, with other programs in use between them. */
     public static void programs() {
+        int vertex = shader(GL20C.GL_VERTEX_SHADER, "#version 120\nvoid main() { gl_Position = ftransform(); }");
+        int fragment = shader(GL20C.GL_FRAGMENT_SHADER, "#version 120\nvoid main() { gl_FragColor = vec4(0.0, 1.0, 0.0, 1.0); }");
         GlFixed.glDisable(GL11.GL_BLEND);
         quad(32, 0, 16);
         int before = pipelines();
         for (int round = 1; round <= 20; round++) {
             int program = GlPrograms.glCreateProgram();
-            GlPrograms.glAttachShader(program, shader(GL20C.GL_VERTEX_SHADER, "#version 120\nvoid main() { gl_Position = ftransform(); }"));
-            GlPrograms.glAttachShader(program, shader(GL20C.GL_FRAGMENT_SHADER, "#version 120\nvoid main() { gl_FragColor = vec4(0.0, 1.0, 0.0, 1.0); }"));
+            GlPrograms.glAttachShader(program, vertex);
+            GlPrograms.glAttachShader(program, fragment);
             GlPrograms.glLinkProgram(program);
             GlPrograms.nglGetProgramiv(program, GL20C.GL_LINK_STATUS, OUT);
             check(memGetInt(OUT) == 1, "link");
@@ -925,6 +927,8 @@ public final class FixedTests {
             expect(36, 4, 0xFFFF0000, "fixed function after the program");
             Frames.present();
         }
+        GlPrograms.glDeleteShader(vertex);
+        GlPrograms.glDeleteShader(fragment);
         noError("programs");
         System.out.println("programs ok");
     }
