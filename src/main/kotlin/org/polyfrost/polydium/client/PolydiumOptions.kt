@@ -147,7 +147,7 @@ object PolydiumOptions : ClientModInitializer, OptionStorage<PolydiumConfig> {
                     "loop",
                     toggle("skip_yield", "No Pause Between Frames", "Doesn't give other programs a turn on the CPU after every frame.", PolydiumConfig::skipYield),
                     toggle("share_clock", "Read the Clock Once", "Reads the clock once at the start of each frame and shares it with the frame timer, unfocused pause check, enchantment glint and health bar. The F3 frame graph and unfocused pause check become less exact.", PolydiumConfig::shareClock),
-                    toggle("only_send_changes", "Only Send Changes", "Texture filtering and the viewport size are only sent to the driver when they change. Can cause glitches with mods that change them directly.", PolydiumConfig::onlySendChanges),
+                    toggle("only_send_changes", "Only Send Changes", "Texture filtering and the viewport size are only sent to the driver when they change. The viewport size is always sent while a shader pack is on. Can cause glitches with mods that change them directly.", PolydiumConfig::onlySendChanges),
                 ),
             ),
         )
