@@ -278,6 +278,19 @@ public final class Frames {
     public static void present() {
         if (Vk.surface == 0) submit();
         else Swapchain.present();
+        long now = pace();
+        FramePath.frameSubmitted(now);
+        Swapchain.acquireEarly();
+    }
+
+    /** End of a frame that is not shown: as {@link #present}, but the window keeps its image. */
+    public static void endHidden() {
+        submit();
+        pace();
+    }
+
+    /** Waits until fewer than {@link #inFlight} frames are left. Returns the time after that. */
+    private static long pace() {
         FRAME_SERIALS[frameIndex] = serial - 1;
         frameIndex = (frameIndex + 1) % inFlight;
         long start = System.nanoTime();
@@ -285,8 +298,7 @@ public final class Frames {
         long now = System.nanoTime();
         FramePath.recordGpuWait(now - start);
         reclaim();
-        FramePath.frameSubmitted(now);
-        Swapchain.acquireEarly();
+        return now;
     }
 
     static void destroy() {

@@ -95,6 +95,86 @@ class PolydiumConfig {
     var windowCheckRate = WINDOW_CHECK_RATE_MAX
 
     @JvmField
+    var lightingRate = LIGHTING_RATE_MAX
+
+    @JvmField
+    var debugRate = DEBUG_RATE_MAX
+
+    @JvmField
+    var tabListRate = 4
+
+    @JvmField
+    var sidebarRate = SIDEBAR_RATE_MAX
+
+    @JvmField
+    var displayDecoupler = false
+
+    // 0 follows the refresh rate of the display.
+    @JvmField
+    var shownFps = 0
+
+    // 0 polls on every frame.
+    @JvmField
+    var inputPollRate = 500
+
+    @JvmField
+    var worldOnShownFrames = false
+
+    @JvmField
+    var guiOnShownFrames = false
+
+    @JvmField
+    var oneConfigOnShownFrames = false
+
+    @JvmField
+    var toastOnShownFrames = false
+
+    @JvmField
+    var postProcessOnShownFrames = false
+
+    @JvmField
+    var blitOnShownFrames = false
+
+    @JvmField
+    var argentumOnShownFrames = false
+
+    @JvmField
+    var pickOnShownFrames = false
+
+    @JvmField
+    var inWallOnShownFrames = false
+
+    @JvmField
+    var soundOnShownFrames = false
+
+    @JvmField
+    var skipYield = false
+
+    @JvmField
+    var shareClock = false
+
+    @JvmField
+    var onlySendChanges = false
+
+    @JvmField
+    var fpsCounter = false
+
+    @JvmField
+    var renderSky = true
+
+    @JvmField
+    var renderClouds = true
+
+    @JvmField
+    var renderWeather = true
+
+    @JvmField
+    var renderParticles = true
+
+    @JvmField
+    var renderNameTags = true
+
+    @JvmField
     var renderEntities = true
 
     // In blocks. The max value means no limit, like vanilla.
@@ -150,6 +230,10 @@ class PolydiumConfig {
         const val WINDOW_CHECK_RATE_MAX = 60
         const val ENTITY_DISTANCE_MIN = 8
         const val ENTITY_DISTANCE_MAX = 128
+        const val LIGHTING_RATE_MAX = 240
+        const val DEBUG_RATE_MAX = 60
+        const val TAB_LIST_RATE_MAX = 60
+        const val SIDEBAR_RATE_MAX = 60
 
         private val LOGGER = LogManager.getLogger("Polydium")
         private val GSON = GsonBuilder().setPrettyPrinting().create()
