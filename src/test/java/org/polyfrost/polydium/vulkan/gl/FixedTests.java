@@ -25,6 +25,7 @@ import java.util.Map;
 import java.util.Random;
 import java.util.Set;
 import java.util.TreeMap;
+import java.util.stream.LongStream;
 import org.joml.Matrix3d;
 import org.joml.Matrix4d;
 import org.lwjgl.opengl.GL11;
@@ -36,6 +37,7 @@ import org.lwjgl.opengl.GL15C;
 import org.lwjgl.opengl.GL20;
 import org.lwjgl.opengl.GL20C;
 import org.lwjgl.opengl.GL30C;
+import org.lwjgl.system.MemoryStack;
 import org.polyfrost.polydium.vulkan.shader.FixedFunction;
 import org.polyfrost.polydium.vulkan.vk.Frames;
 import org.polyfrost.polydium.vulkan.vk.Memory;
@@ -883,5 +885,51 @@ public final class FixedTests {
         noError("draws");
         Frames.present();
         System.out.println("draws ok");
+    }
+
+    private static int shader(int type, String source) {
+        int shader = GlPrograms.glCreateShader(type);
+        try (MemoryStack stack = MemoryStack.stackPush()) {
+            GlPrograms.nglShaderSource(shader, 1, stack.pointers(stack.UTF8(source)).address(), 0);
+        }
+        GlPrograms.glCompileShader(shader);
+        return shader;
+    }
+
+    /** The game links its shaders again for every resource reload and world, with other programs in use between them. */
+    public static void programs() {
+        GlFixed.glDisable(GL11.GL_BLEND);
+        quad(32, 0, 16);
+        int before = pipelines();
+        for (int round = 1; round <= 20; round++) {
+            int program = GlPrograms.glCreateProgram();
+            GlPrograms.glAttachShader(program, shader(GL20C.GL_VERTEX_SHADER, "#version 120\nvoid main() { gl_Position = ftransform(); }"));
+            GlPrograms.glAttachShader(program, shader(GL20C.GL_FRAGMENT_SHADER, "#version 120\nvoid main() { gl_FragColor = vec4(0.0, 1.0, 0.0, 1.0); }"));
+            GlPrograms.glLinkProgram(program);
+            GlPrograms.nglGetProgramiv(program, GL20C.GL_LINK_STATUS, OUT);
+            check(memGetInt(OUT) == 1, "link");
+            GlFramebuffers.glClear(GL11.GL_COLOR_BUFFER_BIT);
+            GlPrograms.glUseProgram(program);
+            quad(0, 0, 16);
+            GlFixed.glEnable(GL11.GL_BLEND);
+            quad(16, 0, 16);
+            GlFixed.glDisable(GL11.GL_BLEND);
+            check(pipelines() == before + 2, "the program has " + (pipelines() - before) + " pipelines");
+            GlPrograms.glUseProgram(0);
+            GlCurrent.glColor4f(1, 0, 0, 1);
+            quad(32, 0, 16);
+            GlPrograms.glDeleteProgram(program);
+            check(pipelines() == before, "pipelines left after round " + round + ": " + (pipelines() - before));
+            expect(4, 4, 0xFF00FF00, "program");
+            expect(20, 4, 0xFF00FF00, "blended program");
+            expect(36, 4, 0xFFFF0000, "fixed function after the program");
+            Frames.present();
+        }
+        noError("programs");
+        System.out.println("programs ok");
+    }
+
+    private static int pipelines() {
+        return (int) LongStream.of(FixedTests.<long[]>hidden(Pipelines.class, "values", null)).filter(value -> value != 0).count();
     }
 }

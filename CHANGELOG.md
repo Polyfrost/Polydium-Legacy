@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- Fixed a memory leak on Vulkan each time shaders were loaded again, for example after changing resource packs
+
 ## [1.5.0] - 2026-12-28
 
 ### Added
