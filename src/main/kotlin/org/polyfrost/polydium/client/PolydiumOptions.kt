@@ -24,7 +24,7 @@ object PolydiumOptions : ClientModInitializer, OptionStorage<PolydiumConfig> {
     private const val NEEDS_DECOUPLER = "Needs the Display Decoupler."
 
     override fun onInitializeClient() {
-        OptionGUIConstructionEvent.BUS.addListener { event -> 
+        OptionGUIConstructionEvent.BUS.addListener { event ->
             event.addPage(page())
             event.addPage(framesPage())
         }
