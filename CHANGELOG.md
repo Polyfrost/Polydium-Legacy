@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.6.0] - 2026-12-30
+
 ### Added
 
 - New options from awruff's FPS mod, all off by default. They are in the video settings:
