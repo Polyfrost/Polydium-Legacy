@@ -43,7 +43,7 @@ public final class GlSync {
     }
 
     public static int nglClientWaitSync(long sync, int flags, long timeout) {
-        if (sync < Frames.serial && Frames.completed() >= sync) return GL32C.GL_ALREADY_SIGNALED;
+        if (Frames.isCompleted(sync)) return GL32C.GL_ALREADY_SIGNALED;
         if (timeout == 0) {
             polled(sync);
             return GL32C.GL_TIMEOUT_EXPIRED;
@@ -58,7 +58,7 @@ public final class GlSync {
         if (name == GL32C.GL_SYNC_STATUS) polled(sync);
         int value = switch (name) {
             case GL32C.GL_OBJECT_TYPE -> GL32C.GL_SYNC_FENCE;
-            case GL32C.GL_SYNC_STATUS -> sync < Frames.serial && Frames.completed() >= sync ? GL32C.GL_SIGNALED : GL32C.GL_UNSIGNALED;
+            case GL32C.GL_SYNC_STATUS -> Frames.isCompleted(sync) ? GL32C.GL_SIGNALED : GL32C.GL_UNSIGNALED;
             case GL32C.GL_SYNC_CONDITION -> GL32C.GL_SYNC_GPU_COMMANDS_COMPLETE;
             default -> 0;
         };

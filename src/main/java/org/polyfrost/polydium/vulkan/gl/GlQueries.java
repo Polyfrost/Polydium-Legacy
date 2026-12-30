@@ -185,7 +185,7 @@ public final class GlQueries {
         if (query.ready) return true;
         if (query == occlusion || query == elapsed) return false;
         if (wait) Frames.finish(query.serial);
-        else if (Frames.completed() < query.serial) {
+        else if (!Frames.isCompleted(query.serial)) {
             // GL promises that polling in a loop ends, so a repeated poll submits the query. One poll per frame costs nothing.
             if (query.polled && query.serial == Frames.serial) Frames.submit();
             query.polled = true;

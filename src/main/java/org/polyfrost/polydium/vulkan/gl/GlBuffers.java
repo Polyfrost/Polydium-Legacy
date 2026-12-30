@@ -129,8 +129,8 @@ public final class GlBuffers {
             Memory.destroyBuffer(buffer.vkBuffer, buffer.allocation);
         } else {
             Storage storage = new Storage(buffer.vkBuffer, buffer.allocation, buffer.mapped, size);
-            if (busy(buffer)) Frames.defer(() -> recycle(storage));
-            else recycle(storage);
+            if (Frames.isKnownCompleted(lastUse(buffer))) recycle(storage);
+            else Frames.defer(() -> recycle(storage));
         }
         buffer.vkBuffer = buffer.allocation = buffer.mapped = buffer.capacity = 0;
         moved(buffer);
@@ -144,8 +144,11 @@ public final class GlBuffers {
 
     /** Whether commands that are not known to be finished touch the storage. */
     private static boolean busy(GlBuffer buffer) {
-        long last = Math.max(buffer.lastUsed, buffer.uploadSerial);
-        return last >= Frames.serial || last > Frames.completed();
+        return !Frames.isCompleted(lastUse(buffer));
+    }
+
+    private static long lastUse(GlBuffer buffer) {
+        return Math.max(buffer.lastUsed, buffer.uploadSerial);
     }
 
     /** Replaces the storage: the GL way to avoid a stall. */
@@ -154,7 +157,9 @@ public final class GlBuffers {
         boolean host = Vk.unifiedMemory || usage != GL15C.GL_STATIC_DRAW || size <= 4096;
         boolean fits = buffer.allocation != 0 && buffer.capacity >= size && buffer.capacity <= Math.max(size * 4, 1 << MIN_CLASS)
                 && buffer.mapped != 0 == host && !buffer.hostCached;
-        if (!fits || busy(buffer)) {
+        // Pooled storage is cheaper to replace than a poll per upload, other storage is worth asking for.
+        boolean pooled = host && size <= 1L << MAX_CLASS;
+        if (!fits || (pooled ? !Frames.isKnownCompleted(lastUse(buffer)) : busy(buffer))) {
             release(buffer);
             attach(buffer, size, host, false);
         } else if (buffer.size != size) {
