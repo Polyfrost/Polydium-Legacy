@@ -26,6 +26,7 @@ import java.util.stream.Stream;
 import org.lwjgl.system.Platform;
 import org.lwjgl.vulkan.VK12;
 import org.polyfrost.polydium.vulkan.shader.FixedFunction;
+import org.polyfrost.polydium.vulkan.vk.Frames;
 import org.polyfrost.polydium.vulkan.vk.Vk;
 
 /**
@@ -163,10 +164,17 @@ public final class PipelineWarmup {
         return null;
     }
 
-    /** Runs the action once no queued pipeline can need the objects it frees. */
-    public static void afterQueued(Runnable action) {
-        if (worker == null) action.run();
-        else worker.execute(action);
+    /** Destroys the pipelines of a program and runs {@code free}, once no submitted commands or queued pipelines can need its objects. */
+    public static void destroy(GlProgram program, Runnable free) {
+        long[] pipelines = Pipelines.remove(program);
+        Runnable action = () -> {
+            for (long pipeline : pipelines) VK12.vkDestroyPipeline(Vk.device, pipeline, null);
+            free.run();
+        };
+        Frames.defer(() -> {
+            if (worker == null) action.run();
+            else worker.execute(action);
+        });
     }
 
     /** Stops compiling and saves. Call before the device or the window goes away. */

@@ -306,6 +306,15 @@ public final class PresentTest {
             surface(i);
         }
 
+        long shown = newest();
+        for (int i = 0; i < 9; i++) {
+            halves(i);
+            Frames.endHidden();
+            check(newest() == shown, "a hidden frame is not shown");
+        }
+        halves(1);
+        surface(1);
+
         Swapchain.keepWindow = true;
         halves(0);
         surface(0);

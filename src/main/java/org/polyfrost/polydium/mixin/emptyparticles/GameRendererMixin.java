@@ -7,6 +7,7 @@ import net.minecraft.client.particle.ParticleEngine;
 import net.minecraft.client.particle.Particle;
 import net.minecraft.client.renderer.GameRenderer;
 import net.minecraft.world.entity.Entity;
+import org.polyfrost.polydium.PolydiumConfig;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.Unique;
@@ -27,6 +28,7 @@ public abstract class GameRendererMixin {
     @Inject(method = "render(IFJ)V", at = @At(value = "INVOKE_STRING", target = "Lnet/minecraft/util/profiler/Profiler;swap(Ljava/lang/String;)V", args = "ldc=destroyProgress"))
     private void polydium$findParticles(CallbackInfo ci) {
         this.polydium$hasParticles = false;
+        if (!PolydiumConfig.INSTANCE.renderParticles) return;
         for (List<Particle>[] layer : this.minecraft.particleEngine.particles) {
             for (List<Particle> particles : layer) {
                 if (!particles.isEmpty()) {

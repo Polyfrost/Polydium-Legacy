@@ -4,6 +4,7 @@ import com.llamalad7.mixinextras.injector.v2.WrapWithCondition;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import net.minecraft.client.gui.Gui;
+import net.minecraft.client.particle.ParticleEngine;
 import net.minecraft.client.renderer.GameRenderer;
 import com.mojang.blaze3d.vertex.BufferBuilder;
 import net.minecraft.client.render.vertex.Tesselator;
@@ -12,6 +13,7 @@ import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.phys.HitResult;
 import org.polyfrost.polydium.PolydiumConfig;
+import org.polyfrost.polydium.client.ShownFrames;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.injection.At;
@@ -24,6 +26,7 @@ public abstract class GameRendererMixin {
 
     @WrapOperation(method = "render(FJ)V", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/gui/Gui;render(F)V"))
     private void polydium$hideHud(Gui gui, float tickDelta, Operation<Void> original) {
+        if (ShownFrames.skips(PolydiumConfig.INSTANCE.guiOnShownFrames)) return;
         if (PolydiumConfig.INSTANCE.renderHud) {
             original.call(gui, tickDelta);
         } else {
@@ -50,5 +53,28 @@ public abstract class GameRendererMixin {
     @WrapWithCondition(method = "render(IFJ)V", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/renderer/LevelRenderer;renderWorldBorder(Lnet/minecraft/world/entity/Entity;F)V"))
     private boolean polydium$hideWorldBorder(LevelRenderer renderer, Entity camera, float tickDelta) {
         return PolydiumConfig.INSTANCE.renderWorldBorder;
+    }
+
+    @WrapWithCondition(method = "render(IFJ)V", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/renderer/LevelRenderer;renderSky(FI)V"))
+    private boolean polydium$hideSky(LevelRenderer renderer, float tickDelta, int anaglyphRenderPass) {
+        return PolydiumConfig.INSTANCE.renderSky;
+    }
+
+    @WrapWithCondition(method = "render(IFJ)V", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/renderer/GameRenderer;renderClouds(Lnet/minecraft/client/renderer/LevelRenderer;FI)V"), require = 2)
+    private boolean polydium$hideClouds(GameRenderer renderer, LevelRenderer levelRenderer, float tickDelta, int anaglyphRenderPass) {
+        return PolydiumConfig.INSTANCE.renderClouds;
+    }
+
+    @WrapWithCondition(method = "render(IFJ)V", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/renderer/GameRenderer;renderSnowAndRain(F)V"))
+    private boolean polydium$hideWeather(GameRenderer renderer, float tickDelta) {
+        return PolydiumConfig.INSTANCE.renderWeather;
+    }
+
+    @WrapWithCondition(method = "render(IFJ)V", at = {
+            @At(value = "INVOKE", target = "Lnet/minecraft/client/particle/ParticleEngine;renderLit(Lnet/minecraft/world/entity/Entity;F)V"),
+            @At(value = "INVOKE", target = "Lnet/minecraft/client/particle/ParticleEngine;render(Lnet/minecraft/world/entity/Entity;F)V")
+    }, require = 2)
+    private boolean polydium$hideParticles(ParticleEngine particleEngine, Entity camera, float tickDelta) {
+        return PolydiumConfig.INSTANCE.renderParticles;
     }
 }

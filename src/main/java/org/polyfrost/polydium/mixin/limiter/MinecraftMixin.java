@@ -16,6 +16,7 @@ public abstract class MinecraftMixin {
 
     @WrapWithCondition(method = "runGame", at = @At(value = "INVOKE", target = "Lorg/lwjgl/opengl/Display;sync(I)V", remap = false))
     private boolean polydium$preciseSync(int fps) {
+        if (PolydiumConfig.INSTANCE.displayDecoupler) return false;
         // The game polls input before this wait, so without a second poll the next frame uses input as old as the wait.
         if (PreciseFrameLimiter.limit(fps) && PolydiumConfig.INSTANCE.lateInputPolling) {
             Display.processMessages();

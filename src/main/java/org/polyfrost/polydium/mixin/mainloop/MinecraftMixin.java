@@ -10,6 +10,8 @@ import net.minecraft.client.sounds.SoundManager;
 import net.minecraft.client.twitch.TwitchStream;
 import net.minecraft.world.entity.player.Player;
 import org.jspecify.annotations.Nullable;
+import org.polyfrost.polydium.PolydiumConfig;
+import org.polyfrost.polydium.client.ShownFrames;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
@@ -39,6 +41,8 @@ public abstract class MinecraftMixin {
     // Every update queues two commands and interrupts the sound thread.
     @WrapWithCondition(method = "runGame", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/sounds/SoundManager;updateListener(Lnet/minecraft/world/entity/player/Player;F)V"))
     private boolean polydium$limitListenerUpdates(SoundManager soundManager, @Nullable Player player, float tickDelta) {
+        // A skipped frame must not use up the interval.
+        if (ShownFrames.skips(PolydiumConfig.INSTANCE.soundOnShownFrames)) return false;
         long now = System.nanoTime();
         if (now - this.polydium$lastListenerUpdate < LISTENER_INTERVAL_NANOS) return false;
         this.polydium$lastListenerUpdate = now;
@@ -49,6 +53,8 @@ public abstract class MinecraftMixin {
     @SuppressWarnings("ReferenceEquality")
     @WrapOperation(method = "runGame", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/player/LocalPlayer;isInWall()Z"))
     private boolean polydium$inWallOncePerTick(LocalPlayer player, Operation<Boolean> original) {
+        // A skipped check must not be cached for the next shown frame.
+        if (ShownFrames.skips(PolydiumConfig.INSTANCE.inWallOnShownFrames)) return false;
         if (player != this.polydium$wallPlayer || player.tickCount != this.polydium$wallTick
                 || player.x != this.polydium$wallX || player.y != this.polydium$wallY || player.z != this.polydium$wallZ) {
             this.polydium$inWall = original.call(player);
