@@ -3,10 +3,13 @@ package org.polyfrost.polydium.client
 import net.minecraft.client.Minecraft
 import org.lwjgl.opengl.Display
 import org.polyfrost.polydium.PolydiumConfig
+import org.polyfrost.polydium.vulkan.bridge.VulkanLauncher
+import org.polyfrost.polydium.vulkan.vk.Swapchain
 
 // Ported from awruff's FPS mod with permission
 object ShownFrames {
     private const val MIN_FPS = 5
+    private const val FRAMES_PER_REFRESH = 4
 
     private val shownLimit = RateLimit()
     private val pollLimit = RateLimit()
@@ -26,7 +29,7 @@ object ShownFrames {
     fun startFrame() {
         nanos = System.nanoTime()
         millis = Minecraft.getTime()
-        shown = !PolydiumConfig.INSTANCE.displayDecoupler || shownLimit.due(shownFps(), Int.MAX_VALUE)
+        shown = !PolydiumConfig.INSTANCE.displayDecoupler || shownLimit.due(sentFps(), Int.MAX_VALUE)
     }
 
     @JvmStatic
@@ -40,8 +43,15 @@ object ShownFrames {
 
     fun shownFps(): Int {
         val fps = PolydiumConfig.INSTANCE.shownFps
-        return if (fps <= 0) refreshRate() else fps.coerceIn(MIN_FPS, refreshRate())
+        return if (fps <= 0) maxShownFps() else fps.coerceIn(MIN_FPS, maxShownFps())
     }
+
+    private fun sentFps(): Int = if (waitsForDisplay()) shownFps().coerceAtMost(refreshRate()) else shownFps()
+
+    private fun waitsForDisplay(): Boolean =
+        Minecraft.getInstance().options.vsync || VulkanLauncher.active() && Swapchain.capped()
+
+    fun maxShownFps(): Int = refreshRate() * FRAMES_PER_REFRESH
 
     // Some displays report 0 or 1.
     fun refreshRate(): Int {

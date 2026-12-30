@@ -290,6 +290,10 @@ public final class Swapchain {
         stale = true;
     }
 
+    public static boolean capped() {
+        return swapchain != 0 && createdVsync == vsync && !uncapped;
+    }
+
     /** Waits until no other thread uses the queue. */
     static void drain() {
         PresentThread.drain();

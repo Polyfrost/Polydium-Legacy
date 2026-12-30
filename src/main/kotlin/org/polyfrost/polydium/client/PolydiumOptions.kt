@@ -118,8 +118,14 @@ object PolydiumOptions : ClientModInitializer, OptionStorage<PolydiumConfig> {
             .setBinding({ config, value -> config.framesInFlight = value }, { config -> config.framesInFlight.coerceIn(2, 4) })
             .build()
 
+    private fun shownLabel(fps: Int): String = when (fps) {
+        ShownFrames.maxShownFps() -> "Default ($fps/s)"
+        ShownFrames.refreshRate() -> "Display ($fps/s)"
+        else -> "$fps/s"
+    }
+
     private fun framesPage(): OptionPage {
-        val hz = ShownFrames.refreshRate()
+        val maxShown = ShownFrames.maxShownFps()
         return OptionPage(
             OptionIdentifier.create("polydium", "frames"),
             TextComponent.literal("Frame Pacing"),
@@ -127,7 +133,7 @@ object PolydiumOptions : ClientModInitializer, OptionStorage<PolydiumConfig> {
                 group(
                     "display",
                     toggle("display_decoupler", "Display Decoupler", "Runs the game as fast as possible, but only sends some of those frames to the screen. Ignores the FPS limit, and the FPS counter also counts frames you never see. Uses a lot more power. Turn VSync off with this.\nOriginally made by notahero04, brought up by MCBYT.", PolydiumConfig::displayDecoupler),
-                    slider("shown_fps", "Shown Frames", "How many frames a second get sent to the screen while the Display Decoupler is on.", 5..hz, 1, { if (it == hz) "Display ($hz/s)" else "$it/s" }, { config, value -> config.shownFps = if (value == hz) 0 else value }, { ShownFrames.shownFps() }),
+                    slider("shown_fps", "Shown Frames", "How many frames a second get sent to the screen while the Display Decoupler is on. Below this FPS, every frame is sent. Lower gives a higher FPS counter, but can look less smooth. With VSync on, never more than the refresh rate.", 5..maxShown, 1, { shownLabel(it) }, { config, value -> config.shownFps = if (value == maxShown) 0 else value }, { ShownFrames.shownFps() }),
                     slider("input_poll_rate", "Input Polls", "How many times a second frames that aren't sent to the screen check for mouse, keyboard and window events. Shown frames always check.", 0..1000, 50, { if (it == 0) "Every frame" else "$it/s" }, { config, value -> config.inputPollRate = value }, { it.inputPollRate.coerceIn(0, 1000) / 50 * 50 }),
                 ),
                 group(

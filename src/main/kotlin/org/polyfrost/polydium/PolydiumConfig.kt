@@ -109,7 +109,7 @@ class PolydiumConfig {
     @JvmField
     var displayDecoupler = false
 
-    // 0 follows the refresh rate of the display.
+    // 0 sends as many as the option allows, a few for every refresh of the display.
     @JvmField
     var shownFps = 0
 
