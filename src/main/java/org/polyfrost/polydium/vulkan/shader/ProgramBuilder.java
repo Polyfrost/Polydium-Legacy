@@ -15,7 +15,6 @@ import org.lwjgl.vulkan.VkPushConstantRange;
 import org.lwjgl.vulkan.VkShaderModuleCreateInfo;
 import org.polyfrost.polydium.vulkan.gl.GlProgram;
 import org.polyfrost.polydium.vulkan.gl.PipelineWarmup;
-import org.polyfrost.polydium.vulkan.vk.Frames;
 import org.polyfrost.polydium.vulkan.vk.Vk;
 
 /** Creates the Vulkan objects of a {@link GlProgram}. */
@@ -122,7 +121,7 @@ public final class ProgramBuilder {
     /** Frees everything once the submission being recorded has finished. */
     public static void destroy(GlProgram program) {
         program.linked = false;
-        Frames.defer(() -> PipelineWarmup.afterQueued(() -> free(program)));
+        PipelineWarmup.destroy(program, () -> free(program));
     }
 
     private static void free(GlProgram program) {

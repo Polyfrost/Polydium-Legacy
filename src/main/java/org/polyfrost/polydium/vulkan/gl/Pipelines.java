@@ -12,6 +12,7 @@ import java.nio.file.StandardOpenOption;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HashMap;
+import java.util.stream.IntStream;
 import org.lwjgl.PointerBuffer;
 import org.lwjgl.opengl.GL11C;
 import org.lwjgl.opengl.GL12C;
@@ -142,6 +143,20 @@ final class Pipelines {
             for (int i = 0; i < oldValues.length; i++) if (oldValues[i] != 0) place(oldA[i], oldB[i], oldValues[i]);
         }
         place(a, b, value);
+    }
+
+    /** Forgets the pipelines of a program and returns them. The caller destroys them once the GPU is done with them. */
+    static long[] remove(GlProgram program) {
+        long[] oldA = keysA, oldB = keysB, oldValues = values;
+        long[] removed = IntStream.range(0, oldValues.length).filter(i -> oldValues[i] != 0 && oldA[i] >>> 32 == program.id).mapToLong(i -> oldValues[i]).toArray();
+        if (removed.length == 0) return removed;
+        count -= removed.length;
+        keysA = new long[oldA.length];
+        keysB = new long[oldA.length];
+        values = new long[oldA.length];
+        // Every entry moves, because an empty slot would hide the ones that were placed after it.
+        for (int i = 0; i < oldValues.length; i++) if (oldValues[i] != 0 && oldA[i] >>> 32 != program.id) place(oldA[i], oldB[i], oldValues[i]);
+        return removed;
     }
 
     private static void place(long a, long b, long value) {

@@ -16,11 +16,14 @@ public final class FixedMain {
         FixedTests.immediate();
         FixedTests.textures();
         boolean draw = args.length > 0;
-        if (draw) FixedTests.draws();
+        if (draw) {
+            FixedTests.draws();
+            FixedTests.programs();
+        }
         FixedTests.cleanUp();
         if (Vk.validationErrors != 0) throw new AssertionError("validation errors " + Vk.validationErrors);
         Vk.destroy();
-        // Pipelines and the index buffers of GlDraw are never destroyed, which validation reports after drawing.
+        // The index buffers of GlDraw are never destroyed, which validation reports after drawing.
         if (!draw && Vk.validationErrors != 0) throw new AssertionError("validation errors at exit " + Vk.validationErrors);
         System.out.println("ok");
     }
