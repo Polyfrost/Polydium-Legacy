@@ -63,6 +63,7 @@ public final class Frames {
     private static boolean uploadOpen;
     private static long timeline;
     private static long completed;
+    private static long polledSerial;
 
     private Frames() {
     }
@@ -215,7 +216,20 @@ public final class Frames {
         BackgroundDestroyer.flush();
     }
 
-    /** Highest serial the GPU has finished. Cheap; caches and polls the timeline semaphore. */
+    /** Whether the GPU has finished {@code target}. Polls only when that is not known yet, as a poll can be a system call. */
+    public static boolean isCompleted(long target) {
+        return target <= completed || target < serial && target <= completed();
+    }
+
+    /** As {@link #isCompleted}, but polls once per submission at most, so false can also mean that it finished since. */
+    public static boolean isKnownCompleted(long target) {
+        if (target <= completed) return true;
+        if (target >= serial || polledSerial == serial) return false;
+        polledSerial = serial;
+        return target <= completed();
+    }
+
+    /** Highest serial the GPU has finished. Polls the timeline semaphore unless every submission is known to have finished. */
     public static long completed() {
         if (completed < serial - 1) {
             long done = finished();
@@ -315,5 +329,6 @@ public final class Frames {
         cmd = null;
         serial = 1;
         completed = 0;
+        polledSerial = 0;
     }
 }

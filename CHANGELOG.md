@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- Improved the performance of Vulkan by checking less often whether the GPU has finished a frame
+
 ## [1.6.0] - 2026-12-30
 
 ### Added
