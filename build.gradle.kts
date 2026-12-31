@@ -37,6 +37,7 @@ dependencies {
         exclude(group = "com.terraformersmc")
         exclude(group = "me.djtheredstoner")
     }
+    include(modImplementation("maven.modrinth:slipstream:0.3.2-1.8.9-ornithe") { isTransitive = false })
     compileOnly("org.embeddedt.celeritas:celeritas-common:2.6.0-dev.2") { isTransitive = false }
     compileOnly("org.joml:joml:1.10.8")
     testImplementation("org.joml:joml:1.10.8")

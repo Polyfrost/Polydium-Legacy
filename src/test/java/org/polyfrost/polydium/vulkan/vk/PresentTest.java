@@ -189,9 +189,8 @@ public final class PresentTest {
         DisplaySdl.instance().setSurface((GpuSurface) constructor.newInstance());
         Display.setDisplayMode(new DisplayMode(640, 360));
         Display.create();
-        if (MacPresenter.attached()) surfaces();
-        MacPresenter.release();
-        MainThread.run(MacPresenter::detach);
+        if (MacSurfaces.attached()) surfaces();
+        MacSurfaces.detach();
 
         frames(20);
         check(HOOKS.inline == 20 && HOOKS.worker == 0 && HOOKS.handedOff == 20, "the first frames stay on the render thread: " + HOOKS.inline + ", " + HOOKS.worker + ", " + HOOKS.handedOff);
@@ -395,16 +394,19 @@ public final class PresentTest {
     }
 
     private static long newest() throws Exception {
-        long[] serials = (long[]) presenter("serials"), surfaces = (long[]) presenter("surfaces");
+        Object presenter = field(MacSurfaces.class, null, "presenter");
+        if (presenter == null) return 0;
+        long[] values = (long[]) field(presenter.getClass(), presenter, "values");
+        Object pool = field(presenter.getClass(), presenter, "pool");
         int newest = 0;
-        for (int i = 1; i < serials.length; i++) if (serials[i] > serials[newest]) newest = i;
-        return serials[newest] == 0 ? 0 : surfaces[newest];
+        for (int i = 1; i < values.length; i++) if (values[i] > values[newest]) newest = i;
+        return values[newest] == 0 ? 0 : ((long[]) field(pool.getClass(), pool, "surfaces"))[newest];
     }
 
-    private static Object presenter(String name) throws Exception {
-        Field field = MacPresenter.class.getDeclaredField(name);
+    private static Object field(Class<?> owner, Object object, String name) throws Exception {
+        Field field = owner.getDeclaredField(name);
         field.setAccessible(true);
-        return field.get(null);
+        return field.get(object);
     }
 
     private static void pixels(int bottom, int top, String what) throws Exception {

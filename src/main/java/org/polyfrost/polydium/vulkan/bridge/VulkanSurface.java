@@ -3,7 +3,6 @@ package org.polyfrost.polydium.vulkan.bridge;
 import static org.lwjgl.sdl.SDLError.SDL_GetError;
 import static org.lwjgl.sdl.SDLProperties.SDL_CreateProperties;
 import static org.lwjgl.sdl.SDLProperties.SDL_DestroyProperties;
-import static org.lwjgl.sdl.SDLProperties.SDL_GetPointerProperty;
 import static org.lwjgl.sdl.SDLProperties.SDL_SetBooleanProperty;
 import static org.lwjgl.sdl.SDLProperties.SDL_SetNumberProperty;
 import static org.lwjgl.sdl.SDLProperties.SDL_SetStringProperty;
@@ -19,7 +18,7 @@ import org.polyfrost.polydium.PolydiumConfig;
 import org.polyfrost.polydium.early.EarlyVulkan;
 import org.polyfrost.polydium.vulkan.gl.GlFramebuffers;
 import org.polyfrost.polydium.vulkan.vk.Frames;
-import org.polyfrost.polydium.vulkan.vk.MacPresenter;
+import org.polyfrost.polydium.vulkan.vk.MacSurfaces;
 import org.polyfrost.polydium.vulkan.vk.Swapchain;
 import org.polyfrost.polydium.vulkan.vk.Vk;
 import pl.tomgirl.pylon.window.DisplaySdl;
@@ -46,9 +45,7 @@ public final class VulkanSurface implements GpuSurface {
             Swapchain.earlyAcquire = PolydiumConfig.INSTANCE.earlyAcquire;
             Frames.inFlight = Math.clamp(PolydiumConfig.INSTANCE.framesInFlight, 2, 4);
             Vk.init(window);
-            if (Platform.get() == Platform.MACOSX) {
-                MacPresenter.attach(SDL_GetPointerProperty(SDLVideo.SDL_GetWindowProperties(window), SDLVideo.SDL_PROP_WINDOW_COCOA_WINDOW_POINTER, 0));
-            }
+            if (Platform.get() == Platform.MACOSX) MacSurfaces.attach(window);
         });
         Configuration.OPENGL_EXPLICIT_INIT.set(true);
         GL.create(Capabilities.PROVIDER);
@@ -117,9 +114,9 @@ public final class VulkanSurface implements GpuSurface {
         GL.destroy();
         // The process is about to exit with a crash report, which an endless wait here would prevent.
         if (Frames.hung) return;
+        MacSurfaces.detach();
         MainThread.run(() -> {
             Vk.closeWindow();
-            MacPresenter.detach();
             SDLVideo.SDL_DestroyWindow(window);
             SDLVulkan.SDL_Vulkan_UnloadLibrary();
         });

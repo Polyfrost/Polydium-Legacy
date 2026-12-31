@@ -64,14 +64,14 @@ public final class Swapchain {
         GlTexture source = GlState.defaultFramebuffer.color[0];
         if (minimized) stale = true;
         boolean visible = !minimized && source != null && source.width > 0 && source.height > 0;
-        if (visible && !vsync && MacPresenter.attached() || windowTexture != null) {
+        if (visible && !vsync && MacSurfaces.attached() || windowTexture != null) {
             FramePath.beginFrame(false);
             presentSurface(source);
             return;
         }
         int image = -1;
         if (visible) {
-            MacPresenter.hide();
+            MacSurfaces.close();
             image = nextImage(source);
         }
         FramePath.beginFrame(uncapped && VulkanHooks.allowPresentThread());
@@ -107,38 +107,38 @@ public final class Swapchain {
         }
         if (windowTexture != null) {
             Passes.finishWindow();
-            MacPresenter.finishTarget();
+            MacSurfaces.show();
             windowDone = true;
         } else {
-            long image = MacPresenter.acquire(source.width, source.height);
+            GlTexture surface = MacSurfaces.acquire(source.width, source.height);
             // Without a surface the frame stays in the window, so a swap without draws can still show it.
-            windowDone = image != 0;
+            windowDone = surface != null;
             if (windowDone) {
                 Passes.finishWindow();
                 try (MemoryStack stack = MemoryStack.stackPush()) {
-                    blit(stack, Frames.cmd, source, image, source.width, source.height, VK12.VK_IMAGE_LAYOUT_GENERAL, false);
+                    blit(stack, Frames.cmd, source, surface.image, source.width, source.height, VK12.VK_IMAGE_LAYOUT_GENERAL, false);
                 }
+                MacSurfaces.show();
             }
         }
         Frames.submit();
     }
 
     static void nextWindow() {
-        boolean surfaces = !minimized && !vsync && !keepWindow && MacPresenter.attached();
+        boolean surfaces = !minimized && !vsync && !keepWindow && MacSurfaces.attached();
         if (!windowDone || keepWindow) {
             if (!surfaces) restoreWindow();
             return;
         }
         windowDone = false;
         GlTexture own = windowTexture != null ? windowTexture : GlState.defaultFramebuffer.color[0];
-        GlTexture target = surfaces ? MacPresenter.acquireTarget(own.width, own.height) : null;
+        GlTexture target = surfaces ? MacSurfaces.acquire(own.width, own.height) : null;
         windowTexture = target == null ? null : own;
         GlFramebuffers.swapWindow(target == null ? own : target);
     }
 
     public static void restoreWindow() {
         if (windowTexture == null) return;
-        MacPresenter.cancelTarget();
         GlTexture own = windowTexture;
         windowTexture = null;
         GlFramebuffers.swapWindow(own);
@@ -336,8 +336,6 @@ public final class Swapchain {
 
     static void destroy() {
         PresentThread.stop();
-        restoreWindow();
-        MacPresenter.release();
         release();
         FramePath.reset();
         for (int i = 0; i < ACQUIRE_SEMAPHORES; i++) {

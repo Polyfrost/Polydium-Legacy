@@ -41,6 +41,8 @@ public final class Frames {
         boolean uploads;
         /** Semaphores around the present commands, 0 without them. */
         long wait, signal;
+        /** Timeline semaphore of the surface that the main commands draw into, 0 without one. */
+        long surface, surfaceValue;
         final ArrayList<Runnable> deferred = new ArrayList<>();
     }
 
@@ -98,6 +100,7 @@ public final class Frames {
         slot = FREE.poll();
         if (slot == null) slot = newSlot();
         slot.serial = serial;
+        slot.surface = 0;
         cmd = slot.main;
         start(cmd);
         uploadOpen = false;
@@ -138,6 +141,12 @@ public final class Frames {
                     .dstAccessMask(KHRSynchronization2.VK_ACCESS_2_MEMORY_READ_BIT_KHR | KHRSynchronization2.VK_ACCESS_2_MEMORY_WRITE_BIT_KHR);
             VulkanSync.pipelineBarrier(buffer, VkDependencyInfo.calloc(stack).sType$Default().pMemoryBarriers(barrier));
         }
+    }
+
+    /** The submission being recorded also signals {@code value} on a timeline semaphore. */
+    static void signal(long semaphore, long value) {
+        slot.surface = semaphore;
+        slot.surfaceValue = value;
     }
 
     /** Ends the render pass, submits everything recorded so far and starts a new submission. Does not wait. */
@@ -186,9 +195,10 @@ public final class Frames {
             VkCommandBufferSubmitInfo.Buffer buffers = VkCommandBufferSubmitInfo.calloc(slot.uploads ? 2 : 1, stack);
             if (slot.uploads) buffers.get(0).sType$Default().commandBuffer(slot.upload);
             buffers.get(slot.uploads ? 1 : 0).sType$Default().commandBuffer(slot.main);
-            VkSemaphoreSubmitInfo.Buffer signals = VkSemaphoreSubmitInfo.calloc(slot.signal == 0 ? 1 : 2, stack);
+            VkSemaphoreSubmitInfo.Buffer signals = VkSemaphoreSubmitInfo.calloc(slot.signal == 0 && slot.surface == 0 ? 1 : 2, stack);
             signals.get(0).sType$Default().semaphore(timeline).value(slot.serial).stageMask(KHRSynchronization2.VK_PIPELINE_STAGE_2_ALL_COMMANDS_BIT_KHR);
             if (slot.signal != 0) signals.get(1).sType$Default().semaphore(slot.signal).stageMask(KHRSynchronization2.VK_PIPELINE_STAGE_2_ALL_COMMANDS_BIT_KHR);
+            if (slot.surface != 0) signals.get(1).sType$Default().semaphore(slot.surface).value(slot.surfaceValue).stageMask(KHRSynchronization2.VK_PIPELINE_STAGE_2_ALL_COMMANDS_BIT_KHR);
             VkSubmitInfo2.Buffer info = VkSubmitInfo2.calloc(slot.wait == 0 ? 1 : 2, stack);
             info.get(0).sType$Default().pCommandBufferInfos(buffers);
             VkSubmitInfo2 last = info.get(info.capacity() - 1).sType$Default().pSignalSemaphoreInfos(signals);

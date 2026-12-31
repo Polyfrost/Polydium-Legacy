@@ -8,7 +8,7 @@ import org.polyfrost.polydium.vulkan.bridge.GlRedirect;
 
 /** Runs a main class with LWJGL's GL classes redirected, the way the game sees them. */
 public final class RedirectedMain {
-    private static final List<String> OWN = List.of("org.lwjgl.", "org.polyfrost.", "pl.tomgirl.");
+    private static final List<String> OWN = List.of("dev.rdh.slipstream.", "org.lwjgl.", "org.polyfrost.", "pl.tomgirl.");
 
     public static void main(String[] args) throws Exception {
         ClassLoader parent = RedirectedMain.class.getClassLoader();
