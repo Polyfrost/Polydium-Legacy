@@ -61,6 +61,7 @@ public final class GlTexture {
     long viewKey;
     /** Attachment views of the other levels and layers, index {@code level * layers + layer}. */
     long[] attachmentViews;
+    boolean swapped;
     /** {@link Passes#id} of the last pass this was an attachment of. */
     int pass;
     /** Clear that has been requested but not recorded: PixelFormats.COLOR, DEPTH, STENCIL bits. */

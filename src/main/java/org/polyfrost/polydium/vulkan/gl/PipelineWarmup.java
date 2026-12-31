@@ -13,7 +13,6 @@ import java.util.HashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
-import java.util.Objects;
 import java.util.Set;
 import java.util.concurrent.Callable;
 import java.util.concurrent.CompletableFuture;
@@ -23,6 +22,8 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.FutureTask;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.stream.Stream;
+import org.lwjgl.system.Platform;
 import org.lwjgl.vulkan.VK12;
 import org.polyfrost.polydium.vulkan.shader.FixedFunction;
 import org.polyfrost.polydium.vulkan.vk.Frames;
@@ -40,6 +41,9 @@ public final class PipelineWarmup {
     private static final int SAVE_SECONDS = 30;
     /** As much as a main thread has, because shader compilers of drivers recurse deeply. */
     private static final long STACK_BYTES = 8L << 20;
+    private static final String WINDOW_DEPTH = " " + VK12.VK_FORMAT_D32_SFLOAT_S8_UINT + " " + VK12.VK_FORMAT_D32_SFLOAT_S8_UINT + " 1 ";
+    private static final String RGBA_WINDOW = WINDOW_DEPTH + VK12.VK_FORMAT_R8G8B8A8_UNORM + " ", BGRA_WINDOW = WINDOW_DEPTH + VK12.VK_FORMAT_B8G8R8A8_UNORM + " ";
+    private static final String COLOR_WINDOW = " 0 0 1 " + VK12.VK_FORMAT_B8G8R8A8_UNORM + " ";
 
     /** Null while there is no cache directory. */
     private static ExecutorService worker;
@@ -63,6 +67,7 @@ public final class PipelineWarmup {
         Pipelines.openCache();
         known = read();
         Set<String> recipes = new LinkedHashSet<>(known);
+        for (String recipe : known) recipes.add(forWindow(recipe));
         recipes.addAll(shipped());
         for (String recipe : recipes) BY_PROGRAM.computeIfAbsent(recipe.substring(0, recipe.indexOf(' ')), _ -> new ArrayList<>()).add(recipe);
         for (String recipe : recipes) {
@@ -214,24 +219,30 @@ public final class PipelineWarmup {
      */
     static List<String> shipped() {
         try (InputStream in = PipelineWarmup.class.getResourceAsStream("/assets/polydium/vulkan-pipelines.txt")) {
-            return new String(in.readAllBytes(), StandardCharsets.UTF_8).lines().map(PipelineWarmup::adapt).filter(Objects::nonNull).distinct().toList();
+            return new String(in.readAllBytes(), StandardCharsets.UTF_8).lines().flatMap(PipelineWarmup::adapt).distinct().toList();
         } catch (IOException | RuntimeException e) {
             Vk.LOGGER.warn("Could not read the shipped pipeline recipes", e);
             return List.of();
         }
     }
 
-    /** The recipe as this device records it, or null when it lacks a feature or format. */
-    private static String adapt(String recipe) {
+    /** The recipe as this device records it, or nothing when it lacks a feature or format. The macOS window mostly has no depth attached. */
+    private static Stream<String> adapt(String recipe) {
         String[] parts = recipe.split(" ");
-        if (!Pipelines.supported(Long.parseUnsignedLong(parts[2], 16))) return null;
+        if (!Pipelines.supported(Long.parseUnsignedLong(parts[2], 16))) return Stream.empty();
         int layoutStart = 7 + Integer.parseInt(parts[6]);
         for (int i = layoutStart + 2 + Integer.parseInt(parts[layoutStart]) * 2; i < parts.length; i += 2) {
             int format = Integer.parseInt(parts[i]);
-            if (format != 0 && !Pipelines.vertexFormat(format)) return null;
+            if (format != 0 && !Pipelines.vertexFormat(format)) return Stream.empty();
         }
+        boolean tested = (Long.parseUnsignedLong(parts[3], 16) & (1L << 6 | 1L << 11)) != 0;
         if (Vk.extendedDynamicState) parts[3] = "0";
-        return String.join(" ", parts);
+        String adapted = forWindow(String.join(" ", parts));
+        return tested ? Stream.of(adapted) : Stream.of(adapted, adapted.replace(BGRA_WINDOW, COLOR_WINDOW));
+    }
+
+    private static String forWindow(String recipe) {
+        return Platform.get() == Platform.MACOSX ? recipe.replace(RGBA_WINDOW, BGRA_WINDOW) : recipe;
     }
 
     private static synchronized void save() {
