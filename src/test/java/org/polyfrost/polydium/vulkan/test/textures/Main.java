@@ -623,6 +623,7 @@ public final class Main {
         framebuffer();
         GlFramebuffers.glFramebufferTexture2D(FBO, COLOR0, T2D, texture, 0);
         int pack = buffer(0x88EB, bytes, 0, 0x88E1);
+        check(GlBuffers.get(pack).hostCached, "a STREAM_READ buffer is host cached");
         for (int format : new int[]{RGBA, BGRA, 0x8000}) {
             long serial = Frames.serial;
             GlFramebuffers.nglReadPixels(0, 0, size, size, format, UB, 0);
@@ -634,6 +635,10 @@ public final class Main {
             same(pixels(0, size * size), actual, 0, "pack buffer " + Integer.toHexString(format));
             GlBuffers.glBindBuffer(0x88EB, pack);
         }
+        GlBuffers.nglBufferData(0x88EB, bytes, 0, 0x88E0);
+        check(!GlBuffers.get(pack).hostCached, "a STREAM_DRAW buffer is not host cached");
+        GlBuffers.nglBufferData(0x88EB, bytes, 0, 0x88E1);
+        check(GlBuffers.get(pack).hostCached, "a buffer changed to STREAM_READ is host cached");
         // Buffer written by the GPU in this submission, then used as a texture source.
         GlFramebuffers.nglReadPixels(0, 0, size, size, RGBA, UB, 0);
         GlBuffers.glBindBuffer(0x88EB, 0);

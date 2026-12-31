@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- Very slow Keyframe video exports on Vulkan with a dedicated graphics card
+
 ## [1.6.0] - 2026-12-30
 
 ### Added
