@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.6.1] - 2026-12-31
+
 ### Changed
 
 - The Vulkan renderer copies the frame less on macOS, which helps most with High DPI on
