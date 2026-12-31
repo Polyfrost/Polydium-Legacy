@@ -148,15 +148,21 @@ public final class GlBuffers {
         return last >= Frames.serial || last > Frames.completed();
     }
 
+    /** Whether the CPU reads the buffer. That is very slow from memory that is not host cached, such as mapped video memory. */
+    private static boolean readByCpu(int usage) {
+        return usage == GL15C.GL_STREAM_READ || usage == GL15C.GL_STATIC_READ || usage == GL15C.GL_DYNAMIC_READ;
+    }
+
     /** Replaces the storage: the GL way to avoid a stall. */
     static void data(GlBuffer buffer, long size, long data, int usage) {
         buffer.usage = usage;
+        boolean cached = readByCpu(usage);
         boolean host = Vk.unifiedMemory || usage != GL15C.GL_STATIC_DRAW || size <= 4096;
         boolean fits = buffer.allocation != 0 && buffer.capacity >= size && buffer.capacity <= Math.max(size * 4, 1 << MIN_CLASS)
-                && buffer.mapped != 0 == host && !buffer.hostCached;
+                && buffer.mapped != 0 == host && buffer.hostCached == cached;
         if (!fits || busy(buffer)) {
             release(buffer);
-            attach(buffer, size, host, false);
+            attach(buffer, size, host, cached);
         } else if (buffer.size != size) {
             moved(buffer);
         }
@@ -174,7 +180,7 @@ public final class GlBuffers {
             }
             if (offset == 0 && size == buffer.size && !buffer.immutable) {
                 release(buffer);
-                attach(buffer, size, true, false);
+                attach(buffer, size, true, readByCpu(buffer.usage));
                 memCopy(data, buffer.mapped, size);
                 return;
             }
@@ -458,7 +464,7 @@ public final class GlBuffers {
         if ((access & GL30C.GL_MAP_INVALIDATE_BUFFER_BIT) != 0 && !buffer.immutable && (buffer.mapped == 0 || busy(buffer))) {
             long size = buffer.size;
             release(buffer);
-            attach(buffer, size, true, false);
+            attach(buffer, size, true, readByCpu(buffer.usage));
         }
         makeHostVisible(buffer, read);
         buffer.mapOffset = offset;
