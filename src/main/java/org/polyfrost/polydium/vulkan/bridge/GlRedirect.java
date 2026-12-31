@@ -91,10 +91,21 @@ public final class GlRedirect {
                     writeNoSharedContext(method);
                     return null;
                 }
+                if (!name.startsWith("gl") && !name.startsWith("ngl")) return method;
                 return new MethodVisitor(Opcodes.ASM9, method) {
                     @Override
+                    public void visitFieldInsn(int opcode, String fieldOwner, String field, String fieldDesc) {
+                        if (opcode == Opcodes.GETFIELD && fieldOwner.equals(GL_PACKAGE + "GLCapabilities") && fieldDesc.equals("J")) {
+                            super.visitInsn(Opcodes.POP);
+                            super.visitInsn(Opcodes.LCONST_1);
+                        } else {
+                            super.visitFieldInsn(opcode, fieldOwner, field, fieldDesc);
+                        }
+                    }
+
+                    @Override
                     public void visitMethodInsn(int opcode, String called, String function, String callDesc, boolean isInterface) {
-                        if (called.equals("org/lwjgl/system/JNI") && (name.startsWith("gl") || name.startsWith("ngl"))) {
+                        if (called.equals("org/lwjgl/system/JNI")) {
                             String helper = "polydium$" + name;
                             arrayCalls.put(helper + callDesc, new String[]{helper, name, callDesc});
                             super.visitMethodInsn(Opcodes.INVOKESTATIC, owner, helper, callDesc, false);
