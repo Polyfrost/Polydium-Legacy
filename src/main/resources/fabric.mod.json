@@ -30,7 +30,9 @@
     "fabricloader": ">=${loader_version}",
     "java": ">=25",
     "minecraft": "1.8.9",
-    "pylon": ">=0.3.2",
+    "pylon": ">=0.3.2"
+  },
+  "suggests": {
     "slipstream": ">=0.3.2"
   }
 }

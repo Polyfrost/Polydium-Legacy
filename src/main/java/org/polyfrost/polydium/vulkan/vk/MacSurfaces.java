@@ -42,6 +42,10 @@ public final class MacSurfaces {
             width = newWidth;
             height = newHeight;
             if (!presenter.acquire()) return null;
+        } catch (LinkageError e) {
+            Vk.LOGGER.warn("Slipstream 0.3.2 or newer is not installed, so FPS stays at the display's refresh rate");
+            window = 0;
+            return null;
         } catch (RuntimeException e) {
             if (Frames.hung) throw e;
             Vk.LOGGER.error("Slipstream could not present, so frames go through the swapchain and wait for the display", e);

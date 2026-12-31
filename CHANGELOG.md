@@ -10,6 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - The Vulkan renderer copies the frame less on macOS, which helps most with High DPI on
+- The Vulkan renderer needs Slipstream 0.3.2 or newer on macOS to go above the display's refresh rate
 
 ## [1.6.0] - 2026-12-30
 

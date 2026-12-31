@@ -25,7 +25,10 @@ polyfrost {
     publishing {
         // Polydium's Modrinth project also holds the 1.21+ uploads, which share this name
         displayName = "{version}"
-        modrinth { requires("argentum", "pylon") }
+        modrinth {
+            requires("argentum", "pylon")
+            optional("slipstream")
+        }
     }
 }
 
@@ -37,7 +40,9 @@ dependencies {
         exclude(group = "com.terraformersmc")
         exclude(group = "me.djtheredstoner")
     }
-    include(modImplementation("maven.modrinth:slipstream:0.3.2-1.8.9-ornithe") { isTransitive = false })
+    val slipstream = "maven.modrinth:slipstream:0.3.2-1.8.9-ornithe"
+    modCompileOnly(slipstream) { isTransitive = false }
+    modLocalRuntime(slipstream) { isTransitive = false }
     compileOnly("org.embeddedt.celeritas:celeritas-common:2.6.0-dev.2") { isTransitive = false }
     compileOnly("org.joml:joml:1.10.8")
     testImplementation("org.joml:joml:1.10.8")
