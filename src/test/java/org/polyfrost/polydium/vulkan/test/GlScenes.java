@@ -235,6 +235,10 @@ import static org.lwjgl.opengl.GL33.GL_ANY_SAMPLES_PASSED;
 import static org.lwjgl.opengl.GL33.GL_TIMESTAMP;
 import static org.lwjgl.opengl.GL33.glGetQueryObjecti64;
 import static org.lwjgl.opengl.GL33.glQueryCounter;
+import static org.lwjgl.opengl.GL45.glBlitNamedFramebuffer;
+import static org.lwjgl.opengl.GL45.glCreateFramebuffers;
+import static org.lwjgl.opengl.GL45.glNamedFramebufferDrawBuffers;
+import static org.lwjgl.opengl.GL45.glNamedFramebufferTexture;
 
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
@@ -286,6 +290,7 @@ public final class GlScenes {
             scene("depth", GlScenes::depth);
             scene("scissor", GlScenes::scissor);
             scene("fbo", GlScenes::fbo);
+            scene("namedFramebuffer", GlScenes::namedFramebuffer);
             scene("depthTexture", GlScenes::depthTexture);
             scene("glsl120", GlScenes::glsl120);
             scene("fog", GlScenes::fog);
@@ -877,6 +882,22 @@ public final class GlScenes {
         glDeleteBuffers(v);
         expect(10, 10, 0x563412);
         expect(10, 50, 0);
+    }
+
+    static void namedFramebuffer() {
+        int t = tex(W, H, new int[W * H]);
+        int[] f = new int[1];
+        glCreateFramebuffers(f);
+        glNamedFramebufferTexture(f[0], GL_COLOR_ATTACHMENT0, t, 0);
+        glNamedFramebufferDrawBuffers(f[0], new int[]{GL_COLOR_ATTACHMENT0});
+        glBindFramebuffer(GL_FRAMEBUFFER, f[0]);
+        glClearColor(1, 0.5f, 0, 1);
+        glClear(GL_COLOR_BUFFER_BIT);
+        glBindFramebuffer(GL_FRAMEBUFFER, 0);
+        glBlitNamedFramebuffer(f[0], 0, 0, 0, W, H, 0, 0, W, H, GL_COLOR_BUFFER_BIT, GL_NEAREST);
+        expect(10, 10, 0xff8000);
+        glDeleteFramebuffers(f[0]);
+        glDeleteTextures(t);
     }
 
     static void copyTex() {
