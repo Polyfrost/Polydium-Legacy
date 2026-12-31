@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- Fixed a crash on Vulkan with mods that use OpenGL functions newer than 3.3, such as Afterglow
+
 ## [1.6.0] - 2026-12-30
 
 ### Added
