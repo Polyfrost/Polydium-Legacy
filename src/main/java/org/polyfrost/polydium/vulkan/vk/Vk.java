@@ -77,7 +77,7 @@ public final class Vk {
     public static int vendorId;
     public static boolean moltenVk, integrated, unifiedMemory;
     public static boolean dynamicRendering, extendedDynamicState;
-    public static boolean pushDescriptors, wideLines, logicOp, fillModeNonSolid, multiDraw, indirectDraws;
+    public static boolean pushDescriptors, wideLines, logicOp, dualSourceBlend, fillModeNonSolid, multiDraw, indirectDraws;
     public static boolean geometryShader, clipDistance, indexUint8, triangleFans, occlusionQueryPrecise, independentBlend, instanceDivisor;
     public static float maxLineWidth, maxPointSize, timestampPeriod, maxAnisotropy;
     public static int minUniformAlignment, minTexelAlignment, minStorageAlignment, maxTextureSize, maxColorAttachments, maxVertexAttributes;
@@ -338,6 +338,7 @@ public final class Vk {
         wideLines = core.wideLines();
         maxLineWidth = wideLines ? limits.lineWidthRange(1) : 1f;
         logicOp = core.logicOp();
+        dualSourceBlend = core.dualSrcBlend();
         maxAnisotropy = core.samplerAnisotropy() ? limits.maxSamplerAnisotropy() : 1f;
         fillModeNonSolid = core.fillModeNonSolid();
         multiDraw = multi.multiDraw();

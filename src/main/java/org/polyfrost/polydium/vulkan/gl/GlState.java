@@ -1,5 +1,7 @@
 package org.polyfrost.polydium.vulkan.gl;
 
+import org.polyfrost.polydium.vulkan.vk.Vk;
+
 /**
  * The GL context. One render thread owns it, so everything is a plain static: reads and writes inline into callers.
  * Setters live in the GL* entry classes; they compare first and only then write and set {@link #dirty}.
@@ -138,6 +140,10 @@ public final class GlState {
     }
 
     private GlState() {
+    }
+
+    public static boolean blendsLogicOp() {
+        return colorLogicOp && program == null && !Vk.logicOp && Vk.dualSourceBlend && GlFramebuffers.logicOpTarget();
     }
 
     /** Called when recording moves to a new command buffer, which starts with no bound state. */
