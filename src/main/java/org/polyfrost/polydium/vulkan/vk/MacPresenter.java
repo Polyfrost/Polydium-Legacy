@@ -24,6 +24,8 @@ import org.lwjgl.vulkan.VkImportMetalIOSurfaceInfoEXT;
 import org.lwjgl.vulkan.VkMemoryAllocateInfo;
 import org.lwjgl.vulkan.VkMemoryDedicatedAllocateInfo;
 import org.lwjgl.vulkan.VkMemoryRequirements;
+import org.polyfrost.polydium.vulkan.gl.GlFramebuffers;
+import org.polyfrost.polydium.vulkan.gl.GlTexture;
 
 /**
  * Presents without vsync on macOS. CAMetalLayer hands a windowed game one drawable per display refresh and blocks until
@@ -31,8 +33,8 @@ import org.lwjgl.vulkan.VkMemoryRequirements;
  * GPU has finished it, because a loading screen may be the last frame the render thread draws for seconds.
  */
 public final class MacPresenter {
-    /** One on the display, one the compositor lets go of, one the thread waits for and one to draw into. */
-    private static final int SURFACES = 4;
+    /** One for each frame in flight, one on the display, one the compositor lets go of and one to draw into. */
+    private static final int SURFACES = Frames.inFlight + 3;
     /** The display cannot use frames faster than this. */
     private static final long SHOW_INTERVAL = 2_000_000;
     private static final int BGRA = 0x42475241;
@@ -43,6 +45,7 @@ public final class MacPresenter {
     private static final long[] surfaces = new long[SURFACES];
     private static final long[] images = new long[SURFACES];
     private static final long[] memory = new long[SURFACES];
+    private static final GlTexture[] targets = new GlTexture[SURFACES];
     /** Guards the fields below, up to the size. */
     private static final Object LOCK = new Object();
     /** Submission that wrote each surface. */
@@ -51,6 +54,7 @@ public final class MacPresenter {
     private static int shown = -1;
     /** Surface the thread waits for, and the one it is replacing on screen. */
     private static int awaited = -1, leaving = -1;
+    private static int target = -1, newest = -1;
     private static boolean showing, idle;
     private static Thread thread;
     private static int width, height;
@@ -74,6 +78,7 @@ public final class MacPresenter {
             set(created, "setOpaque:", true);
             set(created, "setHidden:", true);
             setValue(created, number(1), "zPosition");
+            invokePPPPV(created, sel_getUid("setValue:forKeyPath:"), number(-1), string("transform.scale.y"), send);
             send(parent, "addSublayer:", created);
             send(objc_getClass("CATransaction"), "flush");
             layer = created;
@@ -98,21 +103,56 @@ public final class MacPresenter {
         return layer != 0;
     }
 
-    /** An image to draw the next frame into, or 0 when all of them are busy. */
+    /** An image to copy the frame into, or 0 when all of them are busy. */
     static long acquire(int newWidth, int newHeight) {
         if (width != newWidth || height != newHeight) resize(newWidth, newHeight);
-        long completed = Frames.completed();
         synchronized (LOCK) {
-            int oldest = -1;
-            for (int i = 0; i < SURFACES; i++) {
-                if (i == shown || i == leaving || i == awaited || serials[i] > completed || oldest >= 0 && serials[i] >= serials[oldest]) continue;
-                if (!invokePZ(surfaces[i], surfaceInUse)) oldest = i;
-            }
-            if (oldest < 0) return 0;
-            serials[oldest] = Frames.serial;
-            if (idle) LOCK.notifyAll();
-            return images[oldest];
+            int index = free();
+            if (index < 0) return 0;
+            finish(index);
+            return images[index];
         }
+    }
+
+    static GlTexture acquireTarget(int newWidth, int newHeight) {
+        if (width != newWidth || height != newHeight) resize(newWidth, newHeight);
+        synchronized (LOCK) {
+            int index = free();
+            // The newest frame may be the last one for seconds, so it has to stay until it was shown.
+            if (index < 0 || index == newest && serials[index] > shownSerial) return null;
+            serials[index] = 0;
+            target = index;
+            return targets[index];
+        }
+    }
+
+    static void finishTarget() {
+        synchronized (LOCK) {
+            finish(target);
+            target = -1;
+        }
+    }
+
+    static void cancelTarget() {
+        synchronized (LOCK) {
+            target = -1;
+        }
+    }
+
+    private static int free() {
+        long completed = Frames.completed();
+        int oldest = -1;
+        for (int i = 0; i < SURFACES; i++) {
+            if (i == shown || i == leaving || i == awaited || i == target || serials[i] > completed || oldest >= 0 && serials[i] >= serials[oldest]) continue;
+            if (!invokePZ(surfaces[i], surfaceInUse)) oldest = i;
+        }
+        return oldest;
+    }
+
+    private static void finish(int index) {
+        serials[index] = Frames.serial;
+        newest = index;
+        if (idle) LOCK.notifyAll();
     }
 
     private static void run() {
@@ -220,7 +260,8 @@ public final class MacPresenter {
             VkImageCreateInfo info = VkImageCreateInfo.calloc(stack).sType$Default()
                     .pNext(VkImportMetalIOSurfaceInfoEXT.calloc(stack).sType$Default().ioSurface(surfaces[index]))
                     .imageType(VK12.VK_IMAGE_TYPE_2D).format(VK12.VK_FORMAT_B8G8R8A8_UNORM).mipLevels(1).arrayLayers(1)
-                    .samples(VK12.VK_SAMPLE_COUNT_1_BIT).tiling(VK12.VK_IMAGE_TILING_OPTIMAL).usage(VK12.VK_IMAGE_USAGE_TRANSFER_DST_BIT);
+                    .samples(VK12.VK_SAMPLE_COUNT_1_BIT).tiling(VK12.VK_IMAGE_TILING_OPTIMAL)
+                    .usage(VK12.VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT | VK12.VK_IMAGE_USAGE_TRANSFER_SRC_BIT | VK12.VK_IMAGE_USAGE_TRANSFER_DST_BIT);
             info.extent().set(width, height, 1);
             Vk.check(VK12.vkCreateImage(Vk.device, info, null, out), "import a macOS surface");
             images[index] = out.get(0);
@@ -231,6 +272,7 @@ public final class MacPresenter {
                     .allocationSize(needs.size()).memoryTypeIndex(Integer.numberOfTrailingZeros(needs.memoryTypeBits())), null, out), "allocate a macOS surface");
             memory[index] = out.get(0);
             Vk.check(VK12.vkBindImageMemory(Vk.device, images[index], memory[index], 0), "bind a macOS surface");
+            targets[index] = GlFramebuffers.wrap(images[index], VK12.VK_FORMAT_B8G8R8A8_UNORM, width, height);
         }
     }
 
@@ -239,9 +281,11 @@ public final class MacPresenter {
         synchronized (LOCK) {
             forget();
         }
-        Frames.waitIdle();
+        Frames.finish(Frames.serial);
         // The layer retains the surface it shows, so the last frame stays up until the next one.
         for (int i = 0; i < SURFACES; i++) {
+            if (targets[i] != null && targets[i].attachmentView != 0) VK12.vkDestroyImageView(Vk.device, targets[i].attachmentView, null);
+            targets[i] = null;
             if (images[i] != 0) VK12.vkDestroyImage(Vk.device, images[i], null);
             if (memory[i] != 0) VK12.vkFreeMemory(Vk.device, memory[i], null);
             if (surfaces[i] != 0) CoreFoundation.CFRelease(surfaces[i]);

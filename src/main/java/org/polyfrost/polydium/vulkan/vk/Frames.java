@@ -280,6 +280,7 @@ public final class Frames {
         else Swapchain.present();
         long now = pace();
         FramePath.frameSubmitted(now);
+        Swapchain.nextWindow();
         Swapchain.acquireEarly();
     }
 

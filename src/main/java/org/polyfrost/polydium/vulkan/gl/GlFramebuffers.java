@@ -15,6 +15,10 @@ import org.lwjgl.opengl.GL12C;
 import org.lwjgl.opengl.GL13C;
 import org.lwjgl.opengl.GL21C;
 import org.lwjgl.opengl.GL30C;
+import org.lwjgl.system.Platform;
+import org.lwjgl.vulkan.VK12;
+import org.polyfrost.polydium.vulkan.vk.Frames;
+import org.polyfrost.polydium.vulkan.vk.Swapchain;
 import org.polyfrost.polydium.vulkan.vk.Vk;
 
 /** Framebuffer and renderbuffer objects, clears, blits and pixel reads. */
@@ -63,10 +67,64 @@ public final class GlFramebuffers {
         } else if (framebuffer.color[0].width == width && framebuffer.color[0].height == height) {
             return;
         }
-        GlTextures.storage(framebuffer.color[0], GL11C.GL_RGBA8, width, height, 1, 1);
+        Swapchain.restoreWindow();
+        GlTextures.storage(framebuffer.color[0], GL11C.GL_RGBA8, Platform.get() == Platform.MACOSX ? GL12C.GL_BGRA : GL11C.GL_RGBA, width, height, 1, 1);
         GlTextures.storage(framebuffer.depth, GL30C.GL_DEPTH24_STENCIL8, width, height, 1, 1);
         changed(framebuffer);
         update(framebuffer);
+    }
+
+    public static GlTexture wrap(long image, int vkFormat, int width, int height) {
+        GlTexture texture = new GlTexture(0);
+        texture.target = GL30C.GL_RENDERBUFFER;
+        texture.image = image;
+        texture.internalFormat = GL11C.GL_RGBA8;
+        texture.format = PixelFormats.of(GL11C.GL_RGBA8);
+        texture.vkFormat = vkFormat;
+        texture.width = width;
+        texture.height = height;
+        texture.levels = 1;
+        return texture;
+    }
+
+    public static void swapWindow(GlTexture color) {
+        Passes.end();
+        GlFramebuffer window = GlState.defaultFramebuffer;
+        if (window.color[0] != color) {
+            window.color[0] = color;
+            color.layout = VK12.VK_IMAGE_LAYOUT_UNDEFINED;
+            Passes.transition(Frames.cmd, color, VK12.VK_IMAGE_LAYOUT_GENERAL);
+            color.lastUsed = Frames.serial;
+        }
+        undefine(color, PixelFormats.COLOR);
+        undefine(window.depth, PixelFormats.DEPTH | PixelFormats.STENCIL);
+        omitDepth(window, true);
+    }
+
+    private static void undefine(GlTexture texture, int planes) {
+        texture.pendingClear = planes;
+        texture.clearLevel = -1;
+        Arrays.fill(texture.clearColor, 0);
+        texture.clearColor[3] = Float.floatToRawIntBits(1f);
+        texture.clearDepth = 1f;
+        texture.clearStencil = 0;
+        texture.swapped = true;
+    }
+
+    public static boolean windowUntouched() {
+        GlTexture color = GlState.defaultFramebuffer.color[0];
+        return color.swapped && color.pendingClear != 0;
+    }
+
+    static void needDepth(GlFramebuffer framebuffer) {
+        if (!framebuffer.depthOmitted) return;
+        omitDepth(framebuffer, false);
+    }
+
+    private static void omitDepth(GlFramebuffer window, boolean omit) {
+        window.depthOmitted = omit;
+        window.formatId = omit ? window.colorFormatId : window.depthFormatId;
+        newVersion(window);
     }
 
     /** Texture that draw buffer {@code output} renders to, or null. */
@@ -76,13 +134,31 @@ public final class GlFramebuffers {
     }
 
     static GlTexture depthAttachment(GlFramebuffer framebuffer) {
+        needDepth(framebuffer);
+        return passDepth(framebuffer);
+    }
+
+    static GlTexture stencilAttachment(GlFramebuffer framebuffer) {
+        needDepth(framebuffer);
+        return passStencil(framebuffer);
+    }
+
+    static GlTexture passDepth(GlFramebuffer framebuffer) {
+        return framebuffer.depthOmitted ? null : ownDepth(framebuffer);
+    }
+
+    static GlTexture passStencil(GlFramebuffer framebuffer) {
+        return framebuffer.depthOmitted ? null : ownStencil(framebuffer);
+    }
+
+    static GlTexture ownDepth(GlFramebuffer framebuffer) {
         return usable(framebuffer.depth, PixelFormats.DEPTH, framebuffer.depthLevel, framebuffer.depthLayer);
     }
 
     /** Vulkan needs depth and stencil in one image. */
-    static GlTexture stencilAttachment(GlFramebuffer framebuffer) {
+    static GlTexture ownStencil(GlFramebuffer framebuffer) {
         GlTexture stencil = usable(framebuffer.stencil, PixelFormats.STENCIL, framebuffer.depthLevel, framebuffer.depthLayer);
-        GlTexture depth = depthAttachment(framebuffer);
+        GlTexture depth = ownDepth(framebuffer);
         return depth == null || depth == stencil ? stencil : null;
     }
 
@@ -106,11 +182,16 @@ public final class GlFramebuffers {
             }
             shrink(framebuffer, usable(framebuffer.color[i], PixelFormats.COLOR, framebuffer.colorLevel[i], framebuffer.colorLayer[i]), framebuffer.colorLevel[i]);
         }
-        GlTexture depth = depthAttachment(framebuffer), stencil = stencilAttachment(framebuffer);
+        GlTexture depth = ownDepth(framebuffer), stencil = ownStencil(framebuffer);
         shrink(framebuffer, depth, framebuffer.depthLevel);
         shrink(framebuffer, stencil, framebuffer.depthLevel);
         if (framebuffer.width == Integer.MAX_VALUE) framebuffer.width = framebuffer.height = 1;
-        framebuffer.formatId = intern(Arrays.copyOf(formats, count), depth == null ? 0 : depth.vkFormat, stencil == null ? 0 : stencil.vkFormat);
+        int[] colors = Arrays.copyOf(formats, count);
+        framebuffer.formatId = intern(colors, depth == null ? 0 : depth.vkFormat, stencil == null ? 0 : stencil.vkFormat);
+        if (framebuffer.name != 0) return;
+        framebuffer.depthFormatId = framebuffer.formatId;
+        framebuffer.colorFormatId = intern(colors, 0, 0);
+        if (framebuffer.depthOmitted) framebuffer.formatId = framebuffer.colorFormatId;
     }
 
     static boolean logicOpTarget() {
@@ -137,6 +218,10 @@ public final class GlFramebuffers {
 
     private static void changed(GlFramebuffer framebuffer) {
         framebuffer.dirty = true;
+        newVersion(framebuffer);
+    }
+
+    private static void newVersion(GlFramebuffer framebuffer) {
         framebuffer.version++;
         if (framebuffer == GlState.drawFramebuffer) GlState.dirty |= Dirty.FRAMEBUFFER | Dirty.VIEWPORT | Dirty.SCISSOR;
     }

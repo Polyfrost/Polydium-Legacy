@@ -18,6 +18,7 @@ import org.lwjgl.vulkan.VkSubmitInfo2;
 import org.lwjgl.vulkan.VkSurfaceCapabilitiesKHR;
 import org.lwjgl.vulkan.VkSurfaceFormatKHR;
 import org.lwjgl.vulkan.VkSwapchainCreateInfoKHR;
+import org.polyfrost.polydium.vulkan.gl.GlFramebuffers;
 import org.polyfrost.polydium.vulkan.gl.GlState;
 import org.polyfrost.polydium.vulkan.gl.GlTexture;
 import org.polyfrost.polydium.vulkan.gl.Passes;
@@ -33,6 +34,8 @@ public final class Swapchain {
     public static boolean earlyAcquire = true;
     /** Set by the window: nothing is presented while it is minimised. */
     public static boolean minimized;
+    /** Without framebuffer objects, vanilla takes screenshots from the window after the swap. Unknown until the main loop runs. */
+    public static boolean keepWindow = true;
 
     private static long swapchain;
     private static int format;
@@ -51,6 +54,9 @@ public final class Swapchain {
     /** Image of the frame being submitted. */
     private static int presenting;
 
+    private static GlTexture windowTexture;
+    private static boolean windowDone;
+
     private Swapchain() {
     }
 
@@ -58,7 +64,7 @@ public final class Swapchain {
         GlTexture source = GlState.defaultFramebuffer.color[0];
         if (minimized) stale = true;
         boolean visible = !minimized && source != null && source.width > 0 && source.height > 0;
-        if (visible && !vsync && MacPresenter.attached()) {
+        if (visible && !vsync && MacPresenter.attached() || windowTexture != null) {
             FramePath.beginFrame(false);
             presentSurface(source);
             return;
@@ -75,7 +81,7 @@ public final class Swapchain {
         }
         Passes.finishWindow();
         try (MemoryStack stack = MemoryStack.stackPush()) {
-            blit(stack, Frames.presentCmd(), source, images[image], width, height, KHRSwapchain.VK_IMAGE_LAYOUT_PRESENT_SRC_KHR);
+            blit(stack, Frames.presentCmd(), source, images[image], width, height, KHRSwapchain.VK_IMAGE_LAYOUT_PRESENT_SRC_KHR, true);
         }
         presenting = image;
         Frames.submit(takeSemaphore(), presentSemaphores[image]);
@@ -95,14 +101,47 @@ public final class Swapchain {
     }
 
     private static void presentSurface(GlTexture source) {
-        long image = MacPresenter.acquire(source.width, source.height);
-        if (image != 0) {
+        if (GlFramebuffers.windowUntouched()) {
+            Frames.submit();
+            return;
+        }
+        if (windowTexture != null) {
             Passes.finishWindow();
-            try (MemoryStack stack = MemoryStack.stackPush()) {
-                blit(stack, Frames.cmd, source, image, source.width, source.height, VK12.VK_IMAGE_LAYOUT_GENERAL);
+            MacPresenter.finishTarget();
+            windowDone = true;
+        } else {
+            long image = MacPresenter.acquire(source.width, source.height);
+            // Without a surface the frame stays in the window, so a swap without draws can still show it.
+            windowDone = image != 0;
+            if (windowDone) {
+                Passes.finishWindow();
+                try (MemoryStack stack = MemoryStack.stackPush()) {
+                    blit(stack, Frames.cmd, source, image, source.width, source.height, VK12.VK_IMAGE_LAYOUT_GENERAL, false);
+                }
             }
         }
         Frames.submit();
+    }
+
+    static void nextWindow() {
+        boolean surfaces = !minimized && !vsync && !keepWindow && MacPresenter.attached();
+        if (!windowDone || keepWindow) {
+            if (!surfaces) restoreWindow();
+            return;
+        }
+        windowDone = false;
+        GlTexture own = windowTexture != null ? windowTexture : GlState.defaultFramebuffer.color[0];
+        GlTexture target = surfaces ? MacPresenter.acquireTarget(own.width, own.height) : null;
+        windowTexture = target == null ? null : own;
+        GlFramebuffers.swapWindow(target == null ? own : target);
+    }
+
+    public static void restoreWindow() {
+        if (windowTexture == null) return;
+        MacPresenter.cancelTarget();
+        GlTexture own = windowTexture;
+        windowTexture = null;
+        GlFramebuffers.swapWindow(own);
     }
 
     /** Image to draw the frame into, or -1 when there is none this time. */
@@ -159,7 +198,7 @@ public final class Swapchain {
         }
     }
 
-    private static void blit(MemoryStack stack, VkCommandBuffer cmd, GlTexture source, long image, int width, int height, int layout) {
+    private static void blit(MemoryStack stack, VkCommandBuffer cmd, GlTexture source, long image, int width, int height, int layout, boolean topFirst) {
         Frames.fullBarrier(cmd);
         barrier(stack, cmd, image, 0, VK12.VK_ACCESS_TRANSFER_WRITE_BIT, VK12.VK_IMAGE_LAYOUT_UNDEFINED, VK12.VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL);
         VkImageBlit.Buffer region = VkImageBlit.calloc(1, stack);
@@ -168,8 +207,8 @@ public final class Swapchain {
         int copyWidth = Math.min(width, source.width), copyHeight = Math.min(height, source.height);
         // GL's first row is the bottom one.
         region.srcOffsets(1).set(copyWidth, copyHeight, 1);
-        region.dstOffsets(0).set(0, copyHeight, 0);
-        region.dstOffsets(1).set(copyWidth, 0, 1);
+        region.dstOffsets(0).set(0, topFirst ? copyHeight : 0, 0);
+        region.dstOffsets(1).set(copyWidth, topFirst ? 0 : copyHeight, 1);
         VK12.vkCmdBlitImage(cmd, source.image, VK12.VK_IMAGE_LAYOUT_GENERAL, image, VK12.VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, region, VK12.VK_FILTER_NEAREST);
         source.lastUsed = Frames.serial;
         barrier(stack, cmd, image, VK12.VK_ACCESS_TRANSFER_WRITE_BIT, 0,
@@ -297,6 +336,7 @@ public final class Swapchain {
 
     static void destroy() {
         PresentThread.stop();
+        restoreWindow();
         MacPresenter.release();
         release();
         FramePath.reset();

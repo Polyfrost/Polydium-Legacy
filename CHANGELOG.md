@@ -11,6 +11,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Selected text was hidden under a solid blue box with Vulkan on macOS
 
+## [1.6.1] - 2026-12-31
+
+### Changed
+
+- The Vulkan renderer copies the frame less on macOS, which helps most with High DPI on
+
 ## [1.6.0] - 2026-12-30
 
 ### Added
