@@ -5,7 +5,7 @@ import java.io.File;
 import java.io.IOException;
 import javax.imageio.ImageIO;
 import net.minecraft.client.render.texture.HttpImageProcessor;
-import net.minecraft.client.render.texture.HttpTexture;
+import net.minecraft.client.renderer.texture.HttpTexture;
 import net.minecraft.client.resource.manager.ResourceManager;
 import org.apache.logging.log4j.Logger;
 import org.jspecify.annotations.Nullable;
