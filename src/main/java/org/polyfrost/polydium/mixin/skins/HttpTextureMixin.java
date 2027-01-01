@@ -9,6 +9,7 @@ import net.minecraft.client.renderer.texture.HttpTexture;
 import net.minecraft.client.resource.manager.ResourceManager;
 import org.apache.logging.log4j.Logger;
 import org.jspecify.annotations.Nullable;
+import org.polyfrost.lint.annotations.AllowInjector;
 import org.spongepowered.asm.mixin.Final;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
@@ -40,6 +41,7 @@ public abstract class HttpTextureMixin {
     @Shadow
     protected abstract void download();
 
+    @AllowInjector.CancellableInject(reason = "The rest of the method is the file read this moves to another thread")
     @Inject(method = "load", at = @At(value = "INVOKE", target = "Ljava/io/File;isFile()Z"), cancellable = true)
     private void polydium$readCacheOffThread(ResourceManager resourceManager, CallbackInfo ci) {
         ci.cancel();
