@@ -32,6 +32,9 @@
     "minecraft": "1.8.9",
     "pylon": ">=0.3.2"
   },
+  "recommends": {
+    "sarcio": "*"
+  },
   "breaks": {
     "lomka": "*"
   }
