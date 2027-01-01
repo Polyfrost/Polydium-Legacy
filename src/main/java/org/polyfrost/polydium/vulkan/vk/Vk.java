@@ -50,6 +50,7 @@ import org.lwjgl.vulkan.VkPhysicalDeviceVulkan11Features;
 import org.lwjgl.vulkan.VkPhysicalDeviceVulkan12Features;
 import org.lwjgl.vulkan.VkQueue;
 import org.lwjgl.vulkan.VkQueueFamilyProperties;
+import org.lwjgl.vulkan.VkSurfaceCapabilitiesKHR;
 import org.polyfrost.polydium.vulkan.gl.GlDraw;
 import org.polyfrost.polydium.vulkan.gl.GlPrograms;
 import org.polyfrost.polydium.vulkan.gl.PipelineWarmup;
@@ -74,6 +75,7 @@ public final class Vk {
     public static long surface;
 
     public static String deviceName = "", vendorName = "", driverInfo = "";
+    public static String driverId = "";
     public static int vendorId;
     public static boolean moltenVk, integrated, unifiedMemory;
     public static boolean dynamicRendering, extendedDynamicState;
@@ -97,13 +99,7 @@ public final class Vk {
     public static void init(long window) {
         try (MemoryStack stack = MemoryStack.stackPush()) {
             createInstance(stack, window);
-            if (window != 0) {
-                LongBuffer handle = stack.mallocLong(1);
-                if (!SDLVulkan.SDL_Vulkan_CreateSurface(window, instance, null, handle)) {
-                    throw new IllegalStateException("SDL could not create a Vulkan surface");
-                }
-                surface = handle.get(0);
-            }
+            if (window != 0 && !createSurface(stack, window)) throw new IllegalStateException("SDL could not create a Vulkan surface");
             pickDevice(stack);
             createDevice(stack);
             createAllocator(stack);
@@ -113,6 +109,27 @@ public final class Vk {
         LOGGER.info("Vulkan on {} using {}, {} and {}", deviceName, dynamicRendering ? "dynamic rendering" : "render passes",
                 pushDescriptors ? "push descriptors" : "descriptor sets", VulkanSync.sync2 ? "synchronization2" : "legacy barriers");
         PipelineWarmup.start();
+    }
+
+    private static boolean createSurface(MemoryStack stack, long window) {
+        LongBuffer handle = stack.mallocLong(1);
+        if (!SDLVulkan.SDL_Vulkan_CreateSurface(window, instance, null, handle)) return false;
+        surface = handle.get(0);
+        return true;
+    }
+
+    public static String surfaceRefusal(long window) {
+        try (MemoryStack stack = MemoryStack.stackPush()) {
+            if (readSurface(stack) >= 0) return null;
+            KHRSurface.vkDestroySurfaceKHR(instance, surface, null);
+            surface = 0;
+            int result = createSurface(stack, window) ? readSurface(stack) : KHRSurface.VK_ERROR_SURFACE_LOST_KHR;
+            return result >= 0 ? null : "The graphics driver refuses to show Vulkan in a window (" + resultName(result) + ")";
+        }
+    }
+
+    private static int readSurface(MemoryStack stack) {
+        return KHRSurface.vkGetPhysicalDeviceSurfaceCapabilitiesKHR(physicalDevice, surface, VkSurfaceCapabilitiesKHR.malloc(stack));
     }
 
     private static void createInstance(MemoryStack stack, long window) {
@@ -262,6 +279,7 @@ public final class Vk {
         VkPhysicalDeviceProperties properties = properties2.properties();
         VkPhysicalDeviceLimits limits = properties.limits();
         deviceName = properties.deviceNameString();
+        driverId = deviceName + " " + Integer.toUnsignedString(properties.driverVersion());
         vendorId = properties.vendorID();
         vendorName = switch (vendorId) {
             case 0x10DE -> "NVIDIA Corporation";

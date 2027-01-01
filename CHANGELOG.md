@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- Fixed a black screen on Vulkan when the graphics driver refuses the game's window. The game now says so and uses OpenGL from the next start, until the driver changes or you set the graphics API to OpenGL and back to Vulkan
+
 ## [1.6.1] - 2026-12-31
 
 ### Changed

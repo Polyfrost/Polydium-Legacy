@@ -31,6 +31,7 @@ public final class WindowTest {
     public static void main(String[] args) throws Exception {
         gpus();
         decisions();
+        refusals();
         freshGame();
         save("graphics-api", "vulkan");
         // Keeps the prompt from looking into this user's own folders.
@@ -117,6 +118,32 @@ public final class WindowTest {
         packs();
         System.clearProperty("polydium.vulkanEligible");
         System.setProperty("os.arch", arch);
+    }
+
+    private static void refusals() throws Exception {
+        freshGame();
+        save("graphics-api", "vulkan");
+        save("auto-vulkan", "checked");
+        starts(null);
+        EarlyVulkan.markVulkanStart(true);
+        EarlyVulkan.refused(Vk.driverId, "refused");
+        for (int i = 0; i < 2; i++) {
+            nextLaunch();
+            starts("refused");
+        }
+        EarlyVulkan.pick("vulkan");
+        nextLaunch();
+        starts(null);
+        EarlyVulkan.refused("another driver", "refused");
+        nextLaunch();
+        starts(null);
+        if (saved("vulkan-refused") != null) throw new AssertionError("vulkan-refused");
+    }
+
+    private static void starts(String refusal) {
+        boolean vulkan = EarlyVulkan.startsOnVulkan();
+        if (vulkan != (refusal == null) || !Objects.equals(EarlyVulkan.unavailableReason(), refusal)) throw new AssertionError(EarlyVulkan.unavailableReason());
+        expect("vulkan", "checked", false);
     }
 
     private static void crashes() throws Exception {

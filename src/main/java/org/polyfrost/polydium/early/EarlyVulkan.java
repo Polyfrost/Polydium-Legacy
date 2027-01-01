@@ -156,6 +156,20 @@ public final class EarlyVulkan {
         else delete("vulkan-start");
     }
 
+    public static void refused(String driver, String reason) {
+        write("vulkan-refused", driver + "\n" + reason);
+        markVulkanStart(false);
+    }
+
+    private static String refusal() {
+        String saved = read("vulkan-refused");
+        if (saved == null) return null;
+        String[] lines = saved.split("\n", 2);
+        if (lines.length == 2 && lines[0].equals(Vk.driverId)) return lines[1];
+        delete("vulkan-refused");
+        return null;
+    }
+
     /** A crash outside of rendering says nothing about Vulkan. */
     public static void crashed(Throwable t) {
         if (!renderCrash(t)) markVulkanStart(false);
@@ -225,6 +239,7 @@ public final class EarlyVulkan {
 
     /** The player chose a graphics API, which applies from the next launch on. */
     public static void pick(String value) {
+        if (value.equals("vulkan")) delete("vulkan-refused");
         if (OPENGL.equals(markerState())) write("auto-vulkan", CHECKED);
         if (!setGraphicsApi(value) || !preferenceChanged && value.equals(loadPreference)) return;
         preferenceChanged = true;
@@ -302,6 +317,7 @@ public final class EarlyVulkan {
             probed = true;
             showSwitchableGpus();
             unavailableReason = Vk.probe();
+            if (unavailableReason == null) unavailableReason = refusal();
         }
         return unavailableReason;
     }

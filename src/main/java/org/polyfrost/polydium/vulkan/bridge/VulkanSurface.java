@@ -9,6 +9,7 @@ import static org.lwjgl.sdl.SDLProperties.SDL_SetNumberProperty;
 import static org.lwjgl.sdl.SDLProperties.SDL_SetStringProperty;
 
 import org.lwjgl.opengl.GL;
+import org.lwjgl.sdl.SDLMessageBox;
 import org.lwjgl.sdl.SDLVideo;
 import org.lwjgl.sdl.SDLVulkan;
 import org.lwjgl.system.Configuration;
@@ -46,6 +47,7 @@ public final class VulkanSurface implements GpuSurface {
             Swapchain.earlyAcquire = PolydiumConfig.INSTANCE.earlyAcquire;
             Frames.inFlight = Math.clamp(PolydiumConfig.INSTANCE.framesInFlight, 2, 4);
             Vk.init(window);
+            checkPresents();
             if (Platform.get() == Platform.MACOSX) {
                 MacPresenter.attach(SDL_GetPointerProperty(SDLVideo.SDL_GetWindowProperties(window), SDLVideo.SDL_PROP_WINDOW_COCOA_WINDOW_POINTER, 0));
             }
@@ -57,6 +59,16 @@ public final class VulkanSurface implements GpuSurface {
         GlFramebuffers.resizeDefault(width, height);
         makeCurrent();
         return window;
+    }
+
+    private void checkPresents() {
+        String refusal = Vk.surfaceRefusal(window);
+        if (refusal == null) return;
+        EarlyVulkan.refused(Vk.driverId, refusal);
+        SDLMessageBox.SDL_ShowSimpleMessageBox(SDLMessageBox.SDL_MESSAGEBOX_ERROR, "Polydium",
+                "Your graphics driver can't show Vulkan in a window, so the game has to close.\n\nStart it again and it will use OpenGL.", 0);
+        // After an exception Minecraft creates the window again, and Pylon falls back to an OpenGL one that stays black
+        throw new Error(refusal);
     }
 
     private static long createSdlWindow(String title, int width, int height, boolean resizable) {
