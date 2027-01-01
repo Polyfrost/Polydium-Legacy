@@ -31,5 +31,8 @@
     "java": ">=25",
     "minecraft": "1.8.9",
     "pylon": ">=0.3.2"
+  },
+  "breaks": {
+    "lomka": "*"
   }
 }
