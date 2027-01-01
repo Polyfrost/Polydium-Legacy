@@ -45,7 +45,10 @@ public abstract class HttpTextureMixin {
     @Inject(method = "load", at = @At(value = "INVOKE", target = "Ljava/io/File;isFile()Z"), cancellable = true)
     private void polydium$readCacheOffThread(ResourceManager resourceManager, CallbackInfo ci) {
         ci.cancel();
-        this.downloader = Thread.ofVirtual().name("Polydium skin cache").start(this::polydium$readCache);
+        Thread reader = Thread.ofVirtual().name("Polydium skin cache").unstarted(this::polydium$readCache);
+        // download() also writes this field, so it has to be set before the thread runs
+        this.downloader = reader;
+        reader.start();
     }
 
     @Unique
