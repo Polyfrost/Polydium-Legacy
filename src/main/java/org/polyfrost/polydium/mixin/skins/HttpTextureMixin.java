@@ -46,7 +46,6 @@ public abstract class HttpTextureMixin {
     private void polydium$readCacheOffThread(ResourceManager resourceManager, CallbackInfo ci) {
         ci.cancel();
         Thread reader = Thread.ofVirtual().name("Polydium skin cache").unstarted(this::polydium$readCache);
-        // download() also writes this field, so it has to be set before the thread runs
         this.downloader = reader;
         reader.start();
     }
