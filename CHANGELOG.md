@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- Fixed a stutter when many player skins load at once, for example when opening the tab list with player heads
+
 ## [1.6.1] - 2026-12-31
 
 ### Changed
