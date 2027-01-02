@@ -288,6 +288,7 @@ public final class GlScenes {
             scene("fbo", GlScenes::fbo);
             scene("depthTexture", GlScenes::depthTexture);
             scene("glsl120", GlScenes::glsl120);
+            scene("newer built-in names", GlScenes::newerBuiltInNames);
             scene("fog", GlScenes::fog);
             scene("lighting", GlScenes::lighting);
             scene("lightmap", GlScenes::lightmap);
@@ -781,6 +782,17 @@ public final class GlScenes {
         glDeleteShader(v);
         glDeleteShader(f);
         glDeleteTextures(t);
+    }
+
+    static void newerBuiltInNames() {
+        String functions = "float round(const in float x); vec3 round(vec3 x) { return x * 0.5; } float isnan(float x) { return x; } float round(const in float x) { return x * 0.5; }\n";
+        int p = program(functions + "varying float red; void main(){ gl_Position = ftransform(); red = round(isnan(2.0)); }",
+                functions + "varying float red; void main(){ float inverse = round(0.0); gl_FragColor = vec4(red, inverse, round(vec3(2.0)).z, 1.0); }");
+        glUseProgram(p);
+        quad(0, 0, 64, 64);
+        glUseProgram(0);
+        expect(10, 10, 0xff00ff);
+        glDeleteProgram(p);
     }
 
     static void fog() {
