@@ -54,16 +54,18 @@ public final class GlslShader {
         for (String[] group : words) for (String word : group[1].split(" ")) KEYWORDS.put(word, Integer.parseInt(group[0]));
         String[][] builtIns = {
                 {"120", "outerProduct transpose"},
-                {"130", "sinh cosh tanh asinh acosh atanh trunc round roundEven modf isnan isinf"},
+                {"130", "sinh cosh tanh asinh acosh atanh trunc round roundEven modf isnan isinf "
+                        + "textureProjOffset textureGradOffset textureProjLodOffset textureProjGradOffset texelFetchOffset"},
                 {"140", "inverse"},
                 {"150", "determinant"},
                 {"330", "floatBitsToInt floatBitsToUint intBitsToFloat uintBitsToFloat"},
                 {"400", "fma frexp ldexp bitfieldExtract bitfieldInsert bitfieldReverse bitCount findLSB findMSB uaddCarry usubBorrow umulExtended imulExtended "
                         + "packUnorm2x16 packUnorm4x8 packSnorm4x8 packDouble2x32 unpackUnorm2x16 unpackUnorm4x8 unpackSnorm4x8 unpackDouble2x32 "
-                        + "interpolateAtCentroid interpolateAtSample interpolateAtOffset"},
+                        + "interpolateAtCentroid interpolateAtSample interpolateAtOffset textureGatherOffset textureGatherOffsets"},
                 {"420", "packSnorm2x16 unpackSnorm2x16 packHalf2x16 unpackHalf2x16 imageLoad imageStore memoryBarrier"},
-                {"430", "imageSize"},
+                {"430", "imageSize atomicAdd atomicMin atomicMax atomicAnd atomicOr atomicXor atomicExchange atomicCompSwap"},
                 {"450", "dFdxFine dFdyFine fwidthFine dFdxCoarse dFdyCoarse fwidthCoarse"},
+                {"999", "min3 max3 mid3"},
         };
         for (String[] group : builtIns) for (String word : group[1].split(" ")) BUILT_IN_FUNCTIONS.put(word, Integer.parseInt(group[0]));
     }
