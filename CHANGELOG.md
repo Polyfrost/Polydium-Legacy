@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- Polydium can no longer be used together with Lomka
+
 ## [1.6.1] - 2026-12-31
 
 ### Changed
