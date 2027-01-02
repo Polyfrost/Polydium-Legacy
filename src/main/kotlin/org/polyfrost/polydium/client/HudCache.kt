@@ -80,7 +80,7 @@ object HudCache {
             AutoDisable.reset()
         }
         val cacheable = avgFrameTime < interval
-        AutoDisable.tick(config.hudAutoDisable, cacheable && minecraft.screen == null, fps)
+        AutoDisable.tick(now, config.hudAutoDisable, cacheable && minecraft.screen == null, fps)
         if (!cacheable) {
             dirty = true
             return false
@@ -92,6 +92,7 @@ object HudCache {
             if (measured) {
                 AutoDisable.end(AutoDisable.HUD)
             }
+            AutoDisable.endFrame()
             return true
         }
 
@@ -185,22 +186,20 @@ object HudCache {
         }
         val debugOverlay = debugOverlay
         if (debugOverlay != null && minecraft.options.debugEnabled) {
-            AutoDisable.begin(AutoDisable.LIVE)
             renderDebugOverlay(debugOverlay, window)
-            AutoDisable.end(AutoDisable.LIVE)
         }
         if (layered) {
             AutoDisable.begin(AutoDisable.BLIT)
             composite(window, checkNotNull(above), aboveTiled, HudTiles.ABOVE)
             AutoDisable.end(AutoDisable.BLIT)
         }
+        AutoDisable.endFrame()
         return true
     }
 
     @JvmStatic
     private fun drawBase(minecraft: Minecraft, gui: Gui, tickDelta: Float, window: Window) {
         GlStateManager.enableBlend()
-        AutoDisable.begin(AutoDisable.LIVE)
         if (vignette) {
             gui.renderVignette(minecraft.player.getBrightness(tickDelta), window)
         }
@@ -218,7 +217,6 @@ object HudCache {
         if (crosshair != null) {
             renderCrosshair(minecraft, window, crosshair)
         }
-        AutoDisable.end(AutoDisable.LIVE)
         AutoDisable.begin(AutoDisable.BLIT)
         composite(window, checkNotNull(target), tiled, HudTiles.BELOW)
         AutoDisable.end(AutoDisable.BLIT)
@@ -275,7 +273,7 @@ object HudCache {
 
     @JvmStatic
     fun beginLive() {
-        if (AutoDisable.suppressed()) AutoDisable.begin(AutoDisable.LIVE)
+        AutoDisable.begin(AutoDisable.LIVE)
     }
 
     @JvmStatic

@@ -12,9 +12,20 @@ internal object AutoDisable {
     const val LIVE = 4
 
     private val LOGGER = LogManager.getLogger("Polydium")
-    private const val WINDOW_NANOS = 1_000_000_000L
+    private const val NONE = -1
+    private val CACHED_KINDS = intArrayOf(PASS, DRAW, BLIT)
+    private val SUPPRESSED_KINDS = intArrayOf(HUD, LIVE)
+
+    private const val WINDOW_NANOS = 2_000_000_000L
+    private const val MAX_GPU_DELAY_NANOS = 1_000_000_000L
+
+    // three samples must not add up to a multiple of common recapture intervals, or BLIT always hits the same phase
+    private const val SAMPLE_INTERVAL_NANOS = 47_000_000L
     private const val MAX_FRAME_GAP_NANOS = 250_000_000L
-    private const val MIN_CYCLES = 5
+    private const val MIN_SAMPLES = 5
+
+    // near the HUD rate, each of the three cached kinds takes a whole cycle; the rest is slack for the edges of the window
+    private const val MIN_WINDOW_CYCLES = 3 * MIN_SAMPLES + 2
     private const val AGREEING_WINDOWS = 3
     private const val MARGIN_NANOS = 20_000L
     private const val MAX_INVALID_GPU_WINDOWS = 10
@@ -34,6 +45,12 @@ internal object AutoDisable {
     private val spanActive = BooleanArray(5)
 
     private val cost = LongArray(5)
+    private val samples = IntArray(5)
+
+    // one kind per frame: on MoltenVK a timestamp can cost more than the margin, so a nested one would distort the outer span
+    private var sampledKind = NONE
+    private var nextKind = 0
+    private var lastSample = 0L
     private var epoch = 0
     private var windowStart = -1L
     private var windowEnd = -1L
@@ -69,9 +86,7 @@ internal object AutoDisable {
 
     @JvmStatic
     fun begin(kind: Int): Boolean {
-        if (paused || windowStart < 0 || windowEnd >= 0 ||
-            (if (kind == LIVE) suppressed && !spanActive[HUD] else suppressed != (kind == HUD))
-        ) {
+        if (paused || windowStart < 0 || windowEnd >= 0 || kind != sampledKind) {
             return false
         }
         abandon(kind)
@@ -117,11 +132,34 @@ internal object AutoDisable {
     fun onCycle() {
         if (!paused && windowEnd < 0) {
             cycles++
+            if (sampledKind == PASS || sampledKind == DRAW) {
+                finishSample()
+            }
         }
     }
 
+    fun endFrame() {
+        // PASS and DRAW stay armed until the HUD is recaptured
+        if (sampledKind != NONE && sampledKind != PASS && sampledKind != DRAW) {
+            finishSample()
+        }
+    }
+
+    private fun finishSample() {
+        samples[sampledKind]++
+        sampledKind = NONE
+    }
+
+    private fun armSample(now: Long) {
+        if (sampledKind != NONE || now - lastSample < SAMPLE_INTERVAL_NANOS) return
+        val kinds = if (suppressed) SUPPRESSED_KINDS else CACHED_KINDS
+        sampledKind = kinds[nextKind]
+        nextKind = (nextKind + 1) % kinds.size
+        lastSample = now
+    }
+
     @JvmStatic
-    fun tick(enabled: Boolean, measurable: Boolean, hudFps: Int) {
+    fun tick(now: Long, enabled: Boolean, measurable: Boolean, hudFps: Int) {
         if (!enabled) {
             if (suppressed) {
                 reset()
@@ -130,7 +168,6 @@ internal object AutoDisable {
             votes = 0
             return
         }
-        val now = System.nanoTime()
         val gap = now - lastTick
         lastTick = now
         val lastFrameMeasured = !paused
@@ -152,14 +189,18 @@ internal object AutoDisable {
                     windowDirty = true
                 }
             }
-            if (paused || measuredNanos < max(WINDOW_NANOS, MIN_CYCLES * 1_000_000_000L / hudFps)) {
+            if (paused) {
+                return
+            }
+            if (measuredNanos < max(WINDOW_NANOS, MIN_WINDOW_CYCLES * 1_000_000_000L / hudFps)) {
+                armSample(now)
                 return
             }
             windowEnd = now
         }
         poll()
         if (tail != head) {
-            if (now - windowEnd < WINDOW_NANOS) {
+            if (now - windowEnd < MAX_GPU_DELAY_NANOS) {
                 return
             }
             epoch++
@@ -252,11 +293,11 @@ internal object AutoDisable {
         cycles = 0
         windowDirty = false
         invalidGpu = false
-        cost[PASS] = 0
-        cost[BLIT] = 0
-        cost[HUD] = 0
-        cost[DRAW] = 0
-        cost[LIVE] = 0
+        sampledKind = NONE
+        nextKind = 0
+        lastSample = now
+        cost.fill(0)
+        samples.fill(0)
     }
 
     @JvmStatic
@@ -265,17 +306,17 @@ internal object AutoDisable {
             warmingUp = false
             return
         }
-        if (frames == 0 || windowDirty) return
+        if (windowDirty) return
+        if ((if (suppressed) SUPPRESSED_KINDS else CACHED_KINDS).any { samples[it] < MIN_SAMPLES }) {
+            votes = 0
+            return
+        }
         if (!suppressed) {
-            if (cycles < MIN_CYCLES) {
-                votes = 0
-                return
-            }
-            val draw = cost[DRAW] / cycles.toDouble()
-            val cycleCost = cost[PASS] / cycles.toDouble()
+            val draw = average(DRAW)
+            val cycleCost = average(PASS)
             val cycleRatio = cycles / frames.toDouble()
             overhead = max(0.0, cycleCost - draw)
-            blitCost = cost[BLIT] / frames.toDouble()
+            blitCost = average(BLIT)
             val cached = cycleCost * cycleRatio + blitCost
             if (vote(draw - cached < -MARGIN_NANOS)) {
                 LOGGER.info(
@@ -286,7 +327,7 @@ internal object AutoDisable {
                 switchMode(true)
             }
         } else if (GpuTimer.supported()) {
-            val hud = max(0.0, (cost[HUD] - cost[LIVE]) / frames.toDouble())
+            val hud = max(0.0, average(HUD) - average(LIVE))
             val cycleRatio = min(1.0, hudFps * (elapsedNanos / 1e9) / frames)
             val cached = (hud + overhead) * cycleRatio + blitCost
             if (vote(hud - cached > MARGIN_NANOS)) {
@@ -299,6 +340,8 @@ internal object AutoDisable {
             }
         }
     }
+
+    private fun average(kind: Int): Double = cost[kind] / samples[kind].toDouble()
 
     @JvmStatic
     private fun vote(wantsSwitch: Boolean): Boolean {
