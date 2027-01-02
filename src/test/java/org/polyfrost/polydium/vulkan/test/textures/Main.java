@@ -13,6 +13,7 @@ import java.nio.ByteBuffer;
 import java.util.Arrays;
 import java.util.Random;
 import org.lwjgl.util.vma.Vma;
+import org.lwjgl.util.vma.VmaAllocationInfo2;
 import org.lwjgl.util.vma.VmaTotalStatistics;
 import org.polyfrost.polydium.vulkan.gl.GlBuffers;
 import org.polyfrost.polydium.vulkan.gl.GlFixed;
@@ -817,16 +818,15 @@ public final class Main {
         try {
             int sampled = texture(T2D);
             image(0x8058, 32, 32, RGBA, UB, data);
-            int shared = blocks();
             int uploaded = texture(T2D);
             GlTextures.glTexParameteri(T2D, 0x813D, 2);
             image(0x8058, 32, 32, RGBA, UB, data);
             GlTextures.glGenerateMipmap(T2D);
             int[] level = pixels(2, 64);
-            equal(shared, blocks(), "sampled textures share memory");
+            check(!dedicated(sampled) && !dedicated(uploaded), "sampled textures share memory");
             int framebuffer = framebuffer();
             GlFramebuffers.glFramebufferTexture2D(FBO, COLOR0, T2D, uploaded, 0);
-            equal(shared + 1, blocks(), "an attached texture has its own memory");
+            check(dedicated(uploaded), "an attached texture has its own memory");
             equal(0x8CD5, GlFramebuffers.glCheckFramebufferStatus(FBO), "status after attaching an uploaded texture");
             same(ints(data, 1024), read(32, 32), 0, "contents after attaching");
             same(level, pixels(2, 64), 0, "mipmaps after attaching");
@@ -845,10 +845,11 @@ public final class Main {
         }
     }
 
-    private static int blocks() {
-        try (VmaTotalStatistics statistics = VmaTotalStatistics.calloc()) {
-            Vma.vmaCalculateStatistics(Vk.vma, statistics);
-            return statistics.total().statistics().blockCount();
+    private static boolean dedicated(int name) {
+        try (VmaAllocationInfo2 info = VmaAllocationInfo2.calloc()) {
+            GlTextures.glBindTexture(T2D, name);
+            Vma.vmaGetAllocationInfo2(Vk.vma, GlTextures.resolve(0, T2D).allocation, info);
+            return info.dedicatedMemory();
         }
     }
 
