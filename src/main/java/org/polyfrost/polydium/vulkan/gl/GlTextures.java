@@ -343,11 +343,23 @@ public final class GlTextures {
         storageChanged(texture);
     }
 
+    /** Pascal gives every attachment image its own memory, so there only textures that are rendered to become one. */
+    private static boolean attachmentUsage(GlTexture texture) {
+        return !Vk.pascal || texture.attached || texture.target == GL30C.GL_RENDERBUFFER;
+    }
+
+    static void attached(GlTexture texture) {
+        if (texture.attached) return;
+        boolean usable = attachmentUsage(texture);
+        texture.attached = true;
+        if (!usable && texture.image != 0 && PixelFormats.renderable(texture.format)) reallocate(texture, texture.levels);
+    }
+
     private static void allocate(GlTexture texture) {
         PixelFormats.Format format = texture.format;
         boolean color = format.planes() == PixelFormats.COLOR, renderable = PixelFormats.renderable(format);
         int usage = VK12.VK_IMAGE_USAGE_SAMPLED_BIT | VK12.VK_IMAGE_USAGE_TRANSFER_SRC_BIT | VK12.VK_IMAGE_USAGE_TRANSFER_DST_BIT;
-        if (renderable) usage |= color ? VK12.VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT : VK12.VK_IMAGE_USAGE_DEPTH_STENCIL_ATTACHMENT_BIT;
+        if (renderable && attachmentUsage(texture)) usage |= color ? VK12.VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT : VK12.VK_IMAGE_USAGE_DEPTH_STENCIL_ATTACHMENT_BIT;
         int flags = PixelFormats.viewFormat(texture) != texture.vkFormat ? VK12.VK_IMAGE_CREATE_MUTABLE_FORMAT_BIT : 0;
         int type = switch (texture.target) {
             case GL11C.GL_TEXTURE_1D -> VK12.VK_IMAGE_TYPE_1D;
@@ -399,6 +411,7 @@ public final class GlTextures {
         PixelTransfer.flush(texture);
         Passes.general(texture);
         long source = texture.image, used = texture.lastUsed;
+        boolean immutable = texture.immutable;
         int kept = Math.min(levels, texture.levels), defined = texture.definedLevels, width = texture.width, height = texture.height, depth = texture.depth, layers = texture.layers;
         release(texture);
         texture.width = width;
@@ -408,6 +421,7 @@ public final class GlTextures {
         texture.levels = levels;
         allocate(texture);
         texture.definedLevels = defined;
+        texture.immutable = immutable;
         Passes.flushClear(texture);
         boolean early = used < Frames.serial;
         VkCommandBuffer cmd = Frames.uploadCmd();

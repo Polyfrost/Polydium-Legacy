@@ -317,7 +317,7 @@ public final class GlFramebuffers {
         int color = attachment - GL30C.GL_COLOR_ATTACHMENT0;
         if (color >= 0 && color < GlFramebuffer.MAX_COLOR) {
             if (framebuffer.color[color] == texture && framebuffer.colorLevel[color] == level && framebuffer.colorLayer[color] == layer) return;
-            if (texture != null) texture.attached = true;
+            if (texture != null) GlTextures.attached(texture);
             framebuffer.color[color] = texture;
             framebuffer.colorLevel[color] = level;
             framebuffer.colorLayer[color] = layer;
@@ -333,7 +333,7 @@ public final class GlFramebuffers {
             if (depth) framebuffer.depth = texture;
             if (stencil) framebuffer.stencil = texture;
             if (texture != null) {
-                texture.attached = true;
+                GlTextures.attached(texture);
                 framebuffer.depthLevel = level;
                 framebuffer.depthLayer = layer;
             }

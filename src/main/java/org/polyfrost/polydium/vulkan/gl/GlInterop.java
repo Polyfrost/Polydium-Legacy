@@ -5,6 +5,7 @@ import org.lwjgl.vulkan.VK12;
 import org.lwjgl.vulkan.VkCommandBuffer;
 import org.polyfrost.polydium.api.PolydiumVulkan;
 import org.polyfrost.polydium.vulkan.vk.Frames;
+import org.polyfrost.polydium.vulkan.vk.Vk;
 
 /** Implements {@link PolydiumVulkan}. */
 public final class GlInterop {
@@ -14,6 +15,7 @@ public final class GlInterop {
     public static boolean image(int name, PolydiumVulkan.Image out) {
         GlTexture texture = GlTextures.get(name);
         if (texture == null || texture.image == 0) return false;
+        if (Vk.pascal) GlTextures.attached(texture);
         out.image = texture.image;
         out.view = GlTextures.interopView(texture);
         out.format = texture.vkFormat;
@@ -27,6 +29,7 @@ public final class GlInterop {
             if (name == 0) continue;
             GlTexture texture = GlTextures.get(name);
             if (texture == null || texture.image == 0) throw new IllegalArgumentException("Texture " + name + " has no storage");
+            if (Vk.pascal) GlTextures.attached(texture);
             Passes.flushClear(texture);
         }
         VkCommandBuffer cmd = Passes.transfer();
