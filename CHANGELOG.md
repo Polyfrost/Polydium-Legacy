@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- Fixed shader packs such as Miniature Shader failing to compile on Vulkan when they have their own version of a newer GLSL function
+
 ## [1.6.1] - 2026-12-31
 
 ### Changed

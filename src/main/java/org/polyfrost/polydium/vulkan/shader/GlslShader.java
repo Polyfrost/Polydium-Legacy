@@ -34,6 +34,7 @@ public final class GlslShader {
     /** Function names of GLSL 450 that older shaders use for their own variables or functions. */
     private static final Set<String> FUNCTIONS = Set.of("texture", "textureLod", "textureProj", "textureGrad", "textureSize", "textureOffset",
             "texelFetch", "textureGather", "textureProjLod", "textureProjGrad", "textureLodOffset", "textureQueryLod", "textureQueryLevels", "textureSamples");
+    private static final Map<String, Integer> BUILT_IN_FUNCTIONS = new HashMap<>();
     private static final Set<String> QUALIFIERS = Set.of("attribute", "varying", "uniform", "buffer", "in", "out", "inout", "const", "flat", "smooth",
             "noperspective", "centroid", "sample", "patch", "invariant", "precise", "highp", "mediump", "lowp", "coherent", "volatile", "restrict",
             "readonly", "writeonly", "shared", "layout");
@@ -51,6 +52,22 @@ public final class GlslShader {
                         + "subpassInput noise1 noise2 noise3 noise4 shadow1D shadow2D"},
         };
         for (String[] group : words) for (String word : group[1].split(" ")) KEYWORDS.put(word, Integer.parseInt(group[0]));
+        String[][] builtIns = {
+                {"120", "outerProduct transpose"},
+                {"130", "sinh cosh tanh asinh acosh atanh trunc round roundEven modf isnan isinf "
+                        + "textureProjOffset textureGradOffset textureProjLodOffset textureProjGradOffset texelFetchOffset"},
+                {"140", "inverse"},
+                {"150", "determinant"},
+                {"330", "floatBitsToInt floatBitsToUint intBitsToFloat uintBitsToFloat"},
+                {"400", "fma frexp ldexp bitfieldExtract bitfieldInsert bitfieldReverse bitCount findLSB findMSB uaddCarry usubBorrow umulExtended imulExtended "
+                        + "packUnorm2x16 packUnorm4x8 packSnorm4x8 packDouble2x32 unpackUnorm2x16 unpackUnorm4x8 unpackSnorm4x8 unpackDouble2x32 "
+                        + "interpolateAtCentroid interpolateAtSample interpolateAtOffset textureGatherOffset textureGatherOffsets"},
+                {"420", "packSnorm2x16 unpackSnorm2x16 packHalf2x16 unpackHalf2x16 imageLoad imageStore memoryBarrier"},
+                {"430", "imageSize atomicAdd atomicMin atomicMax atomicAnd atomicOr atomicXor atomicExchange atomicCompSwap"},
+                {"450", "dFdxFine dFdyFine fwidthFine dFdxCoarse dFdyCoarse fwidthCoarse"},
+                {"999", "min3 max3 mid3"},
+        };
+        for (String[] group : builtIns) for (String word : group[1].split(" ")) BUILT_IN_FUNCTIONS.put(word, Integer.parseInt(group[0]));
     }
 
     public final int stage;
@@ -126,6 +143,7 @@ public final class GlslShader {
     String rename(String name, boolean call) {
         if (name.equals("main")) return call ? "pd_main" : "pd_main_";
         if (FUNCTIONS.contains(name)) return call && !functions.contains(name) ? name : "pd_" + name;
+        if (functions.contains(name) && version < BUILT_IN_FUNCTIONS.getOrDefault(name, 0)) return "pd_" + name;
         Integer since = KEYWORDS.get(name);
         if (since == null) return name;
         if (since == 999) return "pd_" + name;
