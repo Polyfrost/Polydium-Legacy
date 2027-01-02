@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- Polydium can no longer be used together with Lomka
+- Deciding whether HUD caching is worth it costs far less, which should raise FPS most on macOS with Vulkan. The decision now takes about 8 seconds instead of 4
+
 ## [1.6.1] - 2026-12-31
 
 ### Changed
